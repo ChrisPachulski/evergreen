@@ -92,7 +92,7 @@ def parser():
              "(repeatable; exact path only, and the containment and byte bounds still apply)",
     )
     judge.add_argument(
-        "--timeout", type=int, default=300, help="seconds allowed for the call (default: 300)"
+        "--timeout", type=int, default=600, help="seconds allowed for the call (default: 600)"
     )
     judge.add_argument("--json", action="store_true", help="emit the raw result object")
     judge.set_defaults(run=run_judge)
@@ -110,10 +110,10 @@ def run_judge(args):
     try:
         from evergreen.judge import (
             CULTIVATE_RUBRIC, INVENTORY_RUBRIC, JUDGE_RUBRIC, MAX_JUDGE_BYTES,
-            MAX_JUDGE_INVENTORY_BYTES, collect_referenced_files, inventory_batches,
-            inventory_row_text, inventory_text, judge_json, judge_prompt, judge_report,
-            load_inventory, normalized_relative_path, read_bounded, reconcile_inventory,
-            unverified_finding,
+            MAX_JUDGE_INVENTORY_BYTES, collect_referenced_files, collect_repo_file_index,
+            inventory_batches, inventory_row_text, inventory_text, judge_json, judge_prompt,
+            judge_report, load_inventory, normalized_relative_path, read_bounded,
+            reconcile_inventory, unverified_finding,
         )
     except ImportError as error:                              # tomllib arrived in Python 3.11
         print(f"evergreen: judge requires Python 3.11 or later ({error_display(error)})", file=sys.stderr)
@@ -207,8 +207,17 @@ def run_judge(args):
             )
             for path in withheld
         ]
+        index_paths, index_complete = collect_repo_file_index(resolved_repo, allowed)
+        if withheld:
+            index_complete = False
         rubric = CULTIVATE_RUBRIC if args.rubric == "cultivate" else JUDGE_RUBRIC
-        prompts = [(judge_prompt(subject.name, text, files, rubric), 1)]
+        prompts = [(
+            judge_prompt(
+                subject.name, text, files, rubric,
+                repo_files=(index_paths, index_complete),
+            ),
+            1,
+        )]
         stage = "report" if args.rubric == "cultivate" else "docs"
     for warning in warnings:
         print(f"evergreen: {terminal_display(warning)}", file=sys.stderr)
