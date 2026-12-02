@@ -625,7 +625,7 @@ def _require_repository_root(repo):
 
 def _tracked_living_docs(repo):
     payload, truncated = _bounded_git_output(
-        repo, ["ls-files", "-z", "--", "*.md", "*.mdx", "*.rst"],
+        repo, ["ls-files", "-z", "--", "*.md", "*.markdown", "*.mdx", "*.rst"],
     )
     if payload is None:
         # truncated is True only when the deadline/byte cap killed git mid-read;

@@ -304,15 +304,15 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `bin/evergreen judge --repo . --doc <doc> --json` hands the doc plus
-the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character) to codex with tools disabled and returns a certified, drift, or
-unverified verdict for each claim the provider reports, resolving the model from the host's own codex configuration. The
+the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, and any explicit `--source <path>` arguments to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled and returns a certified, drift, or
+unverified verdict for each claim the provider reports, resolving the Codex model from the host's own codex configuration. The judged document itself is never re-packed as source evidence, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
 report carries the summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the
-trial before the run reports. No codex, or an abstention, is reported as `judge: abstain —
+trial before the run reports. No provider CLI, or an abstention, is reported as `judge: abstain —
 <reason>` and leaves the run not clean; the release gate refuses a winnow or cultivate record whose judge block
 is missing, abstained, or reports drift. The per-turn reflex stays single-provider, because a paid
 call on every turn would end the ride-along; in CI the tool-less model behind the deterministic
 validator is its second provider. It is plumbing, not a command to reach for: exit 0 on a verdict,
-3 when codex is unavailable or abstains, 2 on bad input. Two more modes cover the rest of the
+3 when the provider CLI is unavailable or abstains, 2 on bad input. Two more modes cover the rest of the
 family: `--inventory <till.json>` reads the source files an inventory names and rules on every row
 (declared there, that kind, reachable from outside the file) and lists public declarations the
 inventory missed, which seed and the till command run before trusting the surface; and

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -23,7 +24,7 @@ class ReviewContextTests(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(
-            ["git", *args], cwd=self.repo, check=True,
+            ["git", "-c", f"core.hooksPath={os.devnull}", *args], cwd=self.repo, check=True,
             stdout=subprocess.PIPE, text=True,
         ).stdout.strip()
 

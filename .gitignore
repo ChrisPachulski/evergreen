@@ -28,3 +28,5 @@ goal-trial-cultivate-flourish.md
 evals/results*
 # macOS Finder metadata: untracked on disk, never published (cultivate 2026-11-23).
 .DS_Store
+# Local Claude Code settings are machine-local and ignored in-repo so `evergreen receipt` agrees with `git status`.
+.claude/settings.local.json

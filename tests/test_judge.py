@@ -717,5 +717,107 @@ class JudgeReportAccountingTest(unittest.TestCase):
         self.assertEqual(report["warnings"], ["skipped a.py: gone"])
 
 
+class JudgePackingAndProviderTest(unittest.TestCase):
+    """Evidence packing avoids self-packing, prioritizes code over prose, and supports claude."""
+
+    def setUp(self: unittest.TestCase) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+
+    def git(self: unittest.TestCase, *args: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(self.repo), "-c", f"core.hooksPath={os.devnull}", *args],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    def test_exclude_path_prevents_self_packing_and_code_precedes_docs(self: unittest.TestCase) -> None:
+        (self.repo / "README.md").write_text("See README.md, aaa.md, and zzz.py.\n", encoding="utf-8")
+        (self.repo / "aaa.md").write_text("other doc\n", encoding="utf-8")
+        (self.repo / "zzz.py").write_text("code = 1\n", encoding="utf-8")
+
+        collected, warnings, _held = collect_referenced_files(
+            self.repo,
+            (self.repo / "README.md").read_text(encoding="utf-8"),
+            exclude_path="README.md",
+        )
+
+        self.assertEqual(warnings, [])
+        self.assertEqual([name for name, _content in collected], ["zzz.py", "aaa.md"])
+
+    def test_unique_tracked_basename_resolves_while_colliding_or_fixture_basenames_skip(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        (self.repo / "hooks").mkdir()
+        (self.repo / "hooks" / "unique_hook.sh").write_text("echo ok\n", encoding="utf-8")
+        (self.repo / "a").mkdir()
+        (self.repo / "b").mkdir()
+        (self.repo / "a" / "shared.py").write_text("a = 1\n", encoding="utf-8")
+        (self.repo / "b" / "shared.py").write_text("b = 2\n", encoding="utf-8")
+        (self.repo / "fixtures").mkdir()
+        (self.repo / "fixtures" / "package.json").write_text("{}\n", encoding="utf-8")
+        self.git("add", ".")
+
+        collected, warnings, _held = collect_referenced_files(
+            self.repo,
+            "Mentions unique_hook.sh, shared.py, and package.json.\n",
+        )
+
+        self.assertEqual(warnings, [])
+        self.assertEqual([name for name, _content in collected], ["hooks/unique_hook.sh"])
+
+    def test_reverse_evergreen_map_and_explicit_sources_pack_first(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        (self.repo / "src").mkdir()
+        (self.repo / "src" / "mapped.py").write_text("mapped = 1\n", encoding="utf-8")
+        (self.repo / "src" / "extra.py").write_text("extra = 1\n", encoding="utf-8")
+        (self.repo / "README.md").write_text("Overview only.\n", encoding="utf-8")
+        (self.repo / ".evergreen-map.json").write_text(
+            json.dumps({"version": 1, "maps": [{"sources": ["src/mapped.py"], "docs": ["README.md"]}]}),
+            encoding="utf-8",
+        )
+        self.git("add", ".")
+
+        collected, warnings, _held = collect_referenced_files(
+            self.repo,
+            "Overview only.\n",
+            exclude_path="README.md",
+            extra_sources=("src/extra.py",),
+        )
+
+        self.assertEqual(warnings, [])
+        self.assertEqual([name for name, _content in collected], ["src/extra.py", "src/mapped.py"])
+
+    def test_claude_provider_unwraps_json_envelope_and_abstains_on_error(self: unittest.TestCase) -> None:
+        value = {
+            "findings": [{"verdict": "certified", "claim": "documented", "evidence": "cli.py:30"}],
+            "summary": "1 certified",
+        }
+        payload_file = self.root / "claude.json"
+        script = self.root / "claude"
+        script.write_text(f'#!/bin/sh\ncat "{payload_file}"\n', encoding="utf-8")
+        script.chmod(0o755)
+        with mock.patch.dict(
+            os.environ,
+            {"PATH": str(self.root) + os.pathsep + os.environ["PATH"]},
+            clear=False,
+        ):
+            payload_file.write_text(
+                json.dumps({"type": "result", "is_error": False, "result": json.dumps(value)}),
+                encoding="utf-8",
+            )
+            ok = judge_json("judge this", timeout=30, provider="claude")
+            self.assertEqual(ok, {"status": "ok", "value": value, "attempts": 1})
+
+            payload_file.write_text(
+                json.dumps({"type": "result", "is_error": True, "result": "failed"}),
+                encoding="utf-8",
+            )
+            abstained = judge_json("judge this", timeout=30, max_retries=0, provider="claude")
+            self.assertEqual(abstained["status"], "abstain")
+            self.assertEqual(judge_report("docs", 1, [ok], provider="claude")["provider"], "claude")
+
+
 if __name__ == "__main__":
     unittest.main()

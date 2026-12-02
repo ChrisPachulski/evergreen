@@ -1374,6 +1374,43 @@ class JudgeAccountingCLITests(CLIHarness):
         self.assertIn("regular file of at most", result.stderr)
         self.assertFalse(prompt.exists(), "the model was called on an unbounded document")
 
+    def test_judge_supports_source_and_claude_provider_and_rejects_source_with_inventory(
+        self: unittest.TestCase,
+    ) -> None:
+        value = {
+            "findings": [{"verdict": "certified", "claim": "ok", "evidence": "app.py:1"}],
+            "summary": "1 certified",
+        }
+        (self.repo / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+        document = self.write_document("Overview without path.\n")
+        fake_bin = Path(self.temporary.name) / "claude-bin"
+        fake_bin.mkdir()
+        prompt_capture = fake_bin / "prompt.txt"
+        script = fake_bin / "claude"
+        script.write_text(
+            f'#!/bin/sh\ncat > "{prompt_capture}"\n'
+            f"printf '%s\\n' '{json.dumps({'type': 'result', 'is_error': False, 'result': json.dumps(value)})}'\n",
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        env = {**os.environ, "PATH": str(fake_bin) + os.pathsep + os.environ["PATH"]}
+
+        result = self.run_cli(
+            "judge", "--repo", str(self.repo), "--doc", document,
+            "--source", "app.py", "--provider", "claude", env=env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("judge: claude ok — docs 1, certified 1, drift 0, unverified 0", result.stdout)
+        self.assertIn("BEGIN FILE app.py", prompt_capture.read_text(encoding="utf-8"))
+
+        inventory = self.write_inventory([self.row("VALUE", "app.py")])
+        bad = self.run_cli(
+            "judge", "--repo", str(self.repo), "--inventory", inventory,
+            "--source", "app.py", env=env,
+        )
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("--source applies to --doc", bad.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

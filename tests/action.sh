@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 TMP_ROOT="$(mktemp -d)"
 trap '[ "${KEEP_TMP:-false}" = "true" ] || rm -rf "$TMP_ROOT"' EXIT
 

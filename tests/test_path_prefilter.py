@@ -97,6 +97,18 @@ class PathPrefilterTests(unittest.TestCase):
         self.assertIsNone(matched)
         self.assertIn("could not be read", error)
 
+    def test_living_doc_policy_matches_impact_across_suffixes_and_exempt_dirs(self):
+        from ci import path_policy, review_context
+        from evergreen import impact
+
+        self.assertEqual(path_policy.EXEMPT_DOC_PARTS, frozenset(impact.EXEMPT_DOC_PARTS))
+        self.assertEqual(path_prefilter.EXEMPT_DOC_PARTS, path_policy.EXEMPT_DOC_PARTS)
+        self.assertEqual(review_context.EXEMPT_DOC_PARTS, path_policy.EXEMPT_DOC_PARTS)
+        self.assertTrue(path_policy.is_living_doc("docs/guide.mdx"))
+        self.assertTrue(path_policy.is_living_doc("docs/guide.markdown"))
+        self.assertFalse(path_policy.is_living_doc("fixtures/guide.md"))
+        self.assertFalse(path_policy.is_living_doc("testdata/guide.mdx"))
+
 
 if __name__ == "__main__":
     unittest.main()
