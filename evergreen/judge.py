@@ -21,7 +21,7 @@ MAX_MODEL_STDERR_BYTES = 256 * 1024
 MAX_JUDGE_FILES = 40
 MAX_JUDGE_BYTES = 256 * 1024
 MAX_MAP_MATCH_WORK = 10_000
-DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rst"})
+DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rmd", ".qmd", ".rst"})
 BASENAME_EXCLUDED_PARTS = frozenset({
     "tests", "test", "testdata", "fixture", "fixtures", "__fixtures__",
     "template", "templates", "golden", "vendor", "node_modules",
@@ -70,7 +70,7 @@ INVENTORY_RUBRIC = (
     "with a leading underscore is private, a Go name with a lowercase initial is unexported, a "
     "Rust item is public only when it is declared bare `pub`, a Swift `private` or "
     "`fileprivate` declaration is excluded, a JavaScript or TypeScript name must be exported, "
-    "and every shell function is public. Then add one more finding with verdict `drift` for "
+    "an R name with a leading dot is private (and R package files under `R/` follow `NAMESPACE` exports when present), and every shell function is public. Then add one more finding with verdict `drift` for "
     "each public declaration in the files below that no inventory row names, writing its claim "
     "exactly as `missing: <symbol> <path>:<line>`. Cite code as file:line in the evidence "
     "field. Then write one summary line.\n"

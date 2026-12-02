@@ -1221,6 +1221,55 @@ class DeclarationScanTests(unittest.TestCase):
 
         self.assertEqual(self.names(source, ".cjs"), {"publicApi", "shared"})
 
+    def test_r_declarations_mask_comments_and_strings_and_match_rmd_and_qmd_docs(self):
+        from evergreen.impact import impact
+
+        source = (
+            b"# ghost_comment <- function(x) x\n"
+            b"DEFAULT_ITER <- 100\n"
+            b".private_fn <- function(x) x\n"
+            b"MyModel <- R6Class('MyModel')\n"
+            b"fit.model <- function(x) {\n"
+            b"  msg <- \"\n"
+            b"ghost_str <- function(y) y\n"
+            b"\"\n"
+            b"  raw <- R\"--(ghost_raw <- function(y) y)--\"\n"
+            b"  x\n"
+            b"}\n"
+            b"short_fn <- \\(x) x\n"
+        )
+
+        self.assertEqual(
+            self.names(source, ".r"),
+            {"DEFAULT_ITER", "MyModel", "fit.model", "short_fn"},
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            (repo / "R").mkdir()
+            (repo / "vignettes").mkdir()
+            (repo / "R" / "model.R").write_bytes(source)
+            (repo / "README.Rmd").write_text("Call `fit.model(df)`.\n", encoding="utf-8")
+            (repo / "vignettes" / "guide.qmd").write_text("Uses `MyModel`.\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+
+            report = impact(repo, ["R/model.R"], [])
+            by_path = {item.path: item for item in report.candidates}
+
+            self.assertIn("README.Rmd", by_path)
+            self.assertIn("vignettes/guide.qmd", by_path)
+            self.assertIn("living doc mentions contract symbol fit.model", by_path["README.Rmd"].reasons)
+            self.assertIn("living doc mentions contract symbol MyModel", by_path["vignettes/guide.qmd"].reasons)
+
+            # Adding a NAMESPACE restricts R/model.R contracts to exported symbols only.
+            (repo / "NAMESPACE").write_text("export(fit.model)\n", encoding="utf-8")
+            subprocess.run(["git", "add", "NAMESPACE"], cwd=repo, check=True)
+            filtered = impact(repo, ["R/model.R"], [])
+            filtered_by_path = {item.path: item for item in filtered.candidates}
+            self.assertIn("README.Rmd", filtered_by_path)
+            self.assertNotIn("vignettes/guide.qmd", filtered_by_path)
+
 
 if __name__ == "__main__":
     unittest.main()

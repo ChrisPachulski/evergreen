@@ -281,6 +281,18 @@ class ChangeManifestTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["files"][0]["path"], "file.py")
         self.assertEqual(result.stderr, "")
 
+    def test_seeds_top_level_r_arrow_bindings_and_skips_private_dots(self):
+        self.write("R/model.R", "fit.model <- function(x) x\n.hidden <- function(x) x\n")
+        base = self.commit("base")
+        self.write("R/model.R", "fit_v2 <- function(x) x\nDEFAULT_ALPHA <- 0.05\n")
+        head = self.commit("update r")
+
+        manifest = change_manifest.build_manifest(self.repo, base, head)
+        self.assertIn("fit.model", manifest["contract_seeds"])
+        self.assertIn("fit_v2", manifest["contract_seeds"])
+        self.assertIn("DEFAULT_ALPHA", manifest["contract_seeds"])
+        self.assertNotIn(".hidden", manifest["contract_seeds"])
+
 
 if __name__ == "__main__":
     unittest.main()

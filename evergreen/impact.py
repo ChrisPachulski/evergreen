@@ -74,6 +74,45 @@ SHELL_LITERAL_RE = re.compile(
     rb"|\"[^\"\r\n\\]*(?:\\[\s\S][^\"\r\n\\]*)*\""
 )
 SHELL_SUFFIXES = frozenset((".sh", ".bash"))
+# R comments (# and roxygen #'), raw strings r"(...)" / R"[...]" / r"{...}", and single/double
+# quoted strings (which may span lines in R). Backticks quote identifiers in R (`%||%`), never
+# string literals, so they stay unmasked.
+R_LITERAL_RE = re.compile(
+    rb"#[^\r\n]*"
+    rb"|[rR]\"(?P<rd>-*)\((?s:.*?)\)(?P=rd)\""
+    rb"|[rR]\"(?P<rs>-*)\[(?s:.*?)\](?P=rs)\""
+    rb"|[rR]\"(?P<rc>-*)\{(?s:.*?)\}(?P=rc)\""
+    rb"|[rR]'(?P<r2d>-*)\((?s:.*?)\)(?P=r2d)'"
+    rb"|[rR]'(?P<r2s>-*)\[(?s:.*?)\](?P=r2s)'"
+    rb"|[rR]'(?P<r2c>-*)\{(?s:.*?)\}(?P=r2c)'"
+    rb"|\"[^\"\\]*(?:\\[\s\S][^\"\\]*)*\""
+    rb"|'[^'\\]*(?:\\[\s\S][^'\\]*)*'"
+)
+# Top-level R declarations at column 0: functions (`<- function(`, `= function(`, R 4.1+
+# shorthand `\(`), R6/S7/S4 class bindings (`R6Class`, `new_class`, `setClass`, `setRefClass`),
+# S7 `new_generic`, and `UPPER_SNAKE` constants. Leading-dot names (`.helper`) are R's private
+# convention and stay excluded; R packages under `R/` with a sibling `NAMESPACE` are further
+# filtered to explicit `export`/`exportClasses`/`exportMethods`/`S3method` directives unless
+# `exportPattern` is present. ponytail: string-named `setClass("Name")` / `setGeneric("Name")`
+# calls without a binding need an R parser.
+R_DECL_RE = re.compile(
+    rb"(?m)^([A-Za-z][A-Za-z0-9_.]*)[ \t]*(?:(?<!<)<-(?!-)|(?<![=!<>:])=(?!=))[ \t]*"
+    rb"(?P<rhs>"
+    rb"(?:function|\\)[ \t]*\("
+    rb"|(?:(?:R6::)?R6Class|(?:S7::)?new_class|(?:methods::)?set(?:Ref)?Class)[ \t]*\("
+    rb"|(?:S7::)?new_generic[ \t]*\("
+    rb")"
+)
+R_CLASS_RHS_RE = re.compile(
+    rb"^(?:(?:R6::)?R6Class|(?:S7::)?new_class|(?:methods::)?set(?:Ref)?Class)\b"
+)
+R_CONST_RE = re.compile(
+    rb"(?m)^([A-Z][A-Z0-9_]*)[ \t]*(?:(?<!<)<-(?!-)|(?<![=!<>:])=(?!=))"
+)
+R_NS_DIRECTIVE_RE = re.compile(
+    rb"\b(?P<kind>exportPattern|exportClasses|exportMethods|export|S3method)[ \t]*\((?P<body>[^)]*)\)"
+)
+R_NS_TOKEN_RE = re.compile(rb"['\"`]([^'\"`]+)['\"`]|([A-Za-z0-9_.:-]+)")
 
 FENCE_RE = re.compile(rb"(?m)^[ \t]{0,3}(`{3,}|~{3,})[^\r\n]*\r?$")
 # An inline span closes on its own line. Allowing one to run across lines let a stray backtick
@@ -625,7 +664,12 @@ def _require_repository_root(repo):
 
 def _tracked_living_docs(repo):
     payload, truncated = _bounded_git_output(
-        repo, ["ls-files", "-z", "--", "*.md", "*.markdown", "*.mdx", "*.rst"],
+        repo,
+        [
+            "ls-files", "-z", "--",
+            ":(icase)*.md", ":(icase)*.markdown", ":(icase)*.mdx",
+            ":(icase)*.rmd", ":(icase)*.qmd", ":(icase)*.rst",
+        ],
     )
     if payload is None:
         # truncated is True only when the deadline/byte cap killed git mid-read;
@@ -730,6 +774,8 @@ def _masked_literals(payload, suffix):
         return SWIFT_LITERAL_RE.sub(_blank_span, payload)
     if suffix in SHELL_SUFFIXES:
         return SHELL_LITERAL_RE.sub(_blank_span, payload)
+    if suffix == ".r":
+        return R_LITERAL_RE.sub(_blank_span, payload)
     return payload
 
 
@@ -808,6 +854,30 @@ def _reachable_declarations(payload, suffix):
             name = match.group("keyword") or match.group("posix")
             if not name.startswith(b"_"):
                 yield payload.count(b"\n", 0, match.start()) + 1, 0, "func", name.decode("ascii")
+        return
+    if suffix == ".r":
+        # Top-level R bindings at column 0 and brace depth 0. Leading-dot names are excluded by
+        # R_DECL_RE/R_CONST_RE; nested bindings inside `{ ... }` stay out of the public surface.
+        r_matches = [(match.start(), "decl", match) for match in R_DECL_RE.finditer(payload)]
+        r_starts = {start for start, _flavor, _match in r_matches}
+        for match in R_CONST_RE.finditer(payload):
+            if match.start() not in r_starts:
+                r_matches.append((match.start(), "const", match))
+        r_matches.sort(key=lambda item: item[0])
+        line, consumed, brace_depth = 1, 0, 0
+        for start, flavor, match in r_matches:
+            line += payload.count(b"\n", consumed, start)
+            brace_depth += (payload.count(b"{", consumed, start) -
+                            payload.count(b"}", consumed, start))
+            consumed = start
+            if brace_depth != 0:
+                continue
+            name = match.group(1).decode("ascii")
+            if flavor == "const":
+                yield line, 0, "const", name
+            else:
+                kind = "class" if R_CLASS_RHS_RE.match(match.group("rhs")) else "function"
+                yield line, 0, kind, name
         return
     java = suffix == ".java"
     matches = [
@@ -906,6 +976,47 @@ def _reachable_declarations(payload, suffix):
             yield line, depth, keyword.decode("ascii"), name.decode("ascii")
 
 
+def _r_namespace_exports(repo: Path, rel_path: str, cache: "dict[str, frozenset[str] | None]") -> "frozenset[str] | None":
+    """Exported symbol set for an R package file under `<pkg>/R/*.R`, or None when unfiltered.
+
+    Returns `None` when the file is not inside an `R/` directory with a sibling `NAMESPACE`
+    regular file, or when `NAMESPACE` uses `exportPattern(...)` (R's regex wildcard export,
+    where falling back to leading-dot visibility avoids falsely dropping real exports).
+    """
+    pure = PurePosixPath(rel_path)
+    if pure.suffix.lower() != ".r" or len(pure.parts) < 2 or pure.parts[-2] != "R":
+        return None
+    ns_rel = PurePosixPath(*pure.parts[:-2], "NAMESPACE").as_posix()
+    if ns_rel in cache:
+        return cache[ns_rel]
+    ns_bytes = _bounded_regular_bytes(repo / ns_rel, MAX_FILE_BYTES)
+    if ns_bytes is None:
+        cache[ns_rel] = None
+        return None
+    # Strip `#` comments before reading directives so `# export(ghost)` never exports `ghost`.
+    cleaned = re.sub(rb"#[^\r\n]*", b"", ns_bytes)
+    exports: set[str] = set()
+    for match in R_NS_DIRECTIVE_RE.finditer(cleaned):
+        kind = match.group("kind")
+        if kind == b"exportPattern":
+            cache[ns_rel] = None
+            return None
+        items = [
+            (m.group(1) or m.group(2)).decode("utf-8", "replace")
+            for m in R_NS_TOKEN_RE.finditer(match.group("body"))
+        ]
+        if kind == b"S3method":
+            if len(items) >= 3:
+                exports.add(items[2])
+            elif len(items) == 2:
+                exports.add(f"{items[0]}.{items[1]}")
+        else:
+            exports.update(items)
+    result = frozenset(exports)
+    cache[ns_rel] = result
+    return result
+
+
 def _public_declarations(payload, suffix):
     """Names in one source file that could be a public documentation contract."""
     masked = _masked_literals(payload, suffix)
@@ -918,6 +1029,7 @@ def _contract_symbols(repo, paths):
     work = 0
     deadline = time.monotonic() + SOURCE_SCAN_TIMEOUT_SECONDS
     truncated = False
+    r_ns_cache: dict[str, frozenset[str] | None] = {}
     for path in paths:
         if (work >= MAX_SOURCE_SCAN_WORK or scanned_bytes >= MAX_SOURCE_SCAN_BYTES or
                 time.monotonic() >= deadline):
@@ -940,7 +1052,13 @@ def _contract_symbols(repo, paths):
             truncated = True
             break
         scanned_bytes += len(payload)
-        symbols.update(_public_declarations(payload, PurePosixPath(path).suffix.lower()))
+        suffix = PurePosixPath(path).suffix.lower()
+        found = _public_declarations(payload, suffix)
+        if suffix == ".r":
+            ns_exports = _r_namespace_exports(repo, path, r_ns_cache)
+            if ns_exports is not None:
+                found &= ns_exports
+        symbols.update(found)
         if len(symbols) > MAX_CONTRACT_SYMBOLS:
             truncated = True
             break
@@ -1004,7 +1122,7 @@ def _mentions_path(source, payload, spans):
 
 def _is_distinct_identifier(symbol):
     """True when the bare word could not plausibly be English prose."""
-    return ("_" in symbol or any(character.isdigit() for character in symbol) or
+    return ("_" in symbol or "." in symbol or any(character.isdigit() for character in symbol) or
             any(character.isupper() for character in symbol))
 
 

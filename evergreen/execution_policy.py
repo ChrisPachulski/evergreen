@@ -20,9 +20,14 @@ SECRET_KEYS = {
 SOURCE_SUFFIXES = {
     ".bash", ".c", ".cc", ".cpp", ".cs", ".ex", ".exs", ".fish", ".go", ".h",
     ".hpp", ".hrl", ".java", ".js", ".json", ".jsx", ".kt", ".kts", ".m", ".md",
-    ".mm", ".php", ".py", ".pyi", ".rb", ".rs", ".rst", ".scala", ".sh", ".swift",
-    ".toml", ".ts", ".tsx", ".txt", ".xml", ".yaml", ".yml", ".zsh",
+    ".mm", ".php", ".py", ".pyi", ".qmd", ".r", ".rb", ".rmd", ".rs", ".rst",
+    ".scala", ".sh", ".swift", ".toml", ".ts", ".tsx", ".txt", ".xml", ".yaml",
+    ".yml", ".zsh",
 }
+R_TEST_EXPR_RE = re.compile(
+    r"^(?:testthat::test_(?:local|package|dir|file)|devtools::test|tinytest::test_(?:all|package))"
+    r"\((?:[ \t]*|[ \t]*['\"][A-Za-z0-9_./-]+['\"][ \t]*)\)$"
+)
 EXACT_COMPONENTS = SHELLS | PRIVILEGED | DESTRUCTIVE | {
     word for word in DANGEROUS_WORDS if len(word) < 6
 }
@@ -81,6 +86,15 @@ def _known_test_command(executable, arguments):
         return "test" in arguments
     if executable == "bundle":
         return len(arguments) >= 2 and arguments[:2] == ["exec", "rspec"]
+    if executable == "rscript":
+        if len(arguments) == 2 and arguments[0] == "-e":
+            return R_TEST_EXPR_RE.fullmatch(arguments[1].strip()) is not None
+        if arguments and not arguments[0].startswith("-"):
+            target = Path(arguments[0])
+            parts = {part.casefold() for part in target.parts}
+            return target.suffix.casefold() == ".r" and (
+                "test" in target.name.casefold() or bool(parts & {"tests", "test", "testthat"})
+            )
     return False
 
 

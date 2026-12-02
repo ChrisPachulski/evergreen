@@ -355,7 +355,7 @@ class ModeRubricTest(unittest.TestCase):
         )
 
         for token in ("leading underscore", "lowercase initial", "bare `pub`", "fileprivate",
-                      "must be exported", "shell function is public",
+                      "must be exported", "leading dot", "shell function is public",
                       "`missing: <symbol> <path>:<line>`", "UNTRUSTED DATA"):
             self.assertIn(token, prompt)
         self.assertIn("BEGIN FILE a.py", prompt)

@@ -27,14 +27,14 @@ while IFS= read -r f; do
   fl="$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')"
   # .evergreen-mode is this plugin's own per-repo state. A mode change is not a code change,
   # and counting it made the tracker's write nudge the very turn that only switched modes.
-  case "$fl" in *.md|*.markdown|*.mdx|*.rst|.evergreen-mode|*/.evergreen-mode) continue ;; esac
+  case "$fl" in *.md|*.markdown|*.mdx|*.rmd|*.qmd|*.rst|.evergreen-mode|*/.evergreen-mode) continue ;; esac
   code_changed=1; break
 done <<EOF
 $changed
 EOF
 [ "$code_changed" -eq 1 ] || exit 0
 # Guard 3: the repo actually has tracked docs that could now be wrong.
-g ls-files 2>/dev/null | grep -qiE '\.(md|markdown|mdx|rst)$' || exit 0
+g ls-files 2>/dev/null | grep -qiE '\.(md|markdown|mdx|rmd|qmd|rst)$' || exit 0
 
 # Guard 4: fire once per distinct change state — not on every turn while the tree stays dirty.
 # The tree being dirty means "changes exist", not "this turn changed something"; without this,

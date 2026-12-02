@@ -25,6 +25,7 @@ from .impact import (
     _bounded_regular_bytes,
     _masked_literals,
     _path,
+    _r_namespace_exports,
     _reachable_declarations,
     _require_repository_root,
 )
@@ -38,20 +39,25 @@ GAP_SCAN_TIMEOUT_SECONDS = 10
 # Only suffixes the declaration scan actually parses. Adding a language is one entry here once
 # the scan knows its declaration keywords -- and it may also need a branch in
 # `_masked_literals` (or comments read as declarations) and a member pattern for methods.
-GAP_SOURCE_SUFFIXES = frozenset((".py", ".go", ".rs", ".swift", ".sh", ".bash", ".java",
+GAP_SOURCE_SUFFIXES = frozenset((".py", ".go", ".rs", ".swift", ".sh", ".bash", ".java", ".r",
                                  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"))
 # Suffixes that plainly hold source the declaration scan cannot parse. Files wearing one are
 # never inventoried, so their presence is surfaced as a scope note instead of vanishing silently.
 UNPARSED_SOURCE_SUFFIXES = frozenset((
     ".kt", ".kts", ".scala", ".groovy", ".c", ".h", ".cc", ".cpp", ".hpp",
     ".cs", ".m", ".mm", ".rb", ".php", ".pl", ".lua", ".zsh", ".ps1",
-    ".ex", ".exs", ".erl", ".hs", ".ml", ".clj", ".dart", ".r", ".jl", ".zig", ".nim",
+    ".ex", ".exs", ".erl", ".hs", ".ml", ".clj", ".dart", ".jl", ".zig", ".nim",
 ))
 EXEMPT_SOURCE_PARTS = {"tests", "test", "testdata", "vendor", "vendored",
                        "node_modules", "third_party"}
-# Applied to the lowercased filename: test.py / test_x.py / conftest.py / x_test.go / x.test.ts
-TEST_FILE_RE = re.compile(r"^(test|test_.*|conftest)\.[^.]+$|.*[._]test\.[^.]+$")
+# Applied to the lowercased filename: test.py / test_x.py / test-x.R / conftest.py / x_test.go / x.test.ts
+TEST_FILE_RE = re.compile(r"^(test|test[_-].*|conftest)\.[^.]+$|.*[._-]test\.[^.]+$")
 IDENTIFIER_RE = re.compile(rb"[A-Za-z_$][A-Za-z0-9_$]*")
+R_IDENTIFIER_RE = re.compile(rb"[A-Za-z][A-Za-z0-9_.]*")
+R_REF_LINE_RE = re.compile(
+    rb"(?m)^[ \t]*(?:library|require|source)[ \t]*\([^\r\n]*"
+    rb"|[A-Za-z][A-Za-z0-9_.]*::[A-Za-z][A-Za-z0-9_.]*"
+)
 # Only lines that pull a name across a file boundary count as usage: Python/JS/TS/Swift
 # import lines, Rust `use` paths, export/re-export lists, and CommonJS require bindings.
 # A bare identifier anywhere else is as likely a local, a kwarg, or another object's
@@ -89,6 +95,7 @@ class TillReport:
 
 
 SHELL_SHEBANG_RE = re.compile(rb"(?<![A-Za-z0-9_])(?:bash|sh|dash|ksh)(?![A-Za-z0-9_])")
+RSCRIPT_SHEBANG_RE = re.compile(rb"(?<![A-Za-z0-9_])Rscript(?![A-Za-z0-9_])")
 
 
 def _bracket_depth(segment):
@@ -148,6 +155,8 @@ def _script_suffix(path):
     first = head.split(b"\n", 1)[0]
     if b"python" in first:
         return ".py"
+    if RSCRIPT_SHEBANG_RE.search(first):
+        return ".r"
     return ".sh" if SHELL_SHEBANG_RE.search(first) else ""
 
 
@@ -347,6 +356,7 @@ def till(repo: Path, scope: tuple[str, ...] = ()) -> TillReport:
     rows = []
     totals = Counter()
     declared = Counter()
+    r_ns_cache: dict[str, frozenset[str] | None] = {}
     scanned = 0
     total_bytes = 0
     for path, suffix in files:
@@ -369,11 +379,18 @@ def till(repo: Path, scope: tuple[str, ...] = ()) -> TillReport:
         # comment prose and string bodies from posing as import lines.
         masked = _masked_literals(content, suffix)
         tokens = Counter()
-        for segment in _import_segments(masked):
-            tokens.update(IDENTIFIER_RE.findall(segment))
+        if suffix == ".r":
+            for match in R_REF_LINE_RE.finditer(masked):
+                tokens.update(R_IDENTIFIER_RE.findall(match.group(0)))
+        else:
+            for segment in _import_segments(masked):
+                tokens.update(IDENTIFIER_RE.findall(segment))
         totals.update(tokens)
+        ns_exports = _r_namespace_exports(repo, path, r_ns_cache) if suffix == ".r" else None
         names = set()
         for line, depth, kind, name in _reachable_declarations(masked, suffix):
+            if ns_exports is not None and name not in ns_exports:
+                continue
             tier = 0 if kind in _TYPE_KINDS else 1
             rows.append((depth, tier, path.lower(), path, line, name, kind))
             names.add(name.encode("ascii", "replace"))
