@@ -586,9 +586,9 @@ def _valid_judge_result(value: object) -> bool:
 
 
 def _bounded_cli_run(
-    command: list[str], timeout: int, input: str,
+    command: list[str], timeout: int, input: str, cwd: "str | None" = None,
 ) -> SimpleNamespace:
-    """Capture Codex output with independent stdout and stderr byte ceilings.
+    """Capture judge CLI output with independent stdout and stderr byte ceilings.
 
     ponytail: a deliberate near-copy of eval/bench/trial.py's bounded_cli_run, not an oversight.
     That file's SHA-256 is stamped into every benchmark artifact (eval/bench/artifact.py names it
@@ -602,7 +602,7 @@ def _bounded_cli_run(
     prompt_file.write(input.encode())
     prompt_file.seek(0)
     process = subprocess.Popen(
-        command, stdin=prompt_file, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        command, stdin=prompt_file, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
     )
     selector = selectors.DefaultSelector()
     streams = {
@@ -678,10 +678,15 @@ def _judge_json_claude(prompt: str, timeout: int, max_retries: int) -> dict:
     effort = os.environ.get("EVERGREEN_JUDGE_EFFORT") or "medium"
     model = os.environ.get("EVERGREEN_JUDGE_MODEL") or None
     command = [
-        "claude", "--bare", "--safe-mode", "--disable-slash-commands",
+        "claude", "--safe-mode", "--strict-mcp-config", "--disable-slash-commands",
         "--no-session-persistence", "--max-turns", "1", "--tools", "",
+        "--permission-prompts", "none",
         "-p", "--output-format", "json", "--effort", effort,
     ]
+    # `--bare` disables OAuth/keychain auth and requires ANTHROPIC_API_KEY, so add it only when
+    # an explicit API key is present; `--safe-mode` + empty cwd isolate local OAuth sessions.
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        command.insert(1, "--bare")
     if model is not None:
         command += ["--model", model]
     payload = (
@@ -691,28 +696,29 @@ def _judge_json_claude(prompt: str, timeout: int, max_retries: int) -> dict:
     )
     reason = "malformed response"
     attempts = 0
-    for _ in range(max_retries + 1):
-        attempts += 1
-        try:
-            completed = _bounded_cli_run(command, timeout, payload)
-        except subprocess.TimeoutExpired:
-            reason = "timeout"
-            continue
-        except OSError as error:
-            return {"status": "abstain", "reason": str(error), "attempts": attempts}
-        if (len(completed.stdout.encode()) > MAX_MODEL_STDOUT_BYTES or
-                len(completed.stderr.encode()) > MAX_MODEL_STDERR_BYTES):
-            return {
-                "status": "abstain", "reason": "model CLI output limit exceeded",
-                "attempts": attempts,
-            }
-        if completed.returncode:
-            reason = f"CLI exited {completed.returncode}"
-            continue
-        value = _parse_claude_result(completed.stdout)
-        if _valid_judge_result(value):
-            return {"status": "ok", "value": value, "attempts": attempts}
-        reason = "malformed or incomplete Claude response"
+    with tempfile.TemporaryDirectory(prefix="evergreen-claude-") as empty_cwd:
+        for _ in range(max_retries + 1):
+            attempts += 1
+            try:
+                completed = _bounded_cli_run(command, timeout, payload, cwd=empty_cwd)
+            except subprocess.TimeoutExpired:
+                reason = "timeout"
+                continue
+            except OSError as error:
+                return {"status": "abstain", "reason": str(error), "attempts": attempts}
+            if (len(completed.stdout.encode()) > MAX_MODEL_STDOUT_BYTES or
+                    len(completed.stderr.encode()) > MAX_MODEL_STDERR_BYTES):
+                return {
+                    "status": "abstain", "reason": "model CLI output limit exceeded",
+                    "attempts": attempts,
+                }
+            if completed.returncode:
+                reason = f"CLI exited {completed.returncode}"
+                continue
+            value = _parse_claude_result(completed.stdout)
+            if _valid_judge_result(value):
+                return {"status": "ok", "value": value, "attempts": attempts}
+            reason = "malformed or incomplete Claude response"
     return {"status": "abstain", "reason": reason, "attempts": attempts}
 
 

@@ -283,7 +283,7 @@ this ranking unless a `.evergreen-map.json` entry names the doc; the ladder's de
 still reads the doc against the code and catches it, but `impact` will not nominate the doc for
 you. Provider evidence paths are scanned exactly like changed paths, and an identifier-shaped
 evidence `symbol` joins the symbol scan. It excludes docs inside directory components named
-`plans`, `specs`, `adr`/`adrs`, `archive`/`archives`, `audit`/`audits`, `roadmaps`, `readiness`,
+`plans`, `specs`, `adr`/`adrs`, `rfc`/`rfcs`, `archive`/`archives`, `audit`/`audits`, `roadmaps`, `readiness`,
 `fixtures`/`__fixtures__`, `golden`, or `testdata`, plus changelog and ISO-dated
 filenames. Every bound it hits is a warning, including the symbol-match cap. A repository-local
 `.evergreen-map.json`, if present, adds explicit relationships; use the
