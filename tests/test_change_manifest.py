@@ -30,7 +30,7 @@ class ChangeManifestTests(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(
-            ["git", *args],
+            ["git", "-c", f"core.hooksPath={os.devnull}", *args],
             cwd=self.repo,
             check=True,
             stdout=subprocess.PIPE,

@@ -962,6 +962,19 @@ class GapsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertTrue(result.stderr.decode().startswith("evergreen:"))
 
+    def test_trailing_slash_scope_directory_is_normalized(self):
+        from evergreen.till import till
+
+        self.track({
+            "pkg/api.py": "def exposed():\n    pass\n",
+            "other/mod.py": "def skipped():\n    pass\n",
+        })
+
+        report = till(self.repo, ("pkg/",))
+        self.assertEqual([c.symbol for c in report.candidates], ["exposed"])
+        with self.assertRaises(ValueError):
+            till(self.repo, ("pkg//",))
+
 
 if __name__ == "__main__":
     unittest.main()

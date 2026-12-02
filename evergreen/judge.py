@@ -1,4 +1,4 @@
-"""Isolated Codex judge calls for documentation certification."""
+"""Isolated second-provider judge calls for documentation certification."""
 
 import fnmatch
 import json
@@ -14,12 +14,20 @@ import tomllib
 from collections import Counter
 from types import SimpleNamespace
 
-from evergreen.impact import _bounded_git_output, _bounded_regular_bytes
+from evergreen.impact import _bounded_git_output, _bounded_regular_bytes, _glob_match, load_map
 
 MAX_MODEL_STDOUT_BYTES = 1024 * 1024
 MAX_MODEL_STDERR_BYTES = 256 * 1024
 MAX_JUDGE_FILES = 40
 MAX_JUDGE_BYTES = 256 * 1024
+MAX_MAP_MATCH_WORK = 10_000
+DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rst"})
+BASENAME_EXCLUDED_PARTS = frozenset({
+    "tests", "test", "testdata", "fixture", "fixtures", "__fixtures__",
+    "template", "templates", "golden", "vendor", "node_modules",
+})
+PROVIDERS = ("codex", "claude")
+JSON_FENCE_RE = re.compile(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", re.DOTALL)
 # Inventory JSON has a separate input ceiling; packed source keeps MAX_JUDGE_BYTES per batch.
 MAX_JUDGE_INVENTORY_BYTES = 16 * 1024 * 1024
 # The one word every `till` bounded-work warning uses for work it did not finish.
@@ -284,10 +292,76 @@ def withheld_paths(
     return blocked
 
 
+def _tracked_files(repo: Path) -> "tuple[list[str], dict[str, str | None]]":
+    """Tracked repo-relative paths and a unique-basename map (None when a basename collides)."""
+    if not _in_git_repository(repo):
+        return [], {}
+    payload, _truncated = _bounded_git_output(repo, ["ls-files", "-z"])
+    if payload is None:
+        return [], {}
+    tracked: list[str] = []
+    basenames: dict[str, str | None] = {}
+    for raw in payload.split(b"\0"):
+        if not raw:
+            continue
+        try:
+            path = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        tracked.append(path)
+        pure = PurePosixPath(path)
+        if {part.casefold() for part in pure.parts[:-1]} & BASENAME_EXCLUDED_PARTS:
+            continue
+        name = pure.name
+        if name in basenames:
+            basenames[name] = None
+        else:
+            basenames[name] = path
+    return tracked, basenames
+
+
+def _mapped_sources(repo: Path, doc_path: "str | None", tracked: "list[str]") -> "list[str]":
+    """Tracked source files mapped to `doc_path` by `.evergreen-map.json`, bounded in work."""
+    if not doc_path or not tracked:
+        return []
+    mappings, _warnings = load_map(repo)
+    patterns = [
+        pattern
+        for mapping in mappings
+        if doc_path in mapping.docs
+        for pattern in mapping.sources
+    ]
+    if not patterns:
+        return []
+    matched: set[str] = set()
+    work = 0
+    for source in tracked:
+        for pattern in patterns:
+            ok, consumed, exhausted = _glob_match(pattern, source, max(MAX_MAP_MATCH_WORK - work, 0))
+            work += consumed
+            if exhausted:
+                return sorted(matched)
+            if ok:
+                matched.add(source)
+                break
+    return sorted(matched)
+
+
 def collect_referenced_files(
-    repo: Path, text: str, allowed: "tuple[str, ...]" = (),
+    repo: Path,
+    text: str,
+    allowed: "tuple[str, ...]" = (),
+    *,
+    exclude_path: "str | None" = None,
+    extra_sources: "tuple[str, ...]" = (),
 ) -> "tuple[list[tuple[str, str]], list[str], list[str]]":
     """Read the in-repo files a document names, bounded in count and total bytes.
+
+    Packing skips `exclude_path` (the judged document itself, already in the DOCUMENT section),
+    resolves unique tracked basenames when a bare filename isn't at repo root, adds reverse
+    `.evergreen-map.json` sources for `exclude_path` plus explicit `extra_sources`, and packs
+    explicit sources and code/config files ahead of prose docs so documentation cross-references
+    never evict source code from the 40-file / 256 KiB budget.
 
     The third return is the paths withheld by policy rather than by a bound: the caller turns
     each into an `unverified` finding, because a document whose evidence was never sent must not
@@ -295,11 +369,47 @@ def collect_referenced_files(
     """
     root = os.path.realpath(repo)
     warnings: list[str] = []
-    eligible = [
-        (candidate, full)
-        for candidate in sorted(set(referenced_paths(text)))
-        if (full := _checked_file(repo, root, candidate, warnings)) is not None
-    ]
+    tracked, unique_basenames = _tracked_files(repo)
+    explicit_set = set(extra_sources)
+    by_path: dict[str, Path] = {}
+
+    for source in sorted(explicit_set):
+        full = _checked_file(repo, root, source, warnings)
+        if full is None:
+            warnings.append(f"skipped {source}: no readable file at that path in the repository")
+        else:
+            by_path[source] = full
+
+    for candidate in sorted(set(referenced_paths(text))):
+        if candidate == exclude_path and candidate not in explicit_set:
+            continue
+        full = _checked_file(repo, root, candidate, warnings)
+        if full is not None:
+            by_path.setdefault(candidate, full)
+            continue
+        if "/" not in candidate:
+            mapped = unique_basenames.get(candidate)
+            if mapped and mapped != exclude_path:
+                resolved = _checked_file(repo, root, mapped, warnings)
+                if resolved is not None:
+                    by_path.setdefault(mapped, resolved)
+
+    for mapped_source in _mapped_sources(repo, exclude_path, tracked):
+        if mapped_source == exclude_path and mapped_source not in explicit_set:
+            continue
+        if mapped_source not in by_path:
+            full = _checked_file(repo, root, mapped_source, warnings)
+            if full is not None:
+                by_path[mapped_source] = full
+
+    def pack_key(candidate: str) -> "tuple[int, str]":
+        if candidate in explicit_set:
+            return (0, candidate)
+        if PurePosixPath(candidate).suffix.casefold() in DOC_SUFFIXES:
+            return (2, candidate)
+        return (1, candidate)
+
+    eligible = [(candidate, by_path[candidate]) for candidate in sorted(by_path, key=pack_key)]
     blocked = withheld_paths(repo, [candidate for candidate, _full in eligible], allowed)
     collected: list[tuple[str, str]] = []
     withheld: list[str] = []
@@ -534,8 +644,86 @@ def _bounded_cli_run(
     return SimpleNamespace(returncode=return_code, stdout=stdout, stderr=stderr)
 
 
-def judge_json(prompt: str, timeout: int = 300, max_retries: int = 2) -> dict:
-    """Run one isolated Codex certification call with bounded retries."""
+def _parse_claude_result(stdout: str) -> "object | None":
+    """Unwrap one isolated `claude --output-format json` response into a judge value."""
+    stripped = stdout.strip()
+    if not stripped:
+        return None
+    try:
+        envelope = json.loads(stripped)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(envelope, dict) or envelope.get("is_error") is True:
+        return None
+    if "findings" in envelope and "summary" in envelope:
+        return envelope
+    result_text = envelope.get("result")
+    if not isinstance(result_text, str):
+        return None
+    candidate = result_text.strip()
+    try:
+        return json.loads(candidate)
+    except json.JSONDecodeError:
+        matches = JSON_FENCE_RE.findall(result_text)
+        if len(matches) != 1:
+            return None
+        try:
+            return json.loads(matches[0])
+        except json.JSONDecodeError:
+            return None
+
+
+def _judge_json_claude(prompt: str, timeout: int, max_retries: int) -> dict:
+    """Run one isolated Claude CLI certification call with tools disabled."""
+    effort = os.environ.get("EVERGREEN_JUDGE_EFFORT") or "medium"
+    model = os.environ.get("EVERGREEN_JUDGE_MODEL") or None
+    command = [
+        "claude", "--bare", "--safe-mode", "--disable-slash-commands",
+        "--no-session-persistence", "--max-turns", "1", "--tools", "",
+        "-p", "--output-format", "json", "--effort", effort,
+    ]
+    if model is not None:
+        command += ["--model", model]
+    payload = (
+        "Do not call or use any tools. Judge only the evidence embedded in this prompt and "
+        "return strictly one JSON object (no surrounding prose) satisfying this JSON schema: "
+        f"{json.dumps(JUDGE_RESULT_SCHEMA, separators=(',', ':'))}\n\n{prompt}"
+    )
+    reason = "malformed response"
+    attempts = 0
+    for _ in range(max_retries + 1):
+        attempts += 1
+        try:
+            completed = _bounded_cli_run(command, timeout, payload)
+        except subprocess.TimeoutExpired:
+            reason = "timeout"
+            continue
+        except OSError as error:
+            return {"status": "abstain", "reason": str(error), "attempts": attempts}
+        if (len(completed.stdout.encode()) > MAX_MODEL_STDOUT_BYTES or
+                len(completed.stderr.encode()) > MAX_MODEL_STDERR_BYTES):
+            return {
+                "status": "abstain", "reason": "model CLI output limit exceeded",
+                "attempts": attempts,
+            }
+        if completed.returncode:
+            reason = f"CLI exited {completed.returncode}"
+            continue
+        value = _parse_claude_result(completed.stdout)
+        if _valid_judge_result(value):
+            return {"status": "ok", "value": value, "attempts": attempts}
+        reason = "malformed or incomplete Claude response"
+    return {"status": "abstain", "reason": reason, "attempts": attempts}
+
+
+def judge_json(
+    prompt: str, timeout: int = 300, max_retries: int = 2, provider: str = "codex",
+) -> dict:
+    """Run one isolated certification call with bounded retries."""
+    if provider not in PROVIDERS:
+        raise ValueError(f"unsupported judge provider: {provider}")
+    if provider == "claude":
+        return _judge_json_claude(prompt, timeout, max_retries)
     model, effort = resolve_judge_model()
     command = [
         "codex", "exec", "--strict-config", "--ephemeral", "--ignore-user-config",
@@ -693,7 +881,7 @@ def reconcile_inventory(
 
 def judge_report(
     stage: str, docs: int, results: "list[dict]", batches: int | None = None,
-    extra: "list[dict]" = (), warnings: "list[str]" = (),
+    extra: "list[dict]" = (), warnings: "list[str]" = (), provider: str = "codex",
 ) -> dict:
     """One object for the whole run: every batch aggregated, or the abstention that stopped it.
 
@@ -707,7 +895,7 @@ def judge_report(
     """
     total_batches = len(results) if batches is None else batches
     attempts = sum(result.get("attempts", 0) for result in results)
-    base = {"provider": "codex", "stage": stage, "docs": docs, "warnings": list(warnings)}
+    base = {"provider": provider, "stage": stage, "docs": docs, "warnings": list(warnings)}
     for index, result in enumerate(results, start=1):
         if result["status"] != "ok":
             reason = result["reason"]

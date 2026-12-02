@@ -15,6 +15,9 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 PY="${PYTHON:-python3}"
+# Match CI and tests/hooks.sh: no global or system git config, so a developer's
+# core.hooksPath cannot slow down or reject fixture commits in temporary repos.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 # Colour only on a terminal. Piped or redirected output stays plain text so the status
 # markers below are greppable -- a coloured "PASS" does not match a ^PASS pattern, which
@@ -39,10 +42,10 @@ run "Python tests"       "$PY" -m unittest discover -s tests -p 'test_*.py'
 run "Hook integration"   bash tests/hooks.sh
 run "Action integration" bash tests/action.sh
 run "Benchmark self-test" "$PY" eval/bench/run_bench.py --selftest
-# Fifth suite: the readiness axes, which is where the flourish golden matrix and
-# the eval scorer selftests live. --fast swaps its full pytest run for the focused
-# set, because suite one above already ran the whole thing.
-run "Readiness axes"     bash tests/readiness.sh --fast
+# Fifth suite: the unique readiness axes (0.4.0 publication verify, flourish
+# golden matrix, eval scorer selftests, oracle provenance contract, v2 split
+# manifest) without re-running the unittest, hooks, and bench selftests above.
+run "Readiness axes"     bash tests/readiness.sh --unique
 
 printf '\n%s=== verdict ===%s\n' "$B" "$N"
 if [ -n "$FAILED" ]; then

@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -30,7 +31,10 @@ class JavaContextTests(unittest.TestCase):
             "\n\n    private int helper() { return 1; }\n}\n"
         ))
         subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(self.repo), "commit", "-qm", "fixture"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.repo), "-c", f"core.hooksPath={os.devnull}", "commit", "-qm", "fixture"],
+            check=True,
+        )
         self.commit = subprocess.check_output(
             ["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True
         ).strip()
@@ -50,7 +54,10 @@ class JavaContextTests(unittest.TestCase):
 
     def snapshot(self, message):
         subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(self.repo), "commit", "-qm", message], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.repo), "-c", f"core.hooksPath={os.devnull}", "commit", "-qm", message],
+            check=True,
+        )
         return subprocess.check_output(
             ["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True
         ).strip()

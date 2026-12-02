@@ -13,10 +13,16 @@ import time
 
 try:
     from .bounded_process import run_bounded
-    from .path_policy import is_protocol_path
+    from .path_policy import (
+        DATED_DOC_RE, DOC_SUFFIX_BYTES, EXEMPT_DOC_PARTS, is_living_doc as _living_doc,
+        is_protocol_path,
+    )
 except ImportError:  # Direct script execution.
     from bounded_process import run_bounded
-    from path_policy import is_protocol_path
+    from path_policy import (
+        DATED_DOC_RE, DOC_SUFFIX_BYTES, EXEMPT_DOC_PARTS, is_living_doc as _living_doc,
+        is_protocol_path,
+    )
 
 
 SCHEMA_VERSION = 2
@@ -32,11 +38,6 @@ TIMEOUT_SECONDS = 3
 CONTEXT_LINES = 2
 CLAIM_ID_HEX = 16
 MAX_CONTROL_TEXT = 500
-EXEMPT_DOC_PARTS = {
-    "adr", "adrs", "archive", "archives", "audit", "audits", "plans", "readiness",
-    "roadmaps", "specs",
-}
-DATED_DOC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
 
 
 def encode_context(context: dict) -> bytes:
@@ -75,17 +76,6 @@ def _git(repo: Path, deadline: float, limit: int, *args: str) -> tuple[bytes | N
     if status:
         return None, error or f"git {' '.join(args[:2])} failed"
     return output, None
-
-
-def _living_doc(path: str) -> bool:
-    pure = PurePosixPath(path)
-    lower_parts = {part.casefold() for part in pure.parts}
-    return (
-        pure.suffix.casefold() in {".md", ".markdown", ".rst"}
-        and not lower_parts & EXEMPT_DOC_PARTS
-        and not pure.name.casefold().startswith("changelog")
-        and DATED_DOC_RE.match(pure.name) is None
-    )
 
 
 def _terms(manifest: dict, context: dict) -> list[str]:
@@ -129,7 +119,7 @@ def _tree_docs(payload: bytes, context: dict) -> list[tuple[str, str, int]]:
         except ValueError:
             context["errors"].append("Git tree contains invalid documentation metadata")
             continue
-        if not raw_path.lower().endswith((b".md", b".markdown", b".rst")):
+        if not raw_path.lower().endswith(DOC_SUFFIX_BYTES):
             continue
         try:
             mode, kind, object_id, raw_size = metadata.decode("ascii").split()

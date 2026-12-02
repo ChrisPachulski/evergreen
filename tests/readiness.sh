@@ -2,14 +2,21 @@
 # One command, one verdict: is this tree ready for public scrutiny?
 # Runs every mechanical proof the repo ships and prints PASS/FAIL/SKIP per axis,
 # then READY / NOT-READY (any FAIL = NOT-READY; SKIPs are named, never fatal).
-# --fast swaps the full pytest run for the focused bench/flourish/oracle set.
-# No network, no model calls, no mutation. Run: bash tests/readiness.sh [--fast]
+# --fast swaps the full unittest run for the focused bench/flourish/oracle set;
+# --unique skips the unittest, hooks, and bench-selftest axes that tests/all.sh
+# already ran. No network, no model calls, no mutation.
+# Run: bash tests/readiness.sh [--fast|--unique]
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 FAST=false
-[ "${1:-}" = "--fast" ] && FAST=true
+UNIQUE=false
+case "${1:-}" in
+  --fast)   FAST=true ;;
+  --unique) UNIQUE=true ;;
+esac
 
 fails=0
 skips=0
@@ -17,36 +24,38 @@ pass(){ printf 'PASS - %s\n' "$1"; }
 fail(){ printf 'FAIL - %s%s\n' "$1" "${2:+ ($2)}"; fails=$((fails+1)); }
 skip(){ printf 'SKIP - %s (%s)\n' "$1" "$2"; skips=$((skips+1)); }
 
-# --- axis: test suite -------------------------------------------------------
-# CI's own command (workflows/test.yml runs unittest discover, not pytest).
-if $FAST; then
-  if python3 -m unittest tests.test_bench tests.test_bench_resolver \
-      tests.test_bench_artifact tests.test_flourish_score \
-      tests.test_oracle_build >/dev/null 2>&1; then
-    pass "focused test set (bench, flourish, oracle)"
+if ! $UNIQUE; then
+  # --- axis: test suite -------------------------------------------------------
+  # CI's own command (workflows/test.yml runs unittest discover, not pytest).
+  if $FAST; then
+    if python3 -m unittest tests.test_bench tests.test_bench_resolver \
+        tests.test_bench_artifact tests.test_flourish_score \
+        tests.test_oracle_build >/dev/null 2>&1; then
+      pass "focused test set (bench, flourish, oracle)"
+    else
+      fail "focused test set" "rerun without --fast for the full picture"
+    fi
   else
-    fail "focused test set" "rerun without --fast for the full picture"
+    if python3 -m unittest discover -s tests -p 'test_*.py' >/dev/null 2>&1; then
+      pass "full test suite (CI's unittest discover)"
+    else
+      fail "full test suite" "python3 -m unittest discover -s tests -p 'test_*.py'"
+    fi
   fi
-else
-  if python3 -m unittest discover -s tests -p 'test_*.py' >/dev/null 2>&1; then
-    pass "full test suite (CI's unittest discover)"
+
+  # --- axis: hooks ------------------------------------------------------------
+  if bash tests/hooks.sh >/dev/null 2>&1; then
+    pass "hooks suite (guard, activate, digest agreement)"
   else
-    fail "full test suite" "python3 -m unittest discover -s tests -p 'test_*.py'"
+    fail "hooks suite" "bash tests/hooks.sh"
   fi
-fi
 
-# --- axis: hooks ------------------------------------------------------------
-if bash tests/hooks.sh >/dev/null 2>&1; then
-  pass "hooks suite (guard, activate, digest agreement)"
-else
-  fail "hooks suite" "bash tests/hooks.sh"
-fi
-
-# --- axis: benchmark scoring math -------------------------------------------
-if python3 eval/bench/run_bench.py --selftest >/dev/null 2>&1; then
-  pass "benchmark scoring selftest"
-else
-  fail "benchmark scoring selftest" "python3 eval/bench/run_bench.py --selftest"
+  # --- axis: benchmark scoring math -------------------------------------------
+  if python3 eval/bench/run_bench.py --selftest >/dev/null 2>&1; then
+    pass "benchmark scoring selftest"
+  else
+    fail "benchmark scoring selftest" "python3 eval/bench/run_bench.py --selftest"
+  fi
 fi
 
 # --- axis: 0.4.0 publication chain ------------------------------------------

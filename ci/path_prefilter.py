@@ -4,33 +4,19 @@
 import argparse
 import os
 from pathlib import Path, PurePosixPath
-import re
 import stat
 import sys
 import time
 
 try:
-    from .path_policy import is_protocol_path
+    from .path_policy import (
+        DATED_DOC_RE, DOC_SUFFIXES, EXEMPT_DOC_PARTS, is_living_doc as _living_doc,
+        is_protocol_path,
+    )
 except ImportError:  # Direct script execution.
-    from path_policy import is_protocol_path
-
-
-DOC_SUFFIXES = {".md", ".markdown", ".rst"}
-EXEMPT_DOC_PARTS = {
-    "adr", "adrs", "archive", "archives", "audit", "audits", "plans", "readiness",
-    "roadmaps", "specs",
-}
-DATED_DOC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
-
-
-def _living_doc(path: str) -> bool:
-    pure = PurePosixPath(path)
-    lower_parts = {part.casefold() for part in pure.parts}
-    return (
-        pure.suffix.casefold() in DOC_SUFFIXES
-        and not lower_parts & EXEMPT_DOC_PARTS
-        and not pure.name.casefold().startswith("changelog")
-        and DATED_DOC_RE.match(pure.name) is None
+    from path_policy import (
+        DATED_DOC_RE, DOC_SUFFIXES, EXEMPT_DOC_PARTS, is_living_doc as _living_doc,
+        is_protocol_path,
     )
 
 

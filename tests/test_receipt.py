@@ -37,7 +37,7 @@ class ReceiptTests(unittest.TestCase):
     @staticmethod
     def run_git(directory, *args):
         return subprocess.run(
-            ["git", "-C", str(directory), *args],
+            ["git", "-C", str(directory), "-c", f"core.hooksPath={os.devnull}", *args],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

@@ -1,9 +1,18 @@
-"""Shared repository-path policy for CI evidence and result citations."""
+"""Shared repository-path and living-doc policy for CI evidence and result citations."""
 
 from pathlib import PurePosixPath, PureWindowsPath
+import re
 
 
 MAX_PATH = 1024
+DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rst"})
+DOC_SUFFIX_BYTES = tuple(sorted(suffix.encode("ascii") for suffix in DOC_SUFFIXES))
+EXEMPT_DOC_PARTS = frozenset({
+    "adr", "adrs", "archive", "archives", "audit", "audits",
+    "fixtures", "__fixtures__", "golden", "plans", "readiness",
+    "roadmaps", "specs", "testdata",
+})
+DATED_DOC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
 
 
 def is_protocol_path(path: object) -> bool:
@@ -20,4 +29,15 @@ def is_protocol_path(path: object) -> bool:
         or "\\" in path
         or path != pure.as_posix()
         or any(part in {".", ".."} for part in pure.parts)
+    )
+
+
+def is_living_doc(path: str) -> bool:
+    pure = PurePosixPath(path)
+    lower_parts = {part.casefold() for part in pure.parts}
+    return (
+        pure.suffix.casefold() in DOC_SUFFIXES
+        and not (lower_parts & EXEMPT_DOC_PARTS)
+        and not pure.name.casefold().startswith("changelog")
+        and DATED_DOC_RE.match(pure.name) is None
     )

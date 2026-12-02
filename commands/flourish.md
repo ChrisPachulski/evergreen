@@ -97,10 +97,9 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
 
    **Run this pass on a different provider than the one that rewrote the doc.** You just wrote every
    badge and bullet on the page; checking them in the same context is self-assessment wearing a
-   trial's clothes. The judge CLI always calls codex and never asks who wrote the doc, so
-   from a Claude session the provider differs by construction; a rewrite codex itself made gets no
-   cross-provider check here, and the report says so; neither the CLI nor the scorer's judge gate
-   checks that inequality. Hand the judge the *rewritten doc and the repository* — never the craft
+   trial's clothes. The judge CLI defaults to `codex` (so from a Claude session the provider differs
+   by construction) and accepts `--provider claude` for Codex sessions; neither the CLI nor the
+   scorer's judge gate inspects who authored the draft, so pass the opposite provider explicitly. Hand the judge the *rewritten doc and the repository* — never the craft
    reasoning, never the source doc's ledger. Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo <repo> --doc <rewritten doc>`:
    it packs the doc and the in-repo files the doc names into one isolated codex call, resolves the

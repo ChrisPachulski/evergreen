@@ -74,8 +74,17 @@ def parser():
     subject.add_argument("--doc", help="document to certify")
     subject.add_argument("--inventory", help="`evergreen till --json` output to certify")
     judge.add_argument(
+        "--provider", choices=("codex", "claude"), default="codex",
+        help="isolated judge provider CLI to run (default: codex)",
+    )
+    judge.add_argument(
         "--rubric", choices=("doc", "cultivate"), default="doc",
         help="how to read --doc: prose claims (default) or a cultivate report of judgment rows",
+    )
+    judge.add_argument(
+        "--source", action="append", default=[], metavar="PATH",
+        help="repository-relative source file to pack alongside --doc references (repeatable; "
+             "exact path only, subject to containment, withholding, and byte bounds)",
     )
     judge.add_argument(
         "--allow-sensitive-path", action="append", default=[], metavar="PATH",
@@ -120,15 +129,26 @@ def run_judge(args):
     if args.inventory is not None and args.rubric != "doc":
         print("evergreen: --rubric applies to --doc, not --inventory", file=sys.stderr)
         return 2
+    if args.inventory is not None and args.source:
+        print("evergreen: --source applies to --doc, not --inventory", file=sys.stderr)
+        return 2
     # An explicit --doc/--inventory is the operator's own choice of input and carries no
-    # filename policy; --allow-sensitive-path re-admits a *referenced* source, so it must name
-    # the one normalized repository-relative form the reference itself would take.
+    # filename policy; --allow-sensitive-path and --source name exact repository-relative paths.
     allowed = tuple(args.allow_sensitive_path)
     unusable = [value for value in allowed if normalized_relative_path(value) is None]
     if unusable:
         print(
             f"evergreen: --allow-sensitive-path needs an exact repository-relative path: "
             f"{error_display(unusable[0])}",
+            file=sys.stderr,
+        )
+        return 2
+    extra_sources = tuple(args.source)
+    unusable_sources = [value for value in extra_sources if normalized_relative_path(value) is None]
+    if unusable_sources:
+        print(
+            f"evergreen: --source needs an exact repository-relative path: "
+            f"{error_display(unusable_sources[0])}",
             file=sys.stderr,
         )
         return 2
@@ -170,7 +190,16 @@ def run_judge(args):
         ]
         stage = "inventory"
     else:
-        files, warnings, withheld = collect_referenced_files(repo.resolve(), text, allowed)
+        resolved_repo = repo.resolve()
+        exclude_path = None
+        try:
+            exclude_path = subject.resolve().relative_to(resolved_repo).as_posix()
+        except ValueError:
+            exclude_path = None
+        files, warnings, withheld = collect_referenced_files(
+            resolved_repo, text, allowed,
+            exclude_path=exclude_path, extra_sources=extra_sources,
+        )
         extra = [
             unverified_finding(
                 f"source withheld: {path}",
@@ -192,7 +221,7 @@ def run_judge(args):
          "attempts": 0}
     ]
     for index, (prompt, _count) in enumerate(prompts):
-        result = judge_json(prompt, timeout=args.timeout)
+        result = judge_json(prompt, timeout=args.timeout, provider=args.provider)
         if result["status"] == "ok" and args.inventory is not None:
             batch_files, batch_rows = batches[index]
             if batch_rows and not result["value"]["findings"]:
@@ -212,7 +241,8 @@ def run_judge(args):
         if result["status"] != "ok":
             break
     report = judge_report(
-        stage, sum(count for _p, count in prompts), results, len(prompts), extra, warnings
+        stage, sum(count for _p, count in prompts), results, len(prompts), extra, warnings,
+        provider=args.provider,
     )
     print_judge(report, args.json)
     return 0 if report["status"] == "ok" else 3
@@ -231,8 +261,9 @@ def print_judge(report, as_json):
             )
         print(terminal_display(report["summary"]))
         print(
-            f"judge: codex ok \u2014 docs {report['docs']}, certified {report['certified']}, "
-            f"drift {report['drift']}, unverified {report['unverified']}"
+            f"judge: {terminal_display(report['provider'])} ok \u2014 docs {report['docs']}, "
+            f"certified {report['certified']}, drift {report['drift']}, "
+            f"unverified {report['unverified']}"
         )
     else:
         print(

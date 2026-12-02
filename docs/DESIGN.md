@@ -138,7 +138,9 @@ honest limit of the claim.
 
 `bin/evergreen impact` and `bin/evergreen till` are the dependency-free, read-only query entry
 points, and `bin/evergreen judge` is the one sanctioned external call: it packs a doc plus the
-in-repo files it names into an isolated codex session for the second-provider verdict every
+in-repo files it names (skipping the judged doc itself, resolving unique tracked non-test basenames,
+adding reverse `.evergreen-map.json` sources and optional `--source` paths, and packing code ahead
+of prose) into an isolated `codex` (default) or `claude` (`--provider claude`) session for the second-provider verdict every
 judging command must end with: prose in winnow, seed, and flourish, the surface inventory in seed
 and till, the judgment rows in cultivate. Its block is carried in every report, the release gate refuses a
 winnow or cultivate record without it, and it abstains rather than guessing. `impact` takes changed paths,

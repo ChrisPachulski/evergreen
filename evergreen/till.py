@@ -191,6 +191,13 @@ def _scope_hits(path, scope_set):
     return hits
 
 
+def _scope_entry(entry: object) -> object:
+    """Strip a single trailing slash from directory tab-completion while keeping malformed forms."""
+    if isinstance(entry, str) and len(entry) > 1 and entry.endswith("/") and not entry.endswith("//"):
+        return entry[:-1]
+    return entry
+
+
 def till(repo: Path, scope: tuple[str, ...] = ()) -> TillReport:
     """Inventory every declaration reachable from outside its file, ranked and gapless."""
     repo = Path(repo)
@@ -198,7 +205,7 @@ def till(repo: Path, scope: tuple[str, ...] = ()) -> TillReport:
         # Every scope entry costs validation syscalls and per-file match work; an unbounded
         # list is unbounded memory and time, so it fails loudly instead of shrinking silently.
         raise ValueError(f"too many scope paths (maximum {MAX_GAP_SCOPE_PATHS})")
-    scope = tuple(sorted({_path(entry, repo, "scope path") for entry in scope}))
+    scope = tuple(sorted({_path(_scope_entry(entry), repo, "scope path") for entry in scope}))
     scope_set = set(scope)
     collector = _WarningCollector()
 
