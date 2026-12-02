@@ -2,17 +2,17 @@
 # Evergreen Stop-hook — a non-blocking, post-turn audit REQUEST (not drift detection).
 # Pattern credit: Jan-ARN/drift. Evergreen is a SKILL: this hook does NO doc analysis of its
 # own. It only notices "you changed code in a repo that has docs" and asks the agent to run the
-# freshness pass. Reads the persisted mode (silent when off). Four git guards inspect git STATE
+# freshness pass. Reads the persisted mode (silent unless light or strict). Four git guards inspect git STATE
 # and file EXTENSION only — never doc content. Exits 0 ALWAYS (never blocks).
 set -u
 
 EG_ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 [ "${EG_ROOT#/}" = "$EG_ROOT" ] && EG_ROOT="$PWD"   # ensure absolute
 MODE_FILE="$EG_ROOT/.evergreen-mode"
-if [ -r "$MODE_FILE" ]; then
-  m="$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null || true)"
-  [ "$m" = "off" ] && exit 0
-fi
+# The reflex is opt-in: no state file means off.
+m=""
+[ -r "$MODE_FILE" ] && m="$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null || true)"
+case "$m" in light|strict) ;; *) exit 0 ;; esac
 
 # All git checks run against EG_ROOT, not the hook's cwd (which may differ from the project).
 g() { git -C "$EG_ROOT" "$@"; }

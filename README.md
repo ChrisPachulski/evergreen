@@ -13,23 +13,23 @@
 
 <p align="center">
   <strong>Cites the line or says nothing &middot; rewrites nothing unasked &middot; any language</strong><br>
-  <sub>A documentation-freshness reflex for AI coding agents.</sub>
+  <sub>An on-demand documentation audit for AI coding agents, and a pull-request check.</sub>
 </p>
 
 ---
 
 Your README was true the day you wrote it. Then a flag got renamed, a file moved, a function started returning something else — and the docs stayed exactly where they were. That's how documentation lies: not by being wrong when written, by being *left behind*. The gap opens quietly and nobody sees it until someone pastes a command that no longer exists.
 
-Evergreen is a plugin for Claude Code and Codex, with a GitHub Action for pull requests. After a change lands, it reads the affected docs back against the source and surfaces only what it can cite as gone false — pointing at the exact line. It rewrites nothing on its own. It just refuses to let the docs and the code disagree in silence.
+Evergreen is a plugin for Claude Code and Codex, with a GitHub Action for pull requests. You run it when it matters: `/evergreen:winnow` before a release certifies every changed claim against the code, and the Action reviews every pull request. It reads the affected docs back against the source and surfaces only what it can cite as gone false — pointing at the exact line. It rewrites nothing on its own. It just refuses to let the docs and the code disagree in silence.
 
 ## Before / after
 
 You rename a flag and move on. Three files still document the old name. Nobody notices until someone copies a broken command.
 
-With evergreen, in the same turn:
+Run `/evergreen:winnow` before you tag, or let the Action review the pull request, and it comes back with:
 
 ```
-evergreen [light]: you renamed --workers to --concurrency.
+evergreen [strict]: you renamed --workers to --concurrency.
   [high] in_docs_not_code contract  README.md:42 — documents --workers; gone from cli.py:30 → fix
   [med]  in_docs_not_code contract  docs/cli.md:8 — same dead flag → fix
   left alone: docs/adr/0003.md mentions --workers — an ADR, frozen in time.
@@ -48,7 +48,7 @@ Your agent already has an *update the docs if applicable* step. [That's an inten
 /plugin install evergreen@evergreen
 ```
 
-It rides along every session: adds `/evergreen:winnow`, and — after a turn that changed code in a repo with tracked docs — leaves a quiet nudge to go check for drift. Intensity is `off | light | strict` (default **light**), and it steers the automatic pass only — a command you type runs at full depth in any mode, including `off`. The truth reflex never blocks your commit; it flags, you decide.
+It adds `/evergreen:winnow` and the other commands below, and costs nothing until you run one. The ride-along reflex is opt-in: `/evergreen:mode light` or `strict` loads a session digest and, after a turn that changed code in a repo with tracked docs, leaves a quiet nudge to go check for drift. Intensity is `off | light | strict` (default **off**), and it steers the automatic pass only — a command you type runs at full depth in any mode, including `off`. The truth reflex never blocks your commit; it flags, you decide.
 
 ### Any other agent
 
@@ -139,9 +139,9 @@ Most people do. One line in a workflow file — *update documentation if applica
 - **"If applicable" is a scope decision, and scope is the whole problem.** The step fires against whatever files are already open. The renamed flag sits in three files the agent never touched this turn. Evergreen runs the other direction: start at the change, walk *outward* to the docs that name what you touched.
 - **No proof rule, so you get both failure modes.** With nothing to prove, an agent either shrugs (nothing looked obviously wrong) or helpfully rewrites prose it never verified — inventing accuracy, which reads more confident than the stale line it replaced. Evergreen's rule is the product: cite the code that makes the doc false, or it isn't a finding.
 - **"Update the docs" has no idea which docs are *supposed* to be out of date.** ADRs, specs, dated snapshots, changelog history — those describe the past on purpose. A generic instruction will cheerfully correct a decision record into a lie about what you decided, and nobody catches it, because it looks like housekeeping.
-- **Nothing fires it, and nothing checks it.** A workflow line runs when the agent remembers it. Evergreen's Stop hook fires when code changed in a repo that has docs, once per distinct change state. In CI the validator reads every citation back out of Git at the audited commit, so model prose can't certify itself.
+- **Nothing fires it, and nothing checks it.** A workflow line runs when the agent remembers it. Evergreen runs at the points you pick: `/evergreen:winnow` before a release, the Action on every pull request, or, opted in with `/evergreen:mode light`, a Stop hook that fires once per distinct change state. In CI the validator reads every citation back out of Git at the audited commit, so model prose can't certify itself.
 
-The honest version: solo on one repo with one README you wrote last week, your one-liner is fine. This earns its keep when the docs are plural, when strangers paste your commands, and mostly when *agents* write the code — an agent never feels the embarrassment of shipping a broken quickstart, so the reflex has to be wired in rather than requested.
+The honest version: solo on one repo with one README you wrote last week, your one-liner is fine. This earns its keep when the docs are plural, when strangers paste your commands, and mostly when *agents* write the code — an agent never feels the embarrassment of shipping a broken quickstart, so the check has to be wired into the release or the pull request rather than requested.
 
 More of what it catches, one per rung, in [examples/](examples/).
 
@@ -346,7 +346,7 @@ runs writes to a home directory.
 
 ### What the plugin costs per session
 
-What it costs, since you count tokens: session start injects a compact digest—currently about two-fifths of the full skill by words—not the full ruleset. The [digest](skills/evergreen/DIGEST.md)
+What it costs, since you count tokens: in the default `off` mode, nothing at session start and no nudges; you pay only for the commands you run. Opted into `light` or `strict`, session start injects a compact digest—currently about two-fifths of the full skill by words—not the full ruleset. The [digest](skills/evergreen/DIGEST.md)
 loads at startup (if it is missing, the activation hook says so and injects the full skill), the
 full skill loads on demand, and the post-turn nudge fires once per new change, not on every turn
 while the tree sits dirty.
@@ -478,7 +478,7 @@ Four axes — **truth · craft · hygiene · creation** — one creed: prove it 
 
 | Command | What it does |
 |---------|--------------|
-| `/evergreen:mode [off \| light \| strict]` | Set the intensity for this repo; the tracker hook persists it to `.evergreen-mode` and excludes that file from git. No argument reports the current one. |
+| `/evergreen:mode [off \| light \| strict]` | Set the intensity for this repo (default `off`); the tracker hook persists it to `.evergreen-mode` and excludes that file from git. No argument reports the current one. |
 | `/evergreen:winnow [base-ref]` | **Truth, deep.** Walk every claim that changed since a ref and *certify it true or surface it* — silence means certified, not just "no lie found." Always strict. Prove-by-test is the default, not a flag: where the code runs and the safety boundary holds, a behavioral claim reading can't settle is settled by execution (write the test the doc implies, run it) — fails while an implementation written from the doc alone passes → drift proven, both fail → the test is suspect, not the doc, passes → certified by test; a refused or inconclusive run falls back to `behavior-asserted — verify manually`. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
 | `/evergreen:flourish <file> [--all] [--manual]` | **Craft.** Rewrite an accurate-but-ugly doc to a gold standard (mined from 28 top READMEs), then prove every claim against the code. Emits a diff — never a silent overwrite. The only sanctioned prose-rewrite. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
 | `/evergreen:cultivate [path]` | **Hygiene.** Local-only files leaking into git, gitignore gaps, AI-slop that shouldn't be tracked or public. Proposes untrack/ignore/delete — never auto. A commit-time guard backstops it (the one thing that *blocks*). Its judgment rows go to the second-provider judge before they are proposed. |
@@ -512,19 +512,19 @@ An AST — abstract syntax tree — is what a parser builds when it turns source
 ## FAQ
 
 **Will it rewrite my prose?**
-Not unless you ask. The reflex points; you write — a dead flag or moved path it hands you a diff for, the *why* behind a design it won't touch. The exceptions are invoked deliberately: `/evergreen:flourish` crafts an existing doc to the gold standard, and `/evergreen:seed` writes docs where none exist — both instruct the agent to run a verification pass against the code before handing back output, though no hook or deterministic gate enforces that the pass actually ran. Fact-checker by default; ghostwriter only on request — and one that cites its sources.
+Not unless you ask. It points; you write — a dead flag or moved path it hands you a diff for, the *why* behind a design it won't touch. The exceptions are invoked deliberately: `/evergreen:flourish` crafts an existing doc to the gold standard, and `/evergreen:seed` writes docs where none exist — both instruct the agent to run a verification pass against the code before handing back output, though no hook or deterministic gate enforces that the pass actually ran. Fact-checker by default; ghostwriter only on request — and one that cites its sources.
 
 **Won't it cry wolf?**
 It flags only what it can cite against the code. Git's flags, CSS variables, other repos' paths, your ADRs — not its business. Tell it to drop something once and it offers the `.evergreen-ignore` line that keeps it dropped in every session after. The asymmetry is the product choice: a false flag costs you the ten seconds it takes to read the cited line and say no, while missed drift costs whoever trusts the doc next — which is why every flag must carry evidence you can dismiss at a glance.
 
 **Does it scale?**
-It reads paths, contracts, and prose — not your abstract syntax tree. The reflex greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
+It reads paths, contracts, and prose — not your abstract syntax tree. It greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
 
 **What about releases?**
 It treats a shipped marketing version as a living public claim, distinct from the build number, and reconciles the surfaces that repeat that identity. Rules in the operations reference above.
 
 **Does `light` mode make the commands less thorough?**
-No. Intensity steers the ride-along reflex only. `light` tells it to walk the mechanical rungs and defer the semantic read; `strict` adds that read; `off` silences the session preamble and the post-turn nudge. A command you type — `winnow`, `flourish`, `seed`, `cultivate` — pins its own depth and runs at full strictness in every mode, `off` included. Findings name the rung that proved them (`path · contract · snippet · prose`); light must never emit a `prose` finding. `off` means "stop nudging me," not "stop working." The tracker hook persists a mode only from an evergreen sigil line (`/`, `@`, or `$` before the word, with or without `:mode`, and `normal` meaning off) that begins the first non-blank line or sits in the first sixty characters of your message, or from an imperative phrase in that same window; writes it to `.evergreen-mode`, and excludes that file through `.git/info/exclude`. Text that merely quotes those phrases later in a message never flips it.
+No. Intensity steers the ride-along reflex only. `light` tells it to walk the mechanical rungs and defer the semantic read; `strict` adds that read; `off`, the default, silences the session preamble and the post-turn nudge. A command you type — `winnow`, `flourish`, `seed`, `cultivate` — pins its own depth and runs at full strictness in every mode, `off` included. Findings name the rung that proved them (`path · contract · snippet · prose`); light must never emit a `prose` finding. `off` means "stop nudging me," not "stop working." The tracker hook persists a mode only from an evergreen sigil line (`/`, `@`, or `$` before the word, with or without `:mode`, and `normal` meaning off) that begins the first non-blank line or sits in the first sixty characters of your message, or from an imperative phrase in that same window; writes it to `.evergreen-mode`, and excludes that file through `.git/info/exclude`. Text that merely quotes those phrases later in a message never flips it.
 
 **Why "evergreen"?**
 A doc that stays true as the code grows is evergreen. Yours aren't. Yet.

@@ -2,7 +2,7 @@
 
 Keep docs true to the code right now; flag only what you can prove against the code.
 
-**Active every response.** When you change code that has docs, or write or review docs, give a one-line verdict: the finding(s), or `evergreen: docs still match`. Off on "stop evergreen".
+**Opt-in.** When `.evergreen-mode` at the repo root says `light` or `strict` and you change code that has docs, or write or review docs, give a one-line verdict: the finding(s), or `evergreen: docs still match`. No file means off; "stop evergreen" turns it off.
 
 ## Shared contracts live once
 `skills/evergreen/DIGEST.md` is the binding text for four contracts; this file routes to it rather than copying it, because a second copy is drift. Read the matching section before you: mutate anything external or report pushed, merged, clean, complete, released, lost, erased, or not run (receipt policy); touch a version, build number, badge, or release stream (release identity); run a repository test command (safe prove by test); accept provider evidence or a source map (provider boundary: candidates, never findings or verdicts). Stage and commit in separate tool calls.
@@ -11,7 +11,7 @@ Keep docs true to the code right now; flag only what you can prove against the c
 Candidate set is the diff, not the whole tree. In order, the first rung that holds for a claim wins; cite the code: 1. vanished path; 2. dead contract (a documented flag, env key, export, route, or field gone from code); 3. drifted snippet or signature; 4. semantic drift, where a claim code cannot settle is `behavior-asserted — verify manually`, never passed or guessed.
 
 ## Intensity
-Per repo `off | light | strict`, default light. Rung: `path · contract · snippet · prose`. light must never emit a `prose` finding; an undeclared mode is a violation. A deep pass certifies every claim as certified, drift, or `unverified — <why>`.
+Per repo `off | light | strict`, default off. Rung: `path · contract · snippet · prose`. light must never emit a `prose` finding; an undeclared mode is a violation. A deep pass certifies every claim as certified, drift, or `unverified — <why>`.
 
 ## Rules
 - Prove it or drop it: "confirmed fresh" means you read the doc and the current code.

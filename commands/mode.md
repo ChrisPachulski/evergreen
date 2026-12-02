@@ -11,11 +11,11 @@ the file at the end of every turn; the session preamble picks it up at the next 
 resume, clear, or compact. Confirm in one line, `evergreen: mode set to <mode>`, and do not
 restate the sigil.
 
-- off -- pause the ride-along reflex. Commands you type still run at full depth.
-- light (default) -- ladder rungs 1-3 (paths, contracts, snippets) only; never a prose finding.
+- off (default) -- no ride-along reflex. Commands you type still run at full depth.
+- light -- ladder rungs 1-3 (paths, contracts, snippets) only; never a prose finding.
 - strict -- also the full rung-4 semantic prose pass.
 
-If no argument was given: read `.evergreen-mode` (default light if absent) and report the current
+If no argument was given: read `.evergreen-mode` (default off if absent) and report the current
 mode in one line. Do not change it.
 
 For a one-off full pass regardless of mode, use `/evergreen:winnow` (always strict).

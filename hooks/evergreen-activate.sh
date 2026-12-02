@@ -9,7 +9,7 @@ EG_ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pw
 [ "${EG_ROOT#/}" = "$EG_ROOT" ] && EG_ROOT="$PWD"   # ensure absolute
 MODE_FILE="$EG_ROOT/.evergreen-mode"
 
-MODE="light"   # default when no state file
+MODE="off"     # default when no state file: the reflex is opt-in
 if [ -r "$MODE_FILE" ]; then
   m="$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null || true)"
   case "$m" in off|light|strict) MODE="$m" ;; esac
