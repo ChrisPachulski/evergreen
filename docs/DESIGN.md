@@ -48,16 +48,16 @@ ones for semantic behavior drift. *(xiaolai/docs-guardian)*
 The intelligence is the skill (`skills/evergreen/SKILL.md`) — the ladder and rules live in the
 model's head. Three thin hooks make it ride along, and they never read or analyze doc *content*:
 
-- **`evergreen-activate.sh`** (SessionStart) injects the mode preamble plus the condensed
+- **`evergreen-activate.sh`** (SessionStart), in light or strict mode, injects the mode preamble plus the condensed
   `DIGEST.md` (about two-fifths of the full skill by words, which stays loadable on demand).
 - **`evergreen-mode-tracker.sh`** (UserPromptSubmit) is the *sole writer* of the intensity state. It
   matches a sigil form where it begins the first non-blank line or sits in the first sixty characters of the prompt,
   and an imperative form only inside that window, so text that merely quotes them never flips the mode.
-- **`evergreen-stop.sh`** (Stop) is a post-turn audit request when code-with-docs changed; git/state
+- **`evergreen-stop.sh`** (Stop) is a post-turn audit request when code-with-docs changed, in light or strict mode only; git/state
   guards only, always non-blocking, deduped to fire once per distinct change state (a signature in
   `.git/`, not on every turn while the tree sits dirty).
 
-State is a per-repo `.evergreen-mode` file (`off|light|strict`, default `light`); the tracker
+State is a per-repo `.evergreen-mode` file (`off|light|strict`, default `off`, so the reflex is opt-in); the tracker
 excludes it through `.git/info/exclude`, so a consumer repo never sees it as untracked. An
 optional repo-local `.evergreen-ignore` lists patterns the *agent* honors when deciding what to
 flag — there is no hook that parses it; the skill is the enforcement.

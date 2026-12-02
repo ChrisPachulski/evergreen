@@ -30,8 +30,10 @@ export CLAUDE_PROJECT_DIR="$TMP"
 
 # --- activate (SessionStart injection, mode-filtered) ---
 rm -f "$TMP/.evergreen-mode"
+empty "$(bash "$HOOKS/evergreen-activate.sh")" "activate: no mode file -> off, injects nothing"
+printf 'light' > "$TMP/.evergreen-mode"
 out="$(bash "$HOOKS/evergreen-activate.sh")"
-has "$out" "EVERGREEN REFLEX ACTIVE" "activate: default light injects the ruleset"
+has "$out" "EVERGREEN REFLEX ACTIVE" "activate: opted-in light injects the ruleset"
 has "$out" "rungs 1-3" "activate: light preamble present"
 hasnt "$out" "all four rungs" "activate: light defers full rung-4 (negative assertion)"
 hasnt "$out" "name: evergreen" "activate: YAML frontmatter stripped from injection"
@@ -586,6 +588,10 @@ chmod 755 "$UNWRITABLE"; rm -rf "$UNWRITABLE"
 
 # --- stop hook (post-turn audit request; guards + mode gate) ---
 rm -f "$TMP/.evergreen-mode"
+printf 'y\n' >> "$TMP/app.py"
+empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: no mode file -> off, silent despite code change"
+git -C "$TMP" checkout -q -- app.py
+printf 'light' > "$TMP/.evergreen-mode"
 empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: clean tree -> silent"
 printf 'y\n' >> "$TMP/app.py"
 has "$(bash "$HOOKS/evergreen-stop.sh")" "freshness pass" "stop: unstaged code change -> fires"
@@ -601,7 +607,7 @@ git -C "$TMP" checkout -q -- README.md
 printf 'q\n' >> "$TMP/app.py"
 printf 'off' > "$TMP/.evergreen-mode"
 empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: off -> silent despite code change"
-git -C "$TMP" checkout -q -- app.py; rm -f "$TMP/.evergreen-mode"
+git -C "$TMP" checkout -q -- app.py; printf 'light' > "$TMP/.evergreen-mode"
 
 # --- stop hook dedup (fire once per change state, not every turn) ---
 printf 'w\n' >> "$TMP/app.py"

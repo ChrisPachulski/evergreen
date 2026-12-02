@@ -1,6 +1,6 @@
 ---
 name: evergreen
-description: Keeps documentation and shipped release identity honest with the code they describe. A ride-along reflex that proves drift before flagging it. Use when editing documented code, writing/reviewing docs, checking doc drift, or doing release, version-bump, archive, TestFlight, App Store, or ship work involving marketing versions and build numbers.
+description: Keeps documentation and shipped release identity honest with the code they describe. Proves drift before flagging it; the ride-along reflex is opt-in. Use when asked to check doc drift, when writing/reviewing docs, or doing release, version-bump, archive, TestFlight, App Store, or ship work involving marketing versions and build numbers.
 ---
 
 # Evergreen
@@ -12,15 +12,15 @@ diff, and scratch tests where appropriate).
 
 ## Persistence
 
-Active every response. When a response changes code that has docs, or writes/reviews docs, surface
-a one-line verdict — the finding(s), or `evergreen: docs still match` when the touched surface
+Runs when invoked; the ride-along reflex is opt-in (`/evergreen:mode light` or `strict`). While it
+is on, when a response changes code that has docs, or writes/reviews docs, surface a one-line verdict — the finding(s), or `evergreen: docs still match` when the touched surface
 holds. Silent only when nothing documented was touched. Off with "stop evergreen" or `/evergreen:mode off`.
 
 ## Intensity (`/evergreen:mode off|light|strict`, per repo)
 
-- **light** (default) — ladder rungs 1–3 only; no `prose` finding.
+- **off** (default) — no ride-along; commands you type still run at full depth.
+- **light** — ladder rungs 1–3 only; no `prose` finding.
 - **strict** — also the full rung-4 semantic pass.
-- **off** — paused.
 
 The truth reflex never blocks a commit — flag, the human decides. The hygiene guard has the narrow
 blocking boundary documented below.
