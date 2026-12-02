@@ -686,8 +686,10 @@ def _tracked_living_docs(repo):
         except UnicodeError:
             continue
         lower_parts = {part.lower() for part in pure.parts}
+        lower_name = pure.name.lower()
         if (lower_parts & EXEMPT_DOC_PARTS or
-                pure.name.lower().startswith("changelog") or
+                lower_name.startswith("changelog") or
+                lower_name == "news" or lower_name.startswith("news.") or
                 DATED_DOC_RE.search(pure.name)):
             continue
         try:
@@ -1017,6 +1019,136 @@ def _r_namespace_exports(repo: Path, rel_path: str, cache: "dict[str, frozenset[
     return result
 
 
+R_ROXYGEN_LINE_RE = re.compile(rb"^[ \t]*#'(.*)$")
+R_ROXYGEN_EXPORT_RE = re.compile(rb"^[ \t]*#'[ \t]*@export(?:S3Method|Class|Method)?(?:\s|$)")
+R_ROXYGEN_INTERNAL_RE = re.compile(rb"^[ \t]*#'[ \t]*(?:@keywords[ \t]+[^\r\n]*\binternal\b|@noRd(?:\s|$))")
+
+
+def _r_roxygen_blocks(payload: bytes) -> "tuple[dict[int, tuple[bool, bool]], bool]":
+    """Map 1-based R declaration line numbers to (exported, internal) from preceding `#'` blocks.
+
+    A blank line or non-roxygen code line resets the active block, matching roxygen2's block
+    termination rule. Returns `(by_line, has_any_export_tag)`.
+    """
+    by_line: dict[int, tuple[bool, bool]] = {}
+    has_any_export_tag = False
+    in_block = False
+    exported = False
+    internal = False
+    for line_no, raw in enumerate(payload.splitlines(), 1):
+        if R_ROXYGEN_LINE_RE.match(raw):
+            in_block = True
+            if R_ROXYGEN_EXPORT_RE.match(raw):
+                exported = True
+                has_any_export_tag = True
+            if R_ROXYGEN_INTERNAL_RE.match(raw):
+                internal = True
+            continue
+        if not raw.strip():
+            in_block = False
+            exported = False
+            internal = False
+            continue
+        if in_block:
+            by_line[line_no] = (exported, internal)
+            in_block = False
+            exported = False
+            internal = False
+    return by_line, has_any_export_tag
+
+
+def _r_filter_declarations(
+    repo: Path,
+    rel_path: str,
+    payload: bytes,
+    declarations: "list[tuple[int, int, str, str]]",
+    ns_cache: "dict[str, frozenset[str] | None]",
+) -> "tuple[list[tuple[int, int, str, str]], list[str]]":
+    """Filter R declarations by NAMESPACE (when present) or roxygen2 `@export` / `@keywords internal`.
+
+    When a sibling `NAMESPACE` exists without `exportPattern`, `NAMESPACE` is ground truth for
+    runtime exports, and any declaration carrying `#' @export` that is missing from `NAMESPACE`
+    is returned in the second element as roxygen/NAMESPACE drift.
+    """
+    ns_exports = _r_namespace_exports(repo, rel_path, ns_cache)
+    roxygen_by_line, has_any_export_tag = _r_roxygen_blocks(payload)
+    kept: list[tuple[int, int, str, str]] = []
+    ns_drift: list[str] = []
+    for entry in declarations:
+        line, _depth, _kind, name = entry
+        exported, internal = roxygen_by_line.get(line, (False, False))
+        if ns_exports is not None:
+            if name in ns_exports:
+                kept.append(entry)
+            elif exported:
+                ns_drift.append(name)
+        elif has_any_export_tag:
+            if exported:
+                kept.append(entry)
+        else:
+            if not internal:
+                kept.append(entry)
+    return kept, sorted(set(ns_drift))
+
+
+def _roxygen_related_candidates(
+    repo: Path,
+    scan_paths: "list[str]",
+    symbols: "list[str]",
+    remaining_bytes: int,
+) -> "list[tuple[str, int, str]]":
+    """Find tracked `man/*.Rd` files and sibling `R/*.R` roxygen blocks naming changed R symbols."""
+    if not symbols or remaining_bytes <= 0:
+        return []
+    if not any(PurePosixPath(path).suffix.lower() == ".r" for path in scan_paths):
+        return []
+    payload, _truncated = _bounded_git_output(
+        repo, ["ls-files", "-z", "--", ":(icase)*.rd", ":(icase)*.r"],
+    )
+    if payload is None:
+        return []
+    scan_set = set(scan_paths)
+    patterns = [
+        (symbol, re.compile(rb"(?<![A-Za-z0-9_.])" + re.escape(symbol.encode("utf-8")) + rb"(?![A-Za-z0-9_.])"))
+        for symbol in symbols
+    ]
+    found: list[tuple[str, int, str]] = []
+    used = 0
+    for encoded in payload.split(b"\0"):
+        if not encoded or used >= remaining_bytes:
+            continue
+        try:
+            rel = encoded.decode("utf-8")
+            checked = _path(rel, repo, "roxygen doc")
+        except (UnicodeError, ValueError):
+            continue
+        if checked in scan_set:
+            continue
+        pure = PurePosixPath(checked)
+        suffix = pure.suffix.lower()
+        if {part.lower() for part in pure.parts} & EXEMPT_DOC_PARTS:
+            continue
+        raw = _bounded_regular_bytes(repo / checked, min(MAX_FILE_BYTES, remaining_bytes - used))
+        if raw is None:
+            continue
+        used += len(raw)
+        if suffix == ".rd":
+            searchable = raw
+            rank = 75
+            label = "roxygen-generated Rd mentions contract symbol"
+        else:
+            roxygen_lines = [line for line in raw.splitlines() if R_ROXYGEN_LINE_RE.match(line)]
+            if not roxygen_lines:
+                continue
+            searchable = b"\n".join(roxygen_lines)
+            rank = 65
+            label = "roxygen block mentions contract symbol"
+        for symbol, pattern in patterns:
+            if pattern.search(searchable):
+                found.append((checked, rank, f"{label} {symbol}"))
+    return found
+
+
 def _public_declarations(payload, suffix):
     """Names in one source file that could be a public documentation contract."""
     masked = _masked_literals(payload, suffix)
@@ -1053,11 +1185,13 @@ def _contract_symbols(repo, paths):
             break
         scanned_bytes += len(payload)
         suffix = PurePosixPath(path).suffix.lower()
-        found = _public_declarations(payload, suffix)
         if suffix == ".r":
-            ns_exports = _r_namespace_exports(repo, path, r_ns_cache)
-            if ns_exports is not None:
-                found &= ns_exports
+            masked = _masked_literals(payload, suffix)
+            decls = list(_reachable_declarations(masked, suffix))
+            kept, _drift = _r_filter_declarations(repo, path, payload, decls, r_ns_cache)
+            found = {name for _line, _depth, _kind, name in kept}
+        else:
+            found = _public_declarations(payload, suffix)
         symbols.update(found)
         if len(symbols) > MAX_CONTRACT_SYMBOLS:
             truncated = True
@@ -1357,6 +1491,11 @@ def impact(repo: Path, paths: list[str], evidence: list[Evidence]) -> ImpactRepo
         steps = 2 if frequency >= common else 1 if frequency >= frequent else 0
         index = min(SYMBOL_RANK_TIERS.index(rank) + steps, len(SYMBOL_RANK_TIERS) - 1)
         add(doc, SYMBOL_RANK_TIERS[index], symbol_reasons[symbol])
+
+    for roxygen_doc, roxygen_rank, roxygen_reason in _roxygen_related_candidates(
+        repo, scan_paths, scan_symbols, MAX_DOC_SEARCH_BYTES - search_bytes,
+    ):
+        add(roxygen_doc, roxygen_rank, roxygen_reason)
 
     retained_paths = sorted(candidates, key=selection_key)
     limit = candidate_limit()

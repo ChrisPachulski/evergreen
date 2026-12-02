@@ -1076,6 +1076,41 @@ class GapsTests(unittest.TestCase):
             ],
         )
 
+    def test_r_roxygen_export_visibility_and_namespace_drift_warning(self):
+        from evergreen.till import till
+
+        self.track({
+            "NAMESPACE": "export(good_api)\n",
+            "R/api.R": (
+                "#' Good API\n#' @export\ngood_api <- function(x) x\n\n"
+                "#' Stale export missing from NAMESPACE\n#' @export\nstale_api <- function(x) x\n\n"
+                "#' Internal helper\n#' @keywords internal\ninternal_api <- function(x) x\n"
+            ),
+            "pkg_no_ns/R/roxy.R": (
+                "#' Exported by roxygen\n#' @export\nroxy_public <- function(x) x\n\n"
+                "#' Unexported helper\nroxy_private <- function(x) x\n"
+            ),
+            "pkg_internal_only/R/util.R": (
+                "#' Plain public\nplain_public <- function(x) x\n\n"
+                "#' Marked internal\n#' @keywords internal\nmarked_internal <- function(x) x\n"
+            ),
+        })
+
+        report = till(self.repo)
+        self.assertEqual(
+            sorted((c.symbol, c.path) for c in report.candidates),
+            [
+                ("good_api", "R/api.R"),
+                ("plain_public", "pkg_internal_only/R/util.R"),
+                ("roxy_public", "pkg_no_ns/R/roxy.R"),
+            ],
+        )
+        self.assertTrue(
+            any("roxygen @export out of sync with NAMESPACE in R/api.R: stale_api" in w
+                for w in report.warnings),
+            report.warnings,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

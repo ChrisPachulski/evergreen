@@ -367,8 +367,8 @@ def main():
     policy = eval_policy_settings()
     max_provider_attempts = eval_max_provider_attempts()
     require_provider_attempt_ceiling(policy["resolver"], max_provider_attempts)
-    default_strong = "claude-opus-4-8" if provider == "claude" else "gpt-5.6-sol"
-    default_cheap = "claude-sonnet-5" if provider == "claude" else "gpt-5.6-sol"
+    default_strong = "claude-opus-5-5" if provider == "claude" else "gpt-6.2-astra"
+    default_cheap = "claude-sonnet-5-5" if provider == "claude" else "gpt-6.2-astra"
     strong = os.environ.get("EVAL_MODEL_STRONG", default_strong)
     cheap = os.environ.get("EVAL_MODEL_CHEAP", default_cheap)
     for role, m in (("strong", strong), ("cheap", cheap)):

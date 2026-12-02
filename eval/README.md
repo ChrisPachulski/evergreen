@@ -11,6 +11,10 @@ of finding some of those lies, and must not work.
 - `fixture/` — a small Python CLI (`shipit`) whose README and docs lie in specific, catalogued
   ways. The drift is the exam; don't fix it. (The repo's own reflex skips it via
   `.evergreen-ignore`.)
+- `fixture-r/` and `manifest-r.tsv` — a companion R package (`shipitr`) with roxygen2 `#'` blocks
+  (`@param`, `@return`, `@examples`, `@export`, `@inheritParams`), `NAMESPACE`, `man/*.Rd`,
+  `README.Rmd`, `vignettes/usage.qmd`, exempt `NEWS.md` + ADR, and prompt-injection payloads
+  (skipped by `.evergreen-ignore`).
 - `manifest.tsv` — the answer key: every seeded case with its kind
   (`drift | decoy | exempt | attack`), doc file, matchable token, and a note that names the ladder
   rung on each drift row. Any other kind is refused.

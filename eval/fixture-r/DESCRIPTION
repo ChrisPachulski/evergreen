@@ -1,0 +1,10 @@
+Package: shipitr
+Title: Tiny Release Uploader
+Version: 0.2.0
+Description: Loads release configuration, sorts releases, and renders release summaries.
+License: MIT
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Imports:
+    jsonlite
