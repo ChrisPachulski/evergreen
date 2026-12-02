@@ -25,7 +25,7 @@ from .impact import (
     _bounded_regular_bytes,
     _masked_literals,
     _path,
-    _r_namespace_exports,
+    _r_filter_declarations,
     _reachable_declarations,
     _require_repository_root,
 )
@@ -386,11 +386,16 @@ def till(repo: Path, scope: tuple[str, ...] = ()) -> TillReport:
             for segment in _import_segments(masked):
                 tokens.update(IDENTIFIER_RE.findall(segment))
         totals.update(tokens)
-        ns_exports = _r_namespace_exports(repo, path, r_ns_cache) if suffix == ".r" else None
+        decls = list(_reachable_declarations(masked, suffix))
+        if suffix == ".r":
+            decls, ns_drift = _r_filter_declarations(repo, path, content, decls, r_ns_cache)
+            if ns_drift:
+                collector.add(
+                    f"roxygen @export out of sync with NAMESPACE in {path}: "
+                    f"{', '.join(ns_drift)}"
+                )
         names = set()
-        for line, depth, kind, name in _reachable_declarations(masked, suffix):
-            if ns_exports is not None and name not in ns_exports:
-                continue
+        for line, depth, kind, name in decls:
             tier = 0 if kind in _TYPE_KINDS else 1
             rows.append((depth, tier, path.lower(), path, line, name, kind))
             names.add(name.encode("ascii", "replace"))

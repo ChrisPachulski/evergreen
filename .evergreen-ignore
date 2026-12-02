@@ -1,5 +1,6 @@
-# The eval fixture's drift is seeded on purpose — the reflex must not "fix" the exam.
+# The eval fixtures' drift is seeded on purpose — the reflex must not "fix" the exam.
 eval/fixture/*
+eval/fixture-r/*
 # The flourish fixtures' ugliness is planted on purpose — the reflex must not "fix" the exam.
 eval/flourish/fixtures/*
 # The cultivate exam's slop is planted on purpose — the reflex must not "clean" the exam.

@@ -626,7 +626,7 @@ class FrozenRunMainTests(unittest.TestCase):
             Path("/tmp") / f"evergreen-benchmark-{os.getuid()}.lock"
         )
         prepare.assert_called_once_with(
-            here / "out" / "bench-one-trial-codex-gpt-5.6-sol.json",
+            here / "out" / "bench-one-trial-codex-gpt-6.2-astra.json",
             resolved_archive,
             metadata,
             dataset_rows=[{"language": "python"}],
@@ -784,12 +784,12 @@ class FrozenRunMainTests(unittest.TestCase):
         environment = popen.call_args.kwargs["env"]
         child_settings = json.loads(environment["EVAL_PEER_SETTINGS_JSON"])
         self.assertEqual(child_settings["peer_id"], "direct-baseline")
-        self.assertEqual(child_settings["model"], "gpt-5.6-sol")
+        self.assertEqual(child_settings["model"], "gpt-6.2-astra")
         self.assertNotIn("models", child_settings)
         self.assertIn("EVAL_PEER_KEY_FD", environment)
         prepared = prepare.call_args
         self.assertEqual(prepared.args[0].name,
-                         "peer-one-codex-gpt-5.6-sol-direct-baseline.json")
+                         "peer-one-codex-gpt-6.2-astra-direct-baseline.json")
         self.assertIn("peer_request", prepared.kwargs)
         self.assertIs(monitor.call_args.kwargs["expected_metadata"], metadata)
         self.assertIn("archive_fn", monitor.call_args.kwargs)
@@ -904,7 +904,7 @@ class FrozenRunArchiveDefaultTests(unittest.TestCase):
         self.assertEqual(status, 0)
         work_dir_mock.assert_called_once_with("benchmark-archive")
         prepare.assert_called_once_with(
-            here / "out" / "bench-one-trial-codex-gpt-5.6-sol.json",
+            here / "out" / "bench-one-trial-codex-gpt-6.2-astra.json",
             resolved_archive,
             metadata,
             dataset_rows=[{"language": "python"}],
@@ -992,6 +992,15 @@ class FrozenRunArchiveDefaultTests(unittest.TestCase):
                         ])
                     metadata_call.assert_not_called()
                     popen.assert_not_called()
+
+    def test_parse_args_resolves_current_provider_defaults(self):
+        codex_args = frozen_run.parse_args(["--dataset", "d.jsonl"])
+        self.assertEqual(codex_args.strong_model, "gpt-6.2-astra")
+        self.assertEqual(codex_args.cheap_model, "gpt-6.2-astra")
+
+        claude_args = frozen_run.parse_args(["--dataset", "d.jsonl", "--provider", "claude"])
+        self.assertEqual(claude_args.strong_model, "claude-opus-5-5")
+        self.assertEqual(claude_args.cheap_model, "claude-sonnet-5-5")
 
 
 if __name__ == "__main__":

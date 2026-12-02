@@ -35,9 +35,11 @@ def is_protocol_path(path: object) -> bool:
 def is_living_doc(path: str) -> bool:
     pure = PurePosixPath(path)
     lower_parts = {part.casefold() for part in pure.parts}
+    lower_name = pure.name.casefold()
     return (
         pure.suffix.casefold() in DOC_SUFFIXES
         and not (lower_parts & EXEMPT_DOC_PARTS)
-        and not pure.name.casefold().startswith("changelog")
+        and not lower_name.startswith("changelog")
+        and not (lower_name == "news" or lower_name.startswith("news."))
         and DATED_DOC_RE.search(pure.name) is None
     )

@@ -113,6 +113,7 @@ class PathPrefilterTests(unittest.TestCase):
         self.assertFalse(path_policy.is_living_doc("rfcs/0001-design.md"))
         self.assertFalse(path_policy.is_living_doc("docs/AUDIT-2026-05-28.md"))
         self.assertFalse(path_policy.is_living_doc("docs/2026-05-28-report.md"))
+        self.assertFalse(path_policy.is_living_doc("NEWS.md"))
 
 
 if __name__ == "__main__":

@@ -194,10 +194,10 @@ python3 eval/bench/make_probe.py screened-dev.jsonl \
 python3 eval/bench/frozen_run.py --dataset probe.jsonl \
   --archive-dir "${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-archive" \
   --resolver v3 --max-provider-attempts <N> \
-  --provider codex --strong-model gpt-5.6-sol --cheap-model gpt-5.6-sol
+  --provider codex --strong-model gpt-6.2-astra --cheap-model gpt-6.2-astra
 
 python3 eval/bench/cascade_gate.py \
-  --artifact eval/bench/out/bench-probe-trial-codex-gpt-5.6-sol-resolver-v3.json \
+  --artifact eval/bench/out/bench-probe-trial-codex-gpt-6.2-astra-resolver-v3.json \
   --dataset probe.jsonl --receipt probe-receipt.json \
   --adjudicated probe-adjudication.json \
   --json cascade-gate-decision.json --table cascade-gate-decision.txt
@@ -589,8 +589,8 @@ python3 eval/bench/frozen_run.py \
   --dataset eval/bench/dataset.jsonl \
   --archive-dir "${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-archive" \
   --provider codex \
-  --strong-model gpt-5.6-sol \
-  --cheap-model gpt-5.6-sol \
+  --strong-model gpt-6.2-astra \
+  --cheap-model gpt-6.2-astra \
   --concurrency 4
 python3 eval/bench/run_bench.py --selftest # prove the scoring math, no API calls
 ```

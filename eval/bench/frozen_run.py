@@ -49,6 +49,9 @@ except ImportError:
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 ARCHIVE_NAME = re.compile(r"\.rows-(\d+)\.([0-9a-f]{64})\.json$")
+DEFAULT_CODEX_MODEL = "gpt-6.2-astra"
+DEFAULT_CLAUDE_STRONG_MODEL = "claude-opus-5-5"
+DEFAULT_CLAUDE_CHEAP_MODEL = "claude-sonnet-5-5"
 
 
 class LiveArtifactIncompatible(ValueError):
@@ -642,8 +645,8 @@ def parse_args(argv=None):
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--archive-dir", type=Path, default=None)
     parser.add_argument("--provider", choices=("claude", "codex"), default="codex")
-    parser.add_argument("--strong-model", default="gpt-5.6-sol")
-    parser.add_argument("--cheap-model", default="gpt-5.6-sol")
+    parser.add_argument("--strong-model", default=None)
+    parser.add_argument("--cheap-model", default=None)
     parser.add_argument("--resolver", choices=("v1", "v2", "v3"), default="v1")
     parser.add_argument("--max-provider-attempts", type=int)
     parser.add_argument("--split-manifest", type=Path)
@@ -662,7 +665,16 @@ def parse_args(argv=None):
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--minimum-free-gib", type=float, default=8.0)
     parser.add_argument("--poll-seconds", type=float, default=5.0)
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.strong_model is None:
+        args.strong_model = (
+            DEFAULT_CLAUDE_STRONG_MODEL if args.provider == "claude" else DEFAULT_CODEX_MODEL
+        )
+    if args.cheap_model is None:
+        args.cheap_model = (
+            DEFAULT_CLAUDE_CHEAP_MODEL if args.provider == "claude" else DEFAULT_CODEX_MODEL
+        )
+    return args
 
 
 def main(argv=None):

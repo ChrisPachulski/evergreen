@@ -275,8 +275,8 @@ slash or dot in it counts only inside a code span or when a slash follows it, so
 reachable from outside its file: function-local declarations, members of a private type, and
 declarations a language marks private (a leading underscore, a lowercase Go initial, a Rust item
 without bare `pub`, a Swift `private` or `fileprivate`, or a leading-dot R name — plus an R package's
-`NAMESPACE` `export`/`exportClasses`/`exportMethods`/`S3method` directives when present without `exportPattern`) are not contracts. Python and R `UPPER_SNAKE`
-constants at column 0, top-level R function/R6/S7/S4 bindings, and POSIX shell functions in `.sh`/`.bash` files are declarations too. It
+`NAMESPACE` `export`/`exportClasses`/`exportMethods`/`S3method` directives when present without `exportPattern`, or `#' @export` / `@keywords internal` / `@noRd` roxygen2 tags when `NAMESPACE` is absent) are not contracts. Python and R `UPPER_SNAKE`
+constants at column 0, top-level R function/R6/S7/S4 bindings, and POSIX shell functions in `.sh`/`.bash` files are declarations too. For changed R files, `impact` also checks tracked `man/*.Rd` files and sibling `R/*.R` `#'` roxygen2 comment blocks (`@inheritParams`, `@seealso`, `@examples`) for changed symbols, and `till` warns when a roxygen `#' @export` tag is out of sync with `NAMESPACE`. It
 does not index CLI flag strings, environment keys, or other quoted literals, because the scan
 masks string bodies before extracting declarations. A renamed `--flag` is therefore invisible to
 this ranking unless a `.evergreen-map.json` entry names the doc; the ladder's dead-contract rung
@@ -284,7 +284,7 @@ still reads the doc against the code and catches it, but `impact` will not nomin
 you. Provider evidence paths are scanned exactly like changed paths, and an identifier-shaped
 evidence `symbol` joins the symbol scan. It excludes docs inside directory components named
 `plans`, `specs`, `adr`/`adrs`, `rfc`/`rfcs`, `archive`/`archives`, `audit`/`audits`, `roadmaps`, `readiness`,
-`fixtures`/`__fixtures__`, `golden`, or `testdata`, plus changelog and ISO-dated
+`fixtures`/`__fixtures__`, `golden`, or `testdata`, plus changelog, `NEWS.md`, and ISO-dated
 filenames. Every bound it hits is a warning, including the symbol-match cap. A repository-local
 `.evergreen-map.json`, if present, adds explicit relationships; use the
 [`evergreen-map-v1` schema](schemas/evergreen-map-v1.schema.json) and the shipped
@@ -305,7 +305,7 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `bin/evergreen judge --repo . --doc <doc> --json` hands the doc plus
-the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, and a bounded non-sensitive repository file list (marked complete only when nothing is truncated or withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled and a 600-second default `--timeout`, returning a certified, drift, or
+the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive repository file list (marked complete only when nothing is truncated or withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled and a 600-second default `--timeout`, returning a certified, drift, or
 unverified verdict for each claim the provider reports, resolving the Codex model from the host's own codex configuration. The judged document itself is never re-packed as source evidence, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
 report carries the summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the
 trial before the run reports. No provider CLI, or an abstention, is reported as `judge: abstain —
