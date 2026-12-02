@@ -147,7 +147,7 @@ winnow or cultivate record without it, and it abstains rather than guessing. `im
 optional evidence JSON, and repository-local `.evergreen-map.json` mappings; `till` inventories the
 tracked public declaration surface for seed and fails closed with a `truncated` warning whenever the
 inventory it builds could be incomplete; files outside the parseable surface (unparsed languages,
-extensionless scripts without a Python or shell shebang, untracked source) are surfaced with
+extensionless scripts without a Python, `Rscript`, or shell shebang, untracked source) are surfaced with
 `outside inventory` warnings rather than silently skipped; a Python-shebang script such as
 `bin/evergreen` joins the parsed inventory, and a truncation warning names the cap that tripped.
 Their human and JSON forms expose ranked candidates, reasons or scan counts, and warnings; they do

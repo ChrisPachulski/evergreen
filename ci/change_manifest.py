@@ -39,6 +39,8 @@ SEED_RES = (
     ),
     # A top-level assignment is a module constant or config key; indented locals stay out.
     re.compile(r"^([A-Za-z_][A-Za-z0-9_]{2,})[ \t]*=(?!=)", re.M),
+    # Top-level R bindings (`name <- ...`); leading-dot private names stay excluded.
+    re.compile(r"^([A-Za-z][A-Za-z0-9_.]{2,})[ \t]*<-(?!-)", re.M),
 )
 
 

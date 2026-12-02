@@ -5,7 +5,7 @@ import re
 
 
 MAX_PATH = 1024
-DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rst"})
+DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rmd", ".qmd", ".rst"})
 DOC_SUFFIX_BYTES = tuple(sorted(suffix.encode("ascii") for suffix in DOC_SUFFIXES))
 EXEMPT_DOC_PARTS = frozenset({
     "adr", "adrs", "archive", "archives", "audit", "audits",

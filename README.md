@@ -254,7 +254,7 @@ warnings. Deterministic confidence means the provider proved its mechanical fact
 a documentation claim false. `bin/evergreen till [--repo PATH] [--json] [PATH...]` is its read-only
 sibling: a deterministic, ranked inventory of the tracked public declaration surface that seed
 consumes, failing closed with a `truncated` warning whenever the inventory it builds could be
-incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python or shell
+incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python, `Rscript`, or shell
 shebang (a Python-shebang script such as `bin/evergreen` joins the parsed inventory), and untracked
 source stay outside that inventory and are counted in `outside inventory` warnings that name the
 first five, instead of vanishing silently; files dropped by the tests/vendor rule are counted in
@@ -274,8 +274,9 @@ slash or dot in it counts only inside a code span or when a slash follows it, so
 `evergreen` does not match the English word. A symbol counts only where the declaration is
 reachable from outside its file: function-local declarations, members of a private type, and
 declarations a language marks private (a leading underscore, a lowercase Go initial, a Rust item
-without bare `pub`, a Swift `private` or `fileprivate`) are not contracts. Python `UPPER_SNAKE`
-constants at column 0 and POSIX shell functions in `.sh`/`.bash` files are declarations too. It
+without bare `pub`, a Swift `private` or `fileprivate`, or a leading-dot R name — plus an R package's
+`NAMESPACE` `export`/`exportClasses`/`exportMethods`/`S3method` directives when present without `exportPattern`) are not contracts. Python and R `UPPER_SNAKE`
+constants at column 0, top-level R function/R6/S7/S4 bindings, and POSIX shell functions in `.sh`/`.bash` files are declarations too. It
 does not index CLI flag strings, environment keys, or other quoted literals, because the scan
 masks string bodies before extracting declarations. A renamed `--flag` is therefore invisible to
 this ranking unless a `.evergreen-map.json` entry names the doc; the ladder's dead-contract rung
@@ -485,7 +486,7 @@ Four axes — **truth · craft · hygiene · creation** — one creed: prove it 
 | `/evergreen:impact [--repo PATH] [--evidence FILE] PATH...` | **Truth, candidate query.** Find additive documentation candidates before editing changed paths. Read-only; never emits findings or verdicts. |
 | `/evergreen:till [--repo PATH] [PATH...]` | **Creation, surface inventory.** Inventory the undocumented-surface candidates — every public declaration reachable from outside its file. Read-only. The inventory is then judged on a second provider and every disagreement shown. |
 | `bin/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` | **Truth, candidate query.** Rank documentation related to changed paths and optional provider evidence. Read-only; never emits findings or verdicts. |
-| `bin/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, POSIX shell) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
+| `bin/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
 | `bin/evergreen receipt [--repo PATH] [--benchmark-manifest PATH] [--json]` | **Operational evidence.** Emit deterministic local repository, release-boundary, and optional declared benchmark identity without network access or mutation; absent local dataset files are counted, not refused. |
 
 ## How it's checked
@@ -517,7 +518,7 @@ Not unless you ask. The reflex points; you write — a dead flag or moved path i
 It flags only what it can cite against the code. Git's flags, CSS variables, other repos' paths, your ADRs — not its business. Tell it to drop something once and it offers the `.evergreen-ignore` line that keeps it dropped in every session after. The asymmetry is the product choice: a false flag costs you the ten seconds it takes to read the cited line and say no, while missed drift costs whoever trusts the doc next — which is why every flag must carry evidence you can dismiss at a glance.
 
 **Does it scale?**
-It reads paths, contracts, and prose — not your abstract syntax tree. The reflex greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, POSIX shell) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
+It reads paths, contracts, and prose — not your abstract syntax tree. The reflex greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
 
 **What about releases?**
 It treats a shipped marketing version as a living public claim, distinct from the build number, and reconciles the surfaces that repeat that identity. Rules in the operations reference above.

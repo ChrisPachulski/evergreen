@@ -106,6 +106,8 @@ class PathPrefilterTests(unittest.TestCase):
         self.assertEqual(review_context.EXEMPT_DOC_PARTS, path_policy.EXEMPT_DOC_PARTS)
         self.assertTrue(path_policy.is_living_doc("docs/guide.mdx"))
         self.assertTrue(path_policy.is_living_doc("docs/guide.markdown"))
+        self.assertTrue(path_policy.is_living_doc("README.Rmd"))
+        self.assertTrue(path_policy.is_living_doc("vignettes/analysis.qmd"))
         self.assertFalse(path_policy.is_living_doc("fixtures/guide.md"))
         self.assertFalse(path_policy.is_living_doc("testdata/guide.mdx"))
 

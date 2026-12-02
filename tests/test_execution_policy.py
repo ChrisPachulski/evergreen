@@ -143,6 +143,21 @@ class ClassifyCommandTests(unittest.TestCase):
             (["pytest", "docs/publish.md"], "allowed"),
         ))
 
+    def test_r_test_commands_are_conservatively_classified(self):
+        self.assertClassifies((
+            (["Rscript", "tests/testthat.R"], "allowed"),
+            (["Rscript", "test-model.R"], "allowed"),
+            (["Rscript", "-e", "testthat::test_local()"], "allowed"),
+            (["Rscript", "-e", "testthat::test_dir('tests/testthat')"], "allowed"),
+            (["Rscript", "-e", "devtools::test()"], "allowed"),
+            (["Rscript", "-e", "tinytest::test_all()"], "allowed"),
+            (["Rscript", "analysis.R"], "inconclusive"),
+            (["Rscript", "scripts/deploy.R"], "inconclusive"),
+            (["Rscript", "-e", "system('id')"], "inconclusive"),
+            (["Rscript", "-e", "testthat::test_local(); rm -rf /"], "refused"),
+            (["Rscript", "--deploy", "test-model.R"], "refused"),
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()

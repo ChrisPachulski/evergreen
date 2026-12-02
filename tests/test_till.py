@@ -975,6 +975,107 @@ class GapsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             till(self.repo, ("pkg//",))
 
+    def test_r_declarations_masking_shebangs_tests_and_cross_file_ranking(self):
+        from evergreen.till import till
+
+        self.track({
+            "R/model.R": (
+                "#' @examples\n"
+                "#' phantom_doc <- function(x) x\n"
+                "# phantom_comment <- function(x) x\n"
+                "DEFAULT_ALPHA <- 0.05\n"
+                ".hidden_helper <- function(x) x + 1\n"
+                "ModelClass <- R6::R6Class('ModelClass', public = list(\n"
+                "  run = function(x) x\n"
+                "))\n"
+                "fit.model <- function(df) {\n"
+                "inner <- function(y) y\n"
+                "  x <<- function(z) z\n"
+                "  txt <- \"\n"
+                "phantom_str <- function(w) w\n"
+                "\"\n"
+                "  raw_txt <- r\"(phantom_raw <- function(w) w)\"\n"
+                "  inner(df)\n"
+                "}\n"
+                "quick_scale = \\(x) x * 2\n"
+                "scratch_df <- data.frame(x = 1)\n"
+            ),
+            "R/caller.R": (
+                "library(stats)\n"
+                "run_pipeline <- function(df) {\n"
+                "  mypkg::fit.model(df)\n"
+                "}\n"
+            ),
+            "bin/run_analysis": (
+                "#!/usr/bin/env Rscript\n"
+                "cli_entry <- function() invisible(NULL)\n"
+            ),
+            "tests/testthat/test-model.R": "test_helper <- function() TRUE\n",
+            "test-top.R": "top_test <- function() TRUE\n",
+        })
+
+        report = till(self.repo)
+
+        self.assertEqual(
+            sorted((c.symbol, c.kind, c.path) for c in report.candidates),
+            [
+                ("DEFAULT_ALPHA", "const", "R/model.R"),
+                ("ModelClass", "class", "R/model.R"),
+                ("cli_entry", "function", "bin/run_analysis"),
+                ("fit.model", "function", "R/model.R"),
+                ("quick_scale", "function", "R/model.R"),
+                ("run_pipeline", "function", "R/caller.R"),
+            ],
+        )
+        # Cross-file `mypkg::fit.model` boosts `fit.model` to rank 1 ahead of unreferenced symbols.
+        self.assertEqual(report.candidates[0].symbol, "fit.model")
+        self.assertEqual(report.source_files_in_scope, 3)
+        self.assertEqual(report.source_files_scanned, 3)
+        self.assertFalse(any("outside inventory" in w for w in report.warnings))
+        self.assertTrue(any("2 tracked source file(s) excluded" in w for w in report.warnings))
+
+    def test_r_package_namespace_filters_exports_and_respects_export_pattern(self):
+        from evergreen.till import till
+
+        self.track({
+            "NAMESPACE": (
+                "# export(commented_out)\n"
+                "export(fit.model, 'quick_scale')\n"
+                "exportClasses(ModelClass)\n"
+                "S3method(print, ModelClass)\n"
+                "S3method(summary, ModelClass, custom_summary)\n"
+            ),
+            "R/pkg.R": (
+                "fit.model <- function(x) x\n"
+                "quick_scale <- \\(x) x\n"
+                "ModelClass <- R6Class('ModelClass')\n"
+                "print.ModelClass <- function(x, ...) x\n"
+                "custom_summary <- function(object, ...) object\n"
+                "internal_unexported <- function(x) x\n"
+                "commented_out <- function(x) x\n"
+            ),
+            "scripts/standalone.R": "standalone_fn <- function(x) x\n",
+            "packages/wild/NAMESPACE": 'exportPattern("^[[:alpha:]]+")\n',
+            "packages/wild/R/all.R": (
+                "exported_by_pattern <- function(x) x\n"
+                ".hidden_by_dot <- function(x) x\n"
+            ),
+        })
+
+        report = till(self.repo)
+        self.assertEqual(
+            sorted((c.symbol, c.path) for c in report.candidates),
+            [
+                ("ModelClass", "R/pkg.R"),
+                ("custom_summary", "R/pkg.R"),
+                ("exported_by_pattern", "packages/wild/R/all.R"),
+                ("fit.model", "R/pkg.R"),
+                ("print.ModelClass", "R/pkg.R"),
+                ("quick_scale", "R/pkg.R"),
+                ("standalone_fn", "scripts/standalone.R"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
