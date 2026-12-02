@@ -264,9 +264,9 @@ MARKED_EXPORT_SUFFIXES = frozenset((".rs",))
 # meant to update, and exempting it hid the repo's own worked example.
 EXEMPT_DOC_PARTS = {
     "adr", "adrs", "archive", "archives", "audit", "audits", "fixtures", "__fixtures__",
-    "golden", "plans", "readiness", "roadmaps", "specs", "testdata",
+    "golden", "plans", "readiness", "rfc", "rfcs", "roadmaps", "specs", "testdata",
 }
-DATED_DOC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
+DATED_DOC_RE = re.compile(r"(?:^|[-_.])\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
 # A path mention ends where a path can end. Without this, `src/thing.py` matched inside
 # `xsrc/thing.py` and any prose word matched a bare directory name.
 PATH_BOUNDARY_RE = re.compile(rb"[A-Za-z0-9_./-]")
@@ -688,7 +688,7 @@ def _tracked_living_docs(repo):
         lower_parts = {part.lower() for part in pure.parts}
         if (lower_parts & EXEMPT_DOC_PARTS or
                 pure.name.lower().startswith("changelog") or
-                DATED_DOC_RE.match(pure.name)):
+                DATED_DOC_RE.search(pure.name)):
             continue
         try:
             paths.append(_path(path, repo, "tracked doc"))

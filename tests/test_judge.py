@@ -795,20 +795,35 @@ class JudgePackingAndProviderTest(unittest.TestCase):
             "summary": "1 certified",
         }
         payload_file = self.root / "claude.json"
+        args_file = self.root / "claude.args"
+        cwd_file = self.root / "claude.cwd"
         script = self.root / "claude"
-        script.write_text(f'#!/bin/sh\ncat "{payload_file}"\n', encoding="utf-8")
+        script.write_text(
+            f'#!/bin/sh\nprintf "%s\\n" "$@" > "{args_file}"\npwd > "{cwd_file}"\ncat "{payload_file}"\n',
+            encoding="utf-8",
+        )
         script.chmod(0o755)
-        with mock.patch.dict(
-            os.environ,
-            {"PATH": str(self.root) + os.pathsep + os.environ["PATH"]},
-            clear=False,
-        ):
+        env = {**os.environ, "PATH": str(self.root) + os.pathsep + os.environ["PATH"]}
+        env.pop("ANTHROPIC_API_KEY", None)
+        with mock.patch.dict(os.environ, env, clear=True):
             payload_file.write_text(
                 json.dumps({"type": "result", "is_error": False, "result": json.dumps(value)}),
                 encoding="utf-8",
             )
             ok = judge_json("judge this", timeout=30, provider="claude")
             self.assertEqual(ok, {"status": "ok", "value": value, "attempts": 1})
+            oauth_args = args_file.read_text(encoding="utf-8").splitlines()
+            self.assertIn("--safe-mode", oauth_args)
+            self.assertIn("--strict-mcp-config", oauth_args)
+            self.assertIn("--permission-prompts", oauth_args)
+            self.assertNotIn("--bare", oauth_args)
+            self.assertNotEqual(cwd_file.read_text(encoding="utf-8").strip(), os.getcwd())
+
+            os.environ["ANTHROPIC_API_KEY"] = "sk-ant-test"
+            ok_key = judge_json("judge this", timeout=30, provider="claude")
+            self.assertEqual(ok_key, {"status": "ok", "value": value, "attempts": 1})
+            key_args = args_file.read_text(encoding="utf-8").splitlines()
+            self.assertIn("--bare", key_args)
 
             payload_file.write_text(
                 json.dumps({"type": "result", "is_error": True, "result": "failed"}),

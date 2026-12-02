@@ -10,9 +10,9 @@ DOC_SUFFIX_BYTES = tuple(sorted(suffix.encode("ascii") for suffix in DOC_SUFFIXE
 EXEMPT_DOC_PARTS = frozenset({
     "adr", "adrs", "archive", "archives", "audit", "audits",
     "fixtures", "__fixtures__", "golden", "plans", "readiness",
-    "roadmaps", "specs", "testdata",
+    "rfc", "rfcs", "roadmaps", "specs", "testdata",
 })
-DATED_DOC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
+DATED_DOC_RE = re.compile(r"(?:^|[-_.])\d{4}-\d{2}-\d{2}(?:[-_.]|$)")
 
 
 def is_protocol_path(path: object) -> bool:
@@ -39,5 +39,5 @@ def is_living_doc(path: str) -> bool:
         pure.suffix.casefold() in DOC_SUFFIXES
         and not (lower_parts & EXEMPT_DOC_PARTS)
         and not pure.name.casefold().startswith("changelog")
-        and DATED_DOC_RE.match(pure.name) is None
+        and DATED_DOC_RE.search(pure.name) is None
     )
