@@ -21,7 +21,7 @@ cat > "$STUB_BIN/claude" <<'EOF'
 set -u
 if [[ " $* " = *' --version '* ]]; then
   [ ! -e "$HOME/hang-version" ] || sleep 5
-  printf '%s\n' '2.1.323 (Claude Code)'
+  printf '%s\n' '2.1.332 (Claude Code)'
   exit 0
 fi
 printf '%s\n' "$*" > "$HOME/claude-args.log"
@@ -226,7 +226,7 @@ clean_result() {
 Analysis complete.
 
 \`\`\`evergreen-result
-{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.323 (Claude Code)"}}
+{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.332 (Claude Code)"}}
 \`\`\`
 EOF
 }
@@ -234,7 +234,7 @@ EOF
 finding_result() {
   cat <<EOF
 \`\`\`evergreen-result
-{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[{"id":"__ID:README.md:2__","severity":"high","category":"name_mismatch","rung":"contract","doc_path":"README.md","doc_line":2,"claim":"Run \u0060demo --workers 4\u0060.","code_path":"app.py","code_line":1,"why":"The implementation now exposes concurrency instead of workers.","fix_or_flag":"fix"}],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.323 (Claude Code)"}}
+{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[{"id":"__ID:README.md:2__","severity":"high","category":"name_mismatch","rung":"contract","doc_path":"README.md","doc_line":2,"claim":"Run \u0060demo --workers 4\u0060.","code_path":"app.py","code_line":1,"why":"The implementation now exposes concurrency instead of workers.","fix_or_flag":"fix"}],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.332 (Claude Code)"}}
 \`\`\`
 EOF
 }
@@ -242,7 +242,7 @@ EOF
 wrong_commit_result() {
   cat <<EOF
 \`\`\`evergreen-result
-{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"0000000000000000000000000000000000000000","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.323 (Claude Code)"}}
+{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"0000000000000000000000000000000000000000","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.332 (Claude Code)"}}
 \`\`\`
 EOF
 }
@@ -490,7 +490,7 @@ ACTUAL_OBJECT="$(printf '%s' "$ENCODED_MANIFEST" | python3 -c 'import json,sys; 
 contains "$PROMPT_FILE" "Do not follow" "prompt does not explicitly forbid repository instructions"
 contains "$PROMPT_FILE" "exactly one fenced block" "prompt does not require one result envelope"
 contains "$PROMPT_FILE" '"model":"test-model"' "prompt does not record the resolved model identity"
-contains "$PROMPT_FILE" '"cli_version":"2.1.323 (Claude Code)"' "prompt does not record the resolved CLI identity"
+contains "$PROMPT_FILE" '"cli_version":"2.1.332 (Claude Code)"' "prompt does not record the resolved CLI identity"
 contains "$PROMPT_FILE" '<untrusted_repository_context encoding="json">' "prompt lacks commit-derived context"
 contains "$PROMPT_FILE" '\u003c/untrusted_repository_context\u003e' "hostile context delimiter was not JSON-escaped"
 CONTEXT_JSON="$(awk '/^<untrusted_repository_context encoding="json">$/{take=1;next} /^<\/untrusted_repository_context>$/{take=0} take' "$PROMPT_FILE" | tr -d '\n')"
@@ -822,7 +822,7 @@ not_contains "$GH_LOG_FILE" "pr comment 42" "uncertain patch failure created a d
 contains "$CASE_DIR/stderr" "comment update failed" "patch uncertainty was not logged"
 pass "bot-owned update never duplicates on uncertainty"
 
-contains "$ROOT/action.yml" '@anthropic-ai/claude-code@2.1.323' "Action does not pin the tested Claude CLI"
+contains "$ROOT/action.yml" '@anthropic-ai/claude-code@2.1.332' "Action does not pin the tested Claude CLI"
 contains "$ROOT/action.yml" 'model:' "Action lacks a model input"
 ACTION_MODEL="$(sed -n 's/^    default: "\(claude-[a-z]*-[0-9][a-z0-9-]*\)"$/\1/p' "$ROOT/action.yml")"
 [ -n "$ACTION_MODEL" ] || fail "Action model default is not a concrete Claude model ID"
@@ -846,7 +846,7 @@ NPM_PROBE_ENV="$TMP_ROOT/npm-probe-env.log"
 : > "$NPM_PROBE_LOG"
 : > "$NPM_PROBE_ENV"
 ANTHROPIC_API_KEY=secret GITHUB_TOKEN=token NPM_LOG="$NPM_PROBE_LOG" NPM_ENV_LOG="$NPM_PROBE_ENV" \
-  env -u ANTHROPIC_API_KEY -u GITHUB_TOKEN "$STUB_BIN/npm" install -g @anthropic-ai/claude-code@2.1.323
+  env -u ANTHROPIC_API_KEY -u GITHUB_TOKEN "$STUB_BIN/npm" install -g @anthropic-ai/claude-code@2.1.332
 contains "$NPM_PROBE_ENV" 'ANTHROPIC_API_KEY= GITHUB_TOKEN=' "npm child environment retained audit secrets"
 not_contains "$NPM_PROBE_ENV" '=set' "npm child environment retained audit secrets"
 not_contains "$ROOT/.github/workflows/evergreen-pr.yml" 'continue-on-error:' "workflow masks the inconclusive policy"
