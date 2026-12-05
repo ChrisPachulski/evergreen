@@ -346,6 +346,18 @@ values and never downgrades one. No input, envelope schema, record shape, or com
 changes, so the `0.5.0` precedent takes a patch. So `0.9.1`, not `0.10.0`. The stream still
 carries no build-number field.
 
+### 0.10.0 release decision
+
+`0.10.0` adds surface. `impact` and `till` read R: top-level declarations, package `NAMESPACE`
+export filtering, and `Rscript` shebangs, and `.Rmd` and `.qmd` files count as living docs in
+`impact`, the CI path policy, the Stop hook, and the judge. `judge` gains `--provider claude`
+beside the default `codex`, packs a bounded index of the repository's files, and its default
+timeout rises to 600 seconds. The per-turn ride-along reflex is now opt-in: with no
+`.evergreen-mode` file the activate and Stop hooks stay silent until `/evergreen:mode light` or
+`strict` turns them on. The Action's pinned Claude Code CLI moves from `2.1.323` to `2.1.332`.
+A new judge provider and a new inventory language are additions, so the `0.5.0` precedent takes
+minor `0.10.0`, not patch `0.9.2`. The stream still carries no build-number field.
+
 ### Winnow-before-tag certification gate
 
 A local `evergreen--v*` tag is a certification claim about the commit it names, so the PreToolUse
