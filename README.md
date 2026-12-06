@@ -20,13 +20,13 @@
 
 Your README was true the day you wrote it. Then a flag got renamed, a file moved, a function started returning something else — and the docs stayed exactly where they were. That's how documentation lies: not by being wrong when written, by being *left behind*. The gap opens quietly and nobody sees it until someone pastes a command that no longer exists.
 
-Evergreen is a plugin for Claude Code and Codex, with a GitHub Action for pull requests. You run it when it matters: `/evergreen:winnow` before a release certifies every changed claim against the code, and the Action reviews every pull request. It reads the affected docs back against the source and surfaces only what it can cite as gone false — pointing at the exact line. It rewrites nothing on its own. It just refuses to let the docs and the code disagree in silence.
+Evergreen is a plugin for Claude Code and Codex, with a GitHub Action for pull requests. You run it when it matters: `/evergreen:winnow` before a release certifies every changed claim against the code, and the Action reviews every pull request. It reads the affected docs back against the source and flags as gone false only what it can cite — pointing at the exact line. It rewrites nothing on its own. It just refuses to let the docs and the code disagree in silence.
 
 ## Before / after
 
 You rename a flag and move on. Three files still document the old name. Nobody notices until someone copies a broken command.
 
-Run `/evergreen:winnow` before you tag, or let the Action review the pull request, and it comes back with:
+Run `/evergreen:winnow` before you tag, and it comes back with:
 
 ```
 evergreen [strict]: you renamed --workers to --concurrency.
@@ -139,7 +139,7 @@ Most people do. One line in a workflow file — *update documentation if applica
 - **"If applicable" is a scope decision, and scope is the whole problem.** The step fires against whatever files are already open. The renamed flag sits in three files the agent never touched this turn. Evergreen runs the other direction: start at the change, walk *outward* to the docs that name what you touched.
 - **No proof rule, so you get both failure modes.** With nothing to prove, an agent either shrugs (nothing looked obviously wrong) or helpfully rewrites prose it never verified — inventing accuracy, which reads more confident than the stale line it replaced. Evergreen's rule is the product: cite the code that makes the doc false, or it isn't a finding.
 - **"Update the docs" has no idea which docs are *supposed* to be out of date.** ADRs, specs, dated snapshots, changelog history — those describe the past on purpose. A generic instruction will cheerfully correct a decision record into a lie about what you decided, and nobody catches it, because it looks like housekeeping.
-- **Nothing fires it, and nothing checks it.** A workflow line runs when the agent remembers it. Evergreen runs at the points you pick: `/evergreen:winnow` before a release, the Action on every pull request, or, opted in with `/evergreen:mode light`, a Stop hook that fires once per distinct change state. In CI the validator reads every citation back out of Git at the audited commit, so model prose can't certify itself.
+- **Nothing fires it, and nothing checks it.** A workflow line runs when the agent remembers it. Evergreen runs at the points you pick: `/evergreen:winnow` before a release, the Action on every pull request, or, opted in with `/evergreen:mode light`, a Stop hook that fires again only when the change state differs from the last one it saw. In CI the validator reads every citation back out of Git at the audited commit, so model prose can't certify itself.
 
 The honest version: solo on one repo with one README you wrote last week, your one-liner is fine. This earns its keep when the docs are plural, when strangers paste your commands, and mostly when *agents* write the code — an agent never feels the embarrassment of shipping a broken quickstart, so the check has to be wired into the release or the pull request rather than requested.
 
@@ -219,7 +219,7 @@ Benchmark evidence:
 - none
 ```
 
-Use `--json` when another tool needs the same fields:
+Use `--json` when another tool needs these facts as structured fields:
 
 ```json
 {"benchmark":null,"release":{"external_state":"unverified","local_tags":[]},"repository":{"ahead":0,"behind":0,"branch":"main","clean":true,"detached":false,"head":"0123456789abcdef0123456789abcdef01234567","name":"evergreen","origin":"https://github.com/ChrisPachulski/evergreen.git","root":"/path/to/evergreen","staged":0,"unstaged":0,"untracked":0,"upstream":"origin/main"},"schema_version":1}
@@ -305,8 +305,8 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `bin/evergreen judge --repo . --doc <doc> --json` hands the doc plus
-the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive repository file list (marked complete only when nothing is truncated or withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled and a 600-second default `--timeout`, returning a certified, drift, or
-unverified verdict for each claim the provider reports, resolving the Codex model from the host's own codex configuration. The judged document itself is never re-packed as source evidence, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
+the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive list of tracked and non-ignored regular repository files (marked incomplete when it is truncated or a sensitive path is withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled (choosing the provider that did not write the verdict is the caller's job; the CLI does not check) and a 600-second default `--timeout`, returning a certified, drift, or
+unverified verdict for each claim the provider reports, resolving the Codex model from `EVERGREEN_JUDGE_MODEL` when set, else the host's own codex configuration. The judged document itself is not re-packed as source evidence unless named with `--source`, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
 report carries the summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the
 trial before the run reports. No provider CLI, or an abstention, is reported as `judge: abstain —
 <reason>` and leaves the run not clean; the release gate refuses a winnow or cultivate record whose judge block
@@ -467,7 +467,7 @@ is enforced by the validator, not by the model.
 #### Executable-oracle source pack
 
 The separate [executable-oracle source-pack contract](eval/oracle/README.md) is present but not yet
-corpus-ready: no curated public source identities or external private custody package is claimed in
+corpus-ready: no admitted public source identities or external private custody package is claimed in
 this tree.
 
 </details>

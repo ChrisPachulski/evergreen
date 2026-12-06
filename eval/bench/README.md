@@ -388,7 +388,7 @@ manifests and run artifacts bind each corpus by SHA-256.
 ## Protocol
 
 The raw result is a **confusion matrix** (see [Results](#results--how-it-compares)). Recall and
-specificity read straight off it; precision doesn't, because it moves with the drift base rate — so
+specificity read straight off it; raw precision does too, but it moves with the drift base rate — so
 precision is also reported reweighted to a **natural 10/90** and a **balanced 50/50** split, medians
 over 1000 resamples of the consistent class (CASCADE's protocol), so it lines up with published
 baselines. Rescore a committed public decision artifact without API calls:
