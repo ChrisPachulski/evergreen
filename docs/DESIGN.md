@@ -127,7 +127,7 @@ bypass. Semantic truth findings and CI drift findings do not use this blocking p
 
 Intensity was an instruction and nothing more until findings recorded their provenance. Every
 finding now names the rung that proved it: `path · contract · snippet · prose`. `prose` is the only rung
-resting on judgment rather than a mechanical check, so it is the only one an intensity has reason
+with no mechanical check behind it, so it is the only one an intensity has reason
 to withhold — light must never emit a `prose` finding, and an undeclared mode is itself a
 violation. The rung travels into the CI result envelope, where the validator checks it against
 its enum. Nothing stops a model mid-turn, the hooks deliberately never read output, and no local
@@ -323,6 +323,10 @@ of the kind this tool exists to catch, not an owner's choice: the docs follow th
 setting does not follow the docs. A documentation-only correction with no surface change takes a
 patch under the `0.5.0` precedent. So `0.8.2`, not `0.9.0`. The stream still carries no build-number
 field.
+
+The private premise above no longer holds. Since 2026-10-16 the repository is public again: README
+commit `86ae276` restored the public install route, and `gh repo view` reports `PUBLIC`. This
+section records the 0.8.2 decision as it was made.
 
 ### 0.9.0 release decision
 
