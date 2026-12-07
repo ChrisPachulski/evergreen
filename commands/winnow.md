@@ -56,7 +56,9 @@ Any refused, inconclusive, timed-out, unavailable, or setup-failed run falls bac
 `behavior-asserted — verify manually`.
 
 **Second provider — mandatory.** After the ladder and the trial, run
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo . --doc <doc> --json` for every doc in scope.
+`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo . --doc <doc> --json` for every doc in scope,
+adding `--source <path>` for each code file your `certified` rows cite, so the judge reads the code
+those verdicts rest on rather than only the doc and a file list.
 Sum the verdicts into one line the report carries verbatim:
 `judge: <provider> ok — docs K, certified N, drift D, unverified U`. A claim you certified that the
 judge calls drift goes back through the trial; it ships as drift only if the accusation beats its defence, and either way the

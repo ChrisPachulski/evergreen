@@ -48,7 +48,7 @@ CATEGORIES = {
 # Which ladder rung proved the finding, in ladder order. Category says what kind of
 # disagreement it is; rung says how it was found, and the two are independent — an
 # in_docs_not_code finding can come from a vanished path, a dead flag, or a prose read.
-# `prose` is the only rung that rests on judgment rather than a mechanical check, which
+# `prose` is the only rung with no mechanical check behind it, which
 # is what makes the distribution worth recording.
 RUNGS = {"path", "contract", "snippet", "prose"}
 FIX_OR_FLAG = {"fix", "flag"}
