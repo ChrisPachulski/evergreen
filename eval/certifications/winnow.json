@@ -1,1 +1,1 @@
-{"pass": "winnow", "date": "2026-11-23", "commit": "4d24153614fb47210629cf2fa090671c9a47d3fa", "claims": {"total": 37, "certified": 37, "drift": 0, "unverified": 0}, "judge": {"status": "ok", "provider": "codex", "stage": "docs", "docs": 4, "certified": 318, "drift": 0, "unverified": 382}}
+{"pass": "winnow", "date": "2026-12-05", "commit": "939b39ab3260ec9fd1e38e52508c2e981e26546f", "claims": {"total": 74, "certified": 74, "drift": 0, "unverified": 0}, "judge": {"status": "ok", "provider": "codex", "stage": "docs", "docs": 7, "certified": 324, "drift": 0, "unverified": 563}}
