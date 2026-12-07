@@ -52,13 +52,13 @@ model's head. Three thin hooks make it ride along, and they never read or analyz
   `DIGEST.md` (about two-fifths of the full skill by words, which stays loadable on demand).
 - **`evergreen-mode-tracker.sh`** (UserPromptSubmit) is the *sole writer* of the intensity state. It
   matches a sigil form where it begins the first non-blank line or sits in the first sixty characters of the prompt,
-  and an imperative form only inside that window, so text that merely quotes them never flips the mode.
+  and an imperative form only inside that window, so text that merely quotes them anywhere else never flips the mode.
 - **`evergreen-stop.sh`** (Stop) is a post-turn audit request when code-with-docs changed, in light or strict mode only; git/state
-  guards only, always non-blocking, deduped to fire once per distinct change state (a signature in
-  `.git/`, not on every turn while the tree sits dirty).
+  guards only, always non-blocking, deduped against the last change state it saw (one diff-stat-and-status
+  signature in `.git/`), so it does not fire on every turn while the tree sits dirty.
 
 State is a per-repo `.evergreen-mode` file (`off|light|strict`, default `off`, so the reflex is opt-in); the tracker
-excludes it through `.git/info/exclude`, so a consumer repo never sees it as untracked. An
+excludes it through `.git/info/exclude` (best-effort), so a consumer repo does not normally see it as untracked. An
 optional repo-local `.evergreen-ignore` lists patterns the *agent* honors when deciding what to
 flag — there is no hook that parses it; the skill is the enforcement.
 
@@ -68,7 +68,7 @@ JSON-escapes boundary characters, labels all repository material as **untrusted 
 any result that fails schema, claim-inventory, commit, citation, or trusted-runtime checks. The CI
 model has no tools or project customizations and receives only its provider credential. The
 validator reads finding and unverified citations from Git at the audited head, never from model
-prose; a certified verdict carries only its id, and the count it joins is the layer's own. The
+prose; a certified verdict carries only its id and verdict, and the count it joins is the layer's own. The
 layer prepares and validates evidence but does not decide whether prose is semantically true.
 
 The layer, not the model, fixes the review's denominator. Each matching documentation line becomes
@@ -80,7 +80,7 @@ Opt-in calibration controls (`calibration_controls`) add a known-certified exact
 known-drift misattributed quote of head documentation. Every id in that run, real or control, is
 rekeyed with a per-run nonce, so none can be recomputed from public fields, and the list is
 shuffled from the same nonce. The validator applies its shape and field-bound checks, but not its
-citation checks, to control entries too, grades the controls against a trusted answer key, strips them from every count, finding, and
+citation checks (citation path and line values included), to control entries too, grades the controls against a trusted answer key, strips them from every count, finding, and
 unverified entry, and makes the run inconclusive when either is answered wrong. The renderer
 redacts model text, citation paths included, that repeats a control's statement. A control is
 still recognizable by its `reads exactly:` form, so a pass shows only that the reviewer checked the
@@ -93,7 +93,7 @@ string of at most 1024 characters, relative (neither POSIX- nor Windows-absolute
 only, already in normalized POSIX form, with no `.` or `..` segments (the bare path `.` has none
 and passes) and no newlines, carriage returns, NULs, or Unicode surrogates. A path failing any
 rule is rejected as not citable by the result protocol; the change manifest and review-context
-citations enforce the same policy.
+citations enforce the same policy, and the result protocol also rejects a whitespace-only path.
 
 POSIX timeouts terminate the pinned CLI's inherited process group. Portable standard-library code
 cannot contain a deliberately detached descendant; runner-level OS isolation owns that boundary.
@@ -106,7 +106,7 @@ which runs one command under wall-clock, output, process-group, and environment 
 `clean_env` the child's environment is rebuilt from an allowlist — `PATH`, `HOME`, `TMPDIR`,
 `LANG`, `LC_ALL`, plus caller-named keeps — rather than inherited; stderr is always discarded.
 Its three bounded failures return instead of raising: a timeout returns exit 124, an output
-overflow 125, a command that cannot start 126, and captured output is dropped on failure unless `preserve_partial` keeps the truncated
+overflow 125, a command the OS refuses to start 126, and captured output is dropped on failure unless `preserve_partial` keeps the truncated
 prefix. The process-group termination described above is enforced here.
 
 CI outcomes are deliberately distinct: **complete and clean**, **complete with findings**, and
@@ -349,6 +349,18 @@ is a maintainer script, not a public subcommand: it moves these pins to a lineup
 values and never downgrades one. No input, envelope schema, record shape, or command contract
 changes, so the `0.5.0` precedent takes a patch. So `0.9.1`, not `0.10.0`. The stream still
 carries no build-number field.
+
+### 0.10.0 release decision
+
+`0.10.0` adds surface. `impact` and `till` read R: top-level declarations, package `NAMESPACE`
+export filtering, and (in `till`) `Rscript` shebangs, and `.Rmd` and `.qmd` files count as living docs in
+`impact`, the CI path policy, the Stop hook, and the judge. `judge` gains `--provider claude`
+beside the default `codex`, packs a bounded index of the repository's files, and its default
+timeout rises to 600 seconds. The per-turn ride-along reflex is now opt-in: with no
+`.evergreen-mode` file the activate and Stop hooks stay silent until `/evergreen:mode light` or
+`strict` turns them on. The Action's pinned Claude Code CLI moves from `2.1.323` to `2.1.332`.
+A new judge provider and a new inventory language are additions, so the `0.5.0` precedent takes
+minor `0.10.0`, not patch `0.9.2`. The stream still carries no build-number field.
 
 ### Winnow-before-tag certification gate
 

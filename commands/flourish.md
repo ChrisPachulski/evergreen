@@ -160,7 +160,7 @@ doc is *right*; this one asks whether a stranger with thirty seconds ever gets t
 the only floor with numbers, and both derive from `readme-style.md`'s budgets. Run both, print both:
 
 ```sh
-# 1. words before the quick start — hard goal 7, must be <= 400
+# 1. words before the quick start — hard goal 7, must be <= 400 (no install heading: exempt)
 awk '/^#{2,3} *(Install|Quick ?start|Getting started|Usage)/{exit} {c+=NF} END{print c}' RESULT.md
 # 2. open-page words, <details> excluded — hard goal 8, must be <= 2500
 python3 -c "import re,sys;t=open('RESULT.md').read();print(len(re.sub(r'<details>.*?</details>','',t,flags=re.S).split()))"
@@ -215,4 +215,5 @@ cut-with-reason; goals 1–3 in `skills/evergreen/hard-goals/flourish.md` make t
 while the stranger ledger and the caveat list that follow have no goal and stay judgments), the
 stranger ledger (concepts a first-time reader must bring — each either introduced in place or named
 as assumed-with-reason), the **visitor counts** (words-to-quick-start and open-page words, both
-printed from the commands above, with the repeated-caveat list), then the diff.
+printed from the commands above, with the repeated-caveat list), the repository check command
+and its verdict line (hard goal 9), then the diff.

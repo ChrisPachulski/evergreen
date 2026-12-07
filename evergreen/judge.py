@@ -6,6 +6,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import selectors
+import signal
 import stat
 import subprocess
 import tempfile
@@ -716,6 +717,7 @@ def _bounded_cli_run(
     prompt_file.seek(0)
     process = subprocess.Popen(
         command, stdin=prompt_file, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
+        start_new_session=True,
     )
     selector = selectors.DefaultSelector()
     streams = {
@@ -743,8 +745,11 @@ def _bounded_cli_run(
                     raise OSError("model CLI output limit exceeded")
         return_code = process.wait(timeout=max(0, deadline - time.monotonic()))
     except Exception:
-        if process.poll() is None:
-            process.kill()
+        # The CLI on PATH may be a wrapper whose real model process is its child; kill the group.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
         process.wait()
         raise
     finally:
