@@ -8,7 +8,7 @@ allowed-tools: Bash(python3:*)
 Run the plugin's candidate query and preserve its contract:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" impact --json $ARGUMENTS
+python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" impact --json $ARGUMENTS
 ```
 
 Present `candidates` as pre-edit documentation candidates, ordered exactly as returned. Present

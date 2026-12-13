@@ -333,8 +333,8 @@ for tok in \
 done
 
 for tok in \
-  "./bin/evergreen impact --repo ." \
-  "./bin/evergreen receipt --repo ."; do
+  "./cli/evergreen impact --repo ." \
+  "./cli/evergreen receipt --repo ."; do
   grep -Fq "$tok" "$ROOT/README.md" \
     && ok "README documents shipped local/host command: $tok" \
     || no "README documents shipped local/host command: $tok"
@@ -349,7 +349,7 @@ import sys
 
 root = Path(os.environ["ROOT"])
 completed = subprocess.run(
-    [sys.executable, str(root / "bin/evergreen"), "receipt", "--json", "--repo", str(root)],
+    [sys.executable, str(root / "cli/evergreen"), "receipt", "--json", "--repo", str(root)],
     check=True, capture_output=True, text=True,
 )
 payload = json.loads(completed.stdout)
@@ -399,7 +399,7 @@ import sys
 import tempfile
 
 root = Path(os.environ["ROOT"])
-command = root / "bin/evergreen"
+command = root / "cli/evergreen"
 
 provided = subprocess.run(
     [sys.executable, str(command), "impact", "--json", "--repo", str(root),

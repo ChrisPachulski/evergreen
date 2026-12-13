@@ -498,6 +498,14 @@ def export_publication(
                 destination, MAX_PUBLIC_ARTIFACT_BYTES, label="public artifact"
             ) != item["bytes"]:
                 raise ValueError("public artifact serialization is not canonical")
+            if len(item["bytes"]) > artifact.MAX_PART_BYTES:
+                # Keep every committed file under the plugin directory's 256 KiB limit.
+                artifact.write_parts(destination, artifact.MAX_PART_BYTES)
+                destination.unlink()
+                if artifact.read_bytes(
+                    destination, MAX_PUBLIC_ARTIFACT_BYTES, label="public artifact"
+                ) != item["bytes"]:
+                    raise ValueError("public artifact parts do not reassemble")
             final_path = output_dir / item["name"]
             entries.append({
                 "bytes": len(item["bytes"]),

@@ -73,7 +73,7 @@ class ImpactTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             impact(self.repo / "src", ["src/thing.py"], [])
         result = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve().parents[1] / "bin" / "evergreen"),
+            [sys.executable, str(Path(__file__).resolve().parents[1] / "cli" / "evergreen"),
              "impact", "src/thing.py"],
             cwd=self.repo / "src", capture_output=True, text=True,
         )

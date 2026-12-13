@@ -8,7 +8,7 @@ walked that commit. Proof is two checked-in receipts — `eval/certifications/wi
 directory, so an uncommitted or locally edited record can never vouch for a tag. Each record
 names the commit its pass ran at; the winnow record must also report zero drift and zero
 unverified claims with counts that sum to its total, and carry a `judge` object recording a
-second-provider certification pass (`bin/evergreen judge`) with status `"ok"`, a named
+second-provider certification pass (`cli/evergreen judge`) with status `"ok"`, a named
 provider, and zero drift — an abstained or missing judge, or one reporting drift, refuses the
 tag exactly like a dirty winnow record does. The certified commit must be HEAD itself or an
 ancestor of HEAD whose tree differs from HEAD's only under `eval/certifications/` (the gate

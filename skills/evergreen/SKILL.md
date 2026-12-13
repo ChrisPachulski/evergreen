@@ -37,7 +37,7 @@ Blindness between reads is not enough when the reader wrote the text; a single m
 someone else's docs is still one opinion; and a grammar that decides what counts as public was
 written by someone who could be wrong. So every command that judges ends with a mandatory judge
 pass on a different provider. Over prose, in winnow, seed, and flourish:
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo . --doc <doc> --json` per doc in scope
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --doc <doc> --json` per doc in scope
 packs the doc plus the in-repo files it names into one isolated codex call, resolves the model
 from the host's own codex configuration (never hardcode a model name here, it goes stale the week the next tier ships), and
 returns a certified, drift, or unverified verdict per claim. The report carries the summed block
@@ -85,7 +85,7 @@ Provider evidence and source maps nominate candidates, never findings or verdict
 Re-read every candidate against current code before deciding drift.
 
 When evidence or a source map is available, use
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" impact [--repo PATH] [--evidence FILE] [--json] PATH...`
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" impact [--repo PATH] [--evidence FILE] [--json] PATH...`
 to rank likely docs before walking the ladder. Treat deterministic confidence as proof of a
 mechanical fact only; treat advisory confidence as a lower-ranked hint. Do not adopt external
 outcomes. Keep malformed or forbidden provider fields as warnings. Drift-shaped adapters may

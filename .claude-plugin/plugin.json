@@ -17,6 +17,13 @@
     "docs-as-code",
     "ai-agent-skill"
   ],
+  "network": {
+    "hosts": [
+      "api.anthropic.com",
+      "platform.claude.com",
+      "chatgpt.com"
+    ]
+  },
   "commands": [
     "./commands/"
   ],

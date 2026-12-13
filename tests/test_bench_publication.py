@@ -416,6 +416,26 @@ class PublicationTests(unittest.TestCase):
                     report_path, root,
                 )
 
+    def test_export_stores_an_artifact_over_the_part_limit_as_parts(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(artifact, "MAX_PART_BYTES", 400):
+            repo, manifest_path, report_path = self.make_git_publication(Path(directory))
+            manifest = json.loads(manifest_path.read_text())
+            entry = manifest["artifacts"][0]
+            public_path = repo / entry["path"]
+            self.assertGreater(entry["bytes"], 400)
+            self.assertFalse(public_path.exists())
+            parts = sorted(public_path.parent.glob(public_path.name + ".part-*"))
+            self.assertGreater(len(parts), 1)
+            self.assertTrue(all(part.stat().st_size <= 400 for part in parts))
+            self.assertTrue(artifact.parts_manifest_path(public_path).is_file())
+            self.assertEqual(
+                hashlib.sha256(b"".join(part.read_bytes() for part in parts)).hexdigest(),
+                entry["sha256"],
+            )
+            paths = publication.verify_publication(manifest_path, repo, report_path)
+            self.assertEqual([path.resolve() for path in paths], [public_path.resolve()])
+
     def test_verify_accepts_complete_package_and_rejects_public_free_text(self):
         with tempfile.TemporaryDirectory() as directory:
             repo, manifest_path, report_path = self.make_git_publication(Path(directory))

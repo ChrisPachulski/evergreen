@@ -29,13 +29,13 @@ def load_flourish_score():
 
 class DocDriftTests(unittest.TestCase):
     def test_agent_run_instructions_never_call_bin_evergreen_by_a_relative_path(self):
-        """`bin/evergreen` exists only inside the evergreen checkout; a consumer repo has
+        """`cli/evergreen` exists only inside the evergreen checkout; a consumer repo has
         none, so a command or skill telling the agent to run it relatively exits 127."""
         surfaces = sorted((ROOT / "commands").glob("*.md")) + [
             ROOT / "skills" / "evergreen" / "SKILL.md",
             ROOT / "skills" / "evergreen" / "DIGEST.md",
         ]
-        relative = re.compile(r'(?<![/\w"])bin/evergreen\s+(?:judge|impact|till|receipt)\b')
+        relative = re.compile(r'(?<![/\w"])cli/evergreen\s+(?:judge|impact|till|receipt)\b')
         for surface in surfaces:
             with self.subTest(surface=surface.name):
                 self.assertIsNone(relative.search(surface.read_text(encoding="utf-8")))

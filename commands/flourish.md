@@ -101,7 +101,7 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
    by construction) and accepts `--provider claude` for Codex sessions; neither the CLI nor the
    scorer's judge gate inspects who authored the draft, so pass the opposite provider explicitly. Hand the judge the *rewritten doc and the repository* — never the craft
    reasoning, never the source doc's ledger. Run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo <repo> --doc <rewritten doc>`:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo <repo> --doc <rewritten doc>`:
    it packs the doc and the in-repo files the doc names into one isolated codex call, resolves the
    model from the host's own codex configuration, and prints a verdict per claim (exit 3 when the
    judge is unavailable or abstains). The report carries its summed block verbatim,

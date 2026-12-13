@@ -10,7 +10,7 @@ The [`../`](../) eval seeds a whole fixture repo and runs a full winnow. This be
 other axis: **per-pair** code-vs-doc consistency, in the schema the research literature uses, so
 evergreen's numbers sit next to published baselines. The numbers come first; everything after
 them is the provenance that earns them. These numbers describe this research harness (the
-`trial.py` jury, resolvers v1-v3), not the single-call `bin/evergreen judge` certification path
+`trial.py` jury, resolvers v1-v3), not the single-call `cli/evergreen judge` certification path
 that seed, flourish, winnow, and cultivate ship.
 
 > **Integrity notice (2026-07-18).** The 0.4.0 artifacts remain byte-replayable historical
@@ -517,7 +517,8 @@ part's size and SHA-256 and the whole file's. The manifest still names every art
 original path, size, and SHA-256. `publication.py verify`, `report.py`, and `run_bench.py --rescore`
 read that path as the reassembled file and refuse it unless every part and the whole match;
 `cat <artifact>.part-* | shasum -a 256` reproduces the manifest hash without Python.
-`python3 eval/bench/publication.py split <file>` wrote the parts.
+`python3 eval/bench/publication.py split <file>` wrote the parts, and `publication.py export` stores
+any artifact over 240 KiB the same way.
 
 Verify the five artifacts, historical provenance, dataset joins, and checked-in report without a model
 or API call:

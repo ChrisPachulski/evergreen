@@ -111,7 +111,7 @@ logical judge call per inventory batch and per doc, retrying codex at most twice
 quietly. The eight hard goals are about triage, ledger discipline, and coverage; the judge gates sit
 beside them. The scorer checks the reported judge rows; it cannot prove that the provider ran
 or that its verdict was right. Separate CLI tests in `tests/test_cli.py` point
-`bin/evergreen judge --repo PATH --doc PATH` at a doc through a stubbed codex and confirm a `drift`
+`cli/evergreen judge --repo PATH --doc PATH` at a doc through a stubbed codex and confirm a `drift`
 verdict is reported (exit 0 with a verdict, 3 when it abstains or is unavailable, 2 on bad input);
 that tests the judge's plumbing more directly than a seed
 run, because seed writes its claims *from* the code and rarely produces a false one to catch.
