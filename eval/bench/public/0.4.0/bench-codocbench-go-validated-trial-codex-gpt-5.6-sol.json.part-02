@@ -1,0 +1,3698 @@
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/NewStringsFlag#276-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/RemoveProxy#277-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/indexRRs#279-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/Stop#280-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "etcd-io/etcd/keyToPath#281-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "hashicorp/consul/LookupProxyIDForSidecar#282-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/tagFilter#283-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/Free#284-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "hashicorp/consul/parseTokenInternal#285-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/ReadAll#286-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/NewCounterVec#287-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/nextEnts#288-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "gin-gonic/gin/ClientIP#289-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "gin-gonic/gin/Last#290-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "go-redis/redis/SetNX#291-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/Register#292-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "spf13/cobra/FixedCompletions#293-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/verifyWatch#294-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/TestLeasingReconnectOwnerRevoke#295-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "sirupsen/logrus/prefixFieldClashes#296-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/New#297-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/TestRestore#298-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/GetMetricWithLabelValues#300-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/ServerConfig#301-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/Write#302-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/TestServerManager_FindServer#303-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/setupSegments#304-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "etcd-io/etcd/checkRequestDupKeys#305-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/TestSync#308-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "go-redis/redis/TriggerClusterReshard#309-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/TestRemoveNode#310-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/Close#311-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "spf13/cobra/GenZshCompletion#312-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/parseToken#313-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "hashicorp/consul/UpdateUserToken#315-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/GetMetricWithLabelValues#316-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "go-redis/redis/SetUsable#317-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/KeyringOperation#318-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/TestServers_AddServer#319-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "gin-gonic/gin/New#321-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "sirupsen/logrus/IsTerminal#322-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "spf13/cobra/NewProjectFromPath#323-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/Kill#324-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "etcd-io/etcd/RangeEvents#325-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/Delete#326-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "gin-gonic/gin/Dir#327-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/allEntries#328-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/Cut#329-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/syncChecks#330-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/ReadPath#331-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "gin-gonic/gin/NoMethod#332-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/NameHttpHandler#333-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/SetStatus#334-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/TestBcastBeat#335-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "go-redis/redis/FTSearchWithArgs#336-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "hashicorp/consul/devTLSConfigFromFiles#337-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/NewBuilder#338-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/LinearBuckets#339-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/DoGetFallback#340-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "spf13/cobra/HelpFunc#341-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "hashicorp/consul/waitForLeader#342-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/refresh#343-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/findCluster#344-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/clustersFromSnapshotTerminatingGateway#345-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/TestServers_FindServer#346-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/expire#347-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "hashicorp/consul/cycleServer#348-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "gin-gonic/gin/Deadline#349-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/CancelWhenTimeout#350-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/AllowAll#351-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/deleteHandler#352-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/RetryKVClient#353-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/waitForLeader#354-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hashicorp/consul/TestDecodeAgentRegisterCheck#355-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "prometheus/client_golang/GetMetricWithLabelValues#356-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/newCertPool#357-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/TestStepIgnoreConfig#358-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "etcd-io/etcd/setMode#359-new",
+      "label": "consistent",
+      "language": "go",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    }
+  ],
+  "schema_version": 1,
+  "timing": {
+    "elapsed_seconds": 3557.389,
+    "started_at": "2026-07-13T04:36:28Z"
+  }
+}

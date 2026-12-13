@@ -672,6 +672,24 @@ class CommittedPublicationTests(unittest.TestCase):
         )
         self.assertEqual(len(paths), 5)
 
+    def test_committed_publication_files_fit_the_plugin_directory_file_limit(self):
+        repo = Path(__file__).parent.parent.resolve()
+        public = repo / "eval/bench/public"
+        oversized = [
+            path.relative_to(repo).as_posix() for path in public.rglob("*")
+            if path.is_file() and path.stat().st_size > 256 * 1024
+        ]
+        self.assertEqual(oversized, [])
+        manifest = json.loads((public / "0.4.0/manifest.json").read_text())
+        for entry in manifest["artifacts"]:
+            path = repo / entry["path"]
+            self.assertFalse(path.exists())
+            self.assertEqual(artifact.stored_size(path), entry["bytes"])
+            self.assertEqual(
+                hashlib.sha256(artifact.read_bytes(path, entry["bytes"])).hexdigest(),
+                entry["sha256"],
+            )
+
     def test_documented_v1_cli_regenerates_frozen_report_exactly(self):
         repo = Path(__file__).parent.parent.resolve()
         manifest = json.loads(

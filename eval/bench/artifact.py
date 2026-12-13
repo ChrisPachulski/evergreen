@@ -24,6 +24,13 @@ MAX_DATASET_METADATA_BYTES = 64 * 1024 * 1024
 MAX_SKILL_METADATA_BYTES = 1024 * 1024
 MAX_JUDGE_METADATA_BYTES = 1024 * 1024
 MAX_METADATA_HASH_SECONDS = 30
+# Anthropic's plugin directory refuses any file over 256 KiB, so a larger tracked file is stored
+# as numbered parts cut at line boundaries beside a parts manifest (see write_parts).
+MAX_PART_BYTES = 240 * 1024
+MAX_PARTS = 99
+MAX_PARTS_MANIFEST_BYTES = 64 * 1024
+PARTS_MANIFEST_SUFFIX = ".parts.json"
+PARTS_KIND = "evergreen-file-parts"
 VALID_CATEGORIES = {None, "direct-mismatch", "over-promise", "under-promise"}
 JUDGE_MODULES = (
     "artifact.py", "frozen_run.py", "java_context.py", "metrics.py",
@@ -94,16 +101,140 @@ def sha256_file(path, max_bytes=None, deadline=None):
     return digest.hexdigest()
 
 
+def parts_manifest_path(path):
+    """Return the parts manifest that stands in for a file stored as numbered parts."""
+    path = Path(path)
+    return path.with_name(path.name + PARTS_MANIFEST_SUFFIX)
+
+
+def part_name(name, index):
+    """Return the file name of one numbered part of the file called name."""
+    return f"{name}.part-{index:02d}"
+
+
+def _stored_as_parts(path):
+    return not os.path.lexists(path) and os.path.lexists(parts_manifest_path(path))
+
+
+def _is_sha256(value):
+    return (isinstance(value, str) and len(value) == 64 and
+            all(character in "0123456789abcdef" for character in value))
+
+
+def _parts_manifest(path, max_bytes, deadline, label):
+    path = Path(path)
+    raw = b"".join(_regular_chunks(
+        parts_manifest_path(path), MAX_PARTS_MANIFEST_BYTES, deadline, f"{label} parts manifest"
+    ))
+    try:
+        manifest = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError(f"{label} parts manifest is invalid") from None
+    if (not isinstance(manifest, dict) or
+            set(manifest) != {"kind", "schema_version", "name", "bytes", "sha256", "parts"} or
+            manifest["kind"] != PARTS_KIND or type(manifest["schema_version"]) is not int or
+            manifest["schema_version"] != 1 or manifest["name"] != path.name or
+            type(manifest["bytes"]) is not int or manifest["bytes"] < 1 or
+            not _is_sha256(manifest["sha256"]) or not isinstance(manifest["parts"], list) or
+            not 1 <= len(manifest["parts"]) <= MAX_PARTS):
+        raise ValueError(f"{label} parts manifest is invalid")
+    if max_bytes is not None and manifest["bytes"] > max_bytes:
+        raise ValueError(f"{label} too large")
+    total = 0
+    for index, part in enumerate(manifest["parts"], 1):
+        if (not isinstance(part, dict) or set(part) != {"name", "bytes", "sha256"} or
+                part["name"] != part_name(path.name, index) or
+                type(part["bytes"]) is not int or part["bytes"] < 1 or
+                not _is_sha256(part["sha256"])):
+            raise ValueError(f"{label} parts manifest is invalid")
+        total += part["bytes"]
+    if total != manifest["bytes"]:
+        raise ValueError(f"{label} parts manifest is invalid")
+    return manifest
+
+
+def _part_chunks(path, max_bytes, deadline, label):
+    path = Path(path)
+    manifest = _parts_manifest(path, max_bytes, deadline, label)
+    whole = hashlib.sha256()
+    for part in manifest["parts"]:
+        digest = hashlib.sha256()
+        size = 0
+        for chunk in _regular_chunks(path.parent / part["name"], part["bytes"], deadline, label):
+            digest.update(chunk)
+            whole.update(chunk)
+            size += len(chunk)
+            yield chunk
+        if size != part["bytes"] or digest.hexdigest() != part["sha256"]:
+            raise ValueError(f"{label} part {part['name']} does not match its parts manifest")
+    if whole.hexdigest() != manifest["sha256"]:
+        raise ValueError(f"{label} reassembled bytes do not match its parts manifest")
+
+
+def stored_size(path):
+    """Return a file's size, or the reassembled size of a file stored as parts."""
+    if _stored_as_parts(path):
+        return _parts_manifest(path, None, None, "file")["bytes"]
+    return Path(path).stat().st_size
+
+
 def read_bytes(path, max_bytes, timeout=30, label="artifact"):
     """Read a regular file with limits checked between filesystem calls.
 
+    A path that does not exist but has a parts manifest beside it (see write_parts) reads as the
+    reassembled original; every part and the whole must match the manifest's sizes and SHA-256s.
     The elapsed-time deadline cannot preempt a blocking filesystem syscall.
     """
     deadline = time.monotonic() + timeout
     payload = bytearray()
-    for chunk in _regular_chunks(path, max_bytes, deadline, label):
+    chunks = _part_chunks if _stored_as_parts(path) else _regular_chunks
+    for chunk in chunks(path, max_bytes, deadline, label):
         payload.extend(chunk)
     return bytes(payload)
+
+
+def write_parts(path, max_part_bytes=MAX_PART_BYTES):
+    """Store a file as numbered parts cut at line boundaries, plus a parts manifest.
+
+    The parts and manifest are created beside the file and never overwrite anything; the original
+    stays in place (read_bytes prefers it) until the caller removes it. Returns the manifest path.
+    """
+    path = Path(path)
+    raw = read_bytes(path, MAX_ARTIFACT_BYTES, label="file to split")
+    if not raw:
+        raise ValueError("an empty file cannot be stored as parts")
+    parts = []
+    current = bytearray()
+    for line in raw.splitlines(keepends=True):
+        if len(line) > max_part_bytes:
+            raise ValueError("a line exceeds the part size")
+        if current and len(current) + len(line) > max_part_bytes:
+            parts.append(bytes(current))
+            current = bytearray()
+        current.extend(line)
+    parts.append(bytes(current))
+    if len(parts) > MAX_PARTS or b"".join(parts) != raw:
+        raise ValueError("file cannot be stored as parts")
+    entries = []
+    for index, data in enumerate(parts, 1):
+        name = part_name(path.name, index)
+        with open(path.parent / name, "xb") as handle:
+            handle.write(data)
+        entries.append({
+            "name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+        })
+    manifest = {
+        "kind": PARTS_KIND,
+        "schema_version": 1,
+        "name": path.name,
+        "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "parts": entries,
+    }
+    manifest_path = parts_manifest_path(path)
+    with open(manifest_path, "xb") as handle:
+        handle.write(dumps(manifest).encode())
+    return manifest_path
 
 
 def _display_path(path, repo):

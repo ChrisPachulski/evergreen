@@ -1,0 +1,602 @@
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c20#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c3#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c4#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c5#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c6#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c7#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c8#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/deaf9f6a51b928dcad619fd8300ee3926345d1ea/c9#0",
+      "label": "consistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "jhy/jsoup/f9f37e19876202a1db257a9e59452b0f10035fbf/1#0",
+      "label": "inconsistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "jhy/jsoup/fc41ec98eaf2a9f803602c4d2dea6703edbdf4c7/1#0",
+      "label": "inconsistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/fd12d272397fc04da34beac8c8f6e3faae81583f/1#0",
+      "label": "inconsistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "jhy/jsoup/fd12d272397fc04da34beac8c8f6e3faae81583f/2#0",
+      "label": "inconsistent",
+      "language": "Java",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    }
+  ],
+  "schema_version": 1,
+  "timing": {
+    "elapsed_seconds": 8396.179,
+    "started_at": "2026-07-12T23:22:12Z"
+  }
+}

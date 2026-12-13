@@ -511,7 +511,15 @@ retained pair's benchmark label, final decision, and structured trial outcomes. 
 omits source code, documentation text, and free-form reviewer prose. Join a decision to its declared
 dataset by `metadata.dataset.sha256` plus row `id`.
 
-Verify the five files, historical provenance, dataset joins, and checked-in report without a model
+Anthropic's plugin directory refuses any file over 256 KiB, so each artifact is stored as numbered
+`<artifact>.part-NN` files cut at line boundaries, beside an `<artifact>.parts.json` that lists each
+part's size and SHA-256 and the whole file's. The manifest still names every artifact by its
+original path, size, and SHA-256. `publication.py verify`, `report.py`, and `run_bench.py --rescore`
+read that path as the reassembled file and refuse it unless every part and the whole match;
+`cat <artifact>.part-* | shasum -a 256` reproduces the manifest hash without Python.
+`python3 eval/bench/publication.py split <file>` wrote the parts.
+
+Verify the five artifacts, historical provenance, dataset joins, and checked-in report without a model
 or API call:
 
 ```sh

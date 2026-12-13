@@ -885,6 +885,18 @@ def verify_publication(manifest_path, repo, report_path):
     return public_paths
 
 
+def split_publication_file(path, max_part_bytes=artifact.MAX_PART_BYTES):
+    """Replace one committed file with numbered parts that read back byte-identically."""
+    path = Path(path)
+    original = artifact.read_bytes(path, artifact.MAX_ARTIFACT_BYTES, label="file to split")
+    manifest_path = artifact.write_parts(path, max_part_bytes)
+    path.unlink()
+    if artifact.read_bytes(path, artifact.MAX_ARTIFACT_BYTES, label="split file") != original:
+        path.write_bytes(original)
+        raise ValueError("parts do not reassemble to the original file")
+    return manifest_path
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -899,6 +911,9 @@ def main(argv=None):
     verify.add_argument("--manifest", type=Path, required=True)
     verify.add_argument("--repo", type=Path, default=Path("."))
     verify.add_argument("--report", type=Path, required=True)
+    split = commands.add_parser("split")
+    split.add_argument("--max-part-bytes", type=int, default=artifact.MAX_PART_BYTES)
+    split.add_argument("paths", type=Path, nargs="+")
     args = parser.parse_args(argv)
     try:
         if args.command == "export":
@@ -909,6 +924,10 @@ def main(argv=None):
                 args.report, repo,
             )
             print(f"exported public benchmark manifest: {repository_path(manifest, repo)}")
+        elif args.command == "split":
+            for path in args.paths:
+                manifest_path = split_publication_file(path, args.max_part_bytes)
+                print(f"split {path} into parts: {manifest_path}")
         else:
             paths = verify_publication(args.manifest, args.repo, args.report)
             print(f"verified public benchmark publication: {len(paths)} artifacts")

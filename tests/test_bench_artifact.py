@@ -353,6 +353,58 @@ else:
             with self.assertRaisesRegex(ValueError, "dataset read exceeded"):
                 artifact.read_bytes(path, 10, timeout=-1, label="dataset")
 
+    def test_file_stored_as_parts_reads_back_byte_identically(self):
+        from eval.bench import artifact
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "artifact.json"
+            original = b"".join(f'{{"row": {index}}}\n'.encode() for index in range(40))
+            path.write_bytes(original)
+            manifest_path = artifact.write_parts(path, max_part_bytes=64)
+            self.assertEqual(manifest_path.name, "artifact.json.parts.json")
+            self.assertEqual(artifact.read_bytes(path, 1024), original)
+            path.unlink()
+            manifest = json.loads(manifest_path.read_text())
+            parts = [Path(directory) / part["name"] for part in manifest["parts"]]
+            self.assertGreater(len(parts), 1)
+            self.assertTrue(all(0 < part.stat().st_size <= 64 for part in parts))
+            self.assertTrue(all(part.read_bytes().endswith(b"\n") for part in parts))
+            self.assertEqual(manifest["sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(artifact.read_bytes(path, 1024), original)
+            self.assertEqual(artifact.stored_size(path), len(original))
+            with self.assertRaisesRegex(ValueError, "artifact too large"):
+                artifact.read_bytes(path, len(original) - 1)
+
+    def test_parts_that_differ_from_their_manifest_are_refused(self):
+        from eval.bench import artifact
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "artifact.json"
+            path.write_bytes(b"".join(f"line {index}\n".encode() for index in range(30)))
+            manifest_path = artifact.write_parts(path, max_part_bytes=50)
+            path.unlink()
+            first = Path(directory) / "artifact.json.part-01"
+            pristine = first.read_bytes()
+            first.write_bytes(pristine.replace(b"line 0", b"line 9"))
+            with self.assertRaisesRegex(ValueError, "part artifact.json.part-01 does not match"):
+                artifact.read_bytes(path, 1024)
+            first.write_bytes(pristine)
+            manifest = json.loads(manifest_path.read_text())
+            for name in ("../artifact.json.part-01", "other.part-01"):
+                altered = json.loads(json.dumps(manifest))
+                altered["parts"][0]["name"] = name
+                manifest_path.write_text(json.dumps(altered))
+                with self.assertRaisesRegex(ValueError, "parts manifest is invalid"):
+                    artifact.read_bytes(path, 1024)
+            altered = json.loads(json.dumps(manifest))
+            altered["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(altered))
+            with self.assertRaisesRegex(ValueError, "reassembled bytes do not match"):
+                artifact.read_bytes(path, 1024)
+            manifest_path.unlink()
+            with self.assertRaises(FileNotFoundError):
+                artifact.read_bytes(path, 1024)
+
     def test_command_capture_has_a_wall_clock_deadline(self):
         from eval.bench import artifact
 

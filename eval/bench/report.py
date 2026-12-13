@@ -10,10 +10,14 @@ from pathlib import Path
 
 try:
     from . import metrics
-    from .artifact import load_json, valid_iso_time, validate_benchmark_row, validate_usage
+    from .artifact import (
+        load_json, stored_size, valid_iso_time, validate_benchmark_row, validate_usage,
+    )
 except ImportError:  # Direct script execution.
     import metrics
-    from artifact import load_json, valid_iso_time, validate_benchmark_row, validate_usage
+    from artifact import (
+        load_json, stored_size, valid_iso_time, validate_benchmark_row, validate_usage,
+    )
 
 MAX_ARTIFACTS = 64
 MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
@@ -101,7 +105,7 @@ def _load_artifacts(paths):
     if len(paths) > MAX_ARTIFACTS:
         raise ValueError(f"too many artifacts (maximum {MAX_ARTIFACTS})")
     paths = sorted((Path(path) for path in paths), key=lambda item: str(item.resolve()))
-    sizes = [path.stat().st_size for path in paths]
+    sizes = [stored_size(path) for path in paths]
     if any(size > MAX_ARTIFACT_BYTES for size in sizes):
         raise ValueError(f"artifact too large (maximum {MAX_ARTIFACT_BYTES} bytes)")
     if sum(sizes) > MAX_TOTAL_ARTIFACT_BYTES:
