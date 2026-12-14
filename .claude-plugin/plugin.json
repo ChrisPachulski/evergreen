@@ -1,7 +1,7 @@
 {
   "name": "evergreen",
   "version": "0.10.0",
-  "description": "Ships the documentation-freshness reflex with rung-tagged findings and the /evergreen:mode intensity command, read-only impact and till surface discovery, seed's claim-disciplined doc creation, a mandatory second-provider judge inside winnow, seed, and flourish, evidence-backed receipts, trusted CI semantics, and generalized release identity checks.",
+  "description": "Keeps docs honest with the code they describe: winnow certifies or flags every changed claim with a cited line of code, flourish rewrites a doc and proves each claim, cultivate finds files that should not be tracked or public. Directory edition: skill and commands only; the hooks and Python CLI ship with the full install from GitHub.",
   "author": {
     "name": "Chris Pachulski",
     "url": "https://github.com/ChrisPachulski"
@@ -10,7 +10,7 @@
   "repository": "https://github.com/ChrisPachulski/evergreen",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
-  "privacyPolicyUrl": "https://github.com/ChrisPachulski/evergreen/blob/main/PRIVACY.md",
+  "privacyPolicyUrl": "https://github.com/ChrisPachulski/evergreen/blob/directory/PRIVACY.md",
   "keywords": [
     "documentation",
     "drift",
