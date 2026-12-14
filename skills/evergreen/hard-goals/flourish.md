@@ -101,8 +101,8 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
     verify pass can read. Horizontal diagrams grow along the axis a README column has least of.
     The craft contract is `skills/evergreen/references/mermaid-diagrams.md`.
 
-    The render check (`npx -y @mermaid-js/mermaid-cli`) is **craft, not a hard goal** — it needs a
-    network fetch and a toolchain that may be absent, and a goal that can fail on a missing binary
+    The render check (`mmdc`, the Mermaid CLI) is **craft, not a hard goal** — it needs a
+    toolchain that may be absent, and a goal that can fail on a missing binary
     is not binary. Render when you can; the four greps are the bar.
 
     Validated against controls when written, so the gate is known to discriminate rather than

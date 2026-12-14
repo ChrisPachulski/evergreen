@@ -9,6 +9,8 @@
   "homepage": "https://github.com/ChrisPachulski/evergreen",
   "repository": "https://github.com/ChrisPachulski/evergreen",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/ChrisPachulski/evergreen/blob/main/PRIVACY.md",
   "keywords": [
     "documentation",
     "drift",
@@ -21,7 +23,9 @@
     "hosts": [
       "api.anthropic.com",
       "platform.claude.com",
-      "chatgpt.com"
+      "chatgpt.com",
+      "api.openai.com",
+      "api.github.com"
     ]
   },
   "commands": [
