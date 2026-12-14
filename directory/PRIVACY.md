@@ -7,4 +7,4 @@ This edition of Evergreen is instructions only: a skill and three commands. It h
 - **No second provider.** The commands' second-provider judge needs the Python CLI from the full plugin. This edition does not include it, so the judge step reports `abstain` and nothing is sent to another model provider.
 - **Nothing stored.** The edition writes no files of its own. Reports go where you or Claude put them.
 
-Questions or concerns: open an issue in the GitHub repository named as this plugin's homepage.
+Questions or concerns: open an issue in the plugin's GitHub repository.
