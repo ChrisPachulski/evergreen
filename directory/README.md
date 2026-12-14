@@ -34,7 +34,7 @@ Full install, from the source repository:
 
 ## Privacy
 
-See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry.
+See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. One command reaches a service outside Claude: `/evergreen:cultivate` runs your own `gh repo view`, which asks GitHub (`api.github.com`) for the repository's live visibility.
 
 ## License
 
