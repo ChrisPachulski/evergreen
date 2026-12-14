@@ -9,7 +9,6 @@
   "homepage": "https://github.com/ChrisPachulski/evergreen",
   "repository": "https://github.com/ChrisPachulski/evergreen",
   "license": "MIT",
-  "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://github.com/ChrisPachulski/evergreen/blob/directory/PRIVACY.md",
   "keywords": [
     "documentation",
