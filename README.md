@@ -1,3 +1,5 @@
+<p align="center"><img src=".claude-plugin/icon.png" width="180" alt="Evergreen icon: an open book whose pages become the tiers of an evergreen tree"></p>
+
 <h1 align="center">🌲 Evergreen</h1>
 
 <p align="center">
