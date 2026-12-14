@@ -1,5 +1,3 @@
-![Evergreen icon: an open book whose pages become the tiers of an evergreen tree](.claude-plugin/icon.png)
-
 # Evergreen — directory edition
 
 *The docs said yes. The code said no. Only one of them gets to be true.*
