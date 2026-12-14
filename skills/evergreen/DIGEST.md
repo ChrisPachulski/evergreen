@@ -121,7 +121,7 @@ Rules:
   ranked, claim-disciplined new docs.
 - Exempt what leads or freezes: specs/ADRs/RFCs/roadmaps/plans, CHANGELOG history, dated
   snapshots. Age is not drift.
-- Not your contracts: third-party flags, cross-repo paths, URLs, generic symbols, CSS custom
+- Not your contracts: third-party flags, cross-repo paths, endpoints, generic symbols, CSS custom
   properties. Honor `.evergreen-ignore`; never re-raise a flag rejected this session — and offer
   the one-line `.evergreen-ignore` entry that keeps a rejected flag dropped across sessions.
 - Propose a diff only for the 1:1 code-derivable (dead path/flag/key, endpoint table, schema,

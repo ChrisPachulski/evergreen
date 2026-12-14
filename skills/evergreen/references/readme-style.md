@@ -98,7 +98,7 @@ Voice is never a license to fabricate: every claim the voice makes still faces t
 ## Prose discipline
 
 - Short declarative sentences (6–20 words; trend shortest in big-project READMEs).
-- Present tense, second person ("you already created…"), imperative for steps ("Download," "Run").
+- Present tense, second person ("you already created…"), imperative for steps ("Open," "Run").
 - **Bullets for anything enumerable** (features, options, platforms) — with bolded lead
   descriptors. Paragraphs only for the value prop and section intros. Scannable, not narrative.
 - Confident, plain, jargon-light; occasional play is fine. Zero filler.
@@ -129,7 +129,7 @@ its countable part: a mermaid fence, a vertical declaration, no `LR`, no box-dra
 
 ## Badges
 
-One cluster under the title: CI/build status, package version, license, downloads, community
+One cluster under the title: CI/build status, package version, license, usage counts, community
 (Discord), sometimes security/contributors. Hyperlinked. Optional — their absence is fine; they
 are trust-signal garnish, never the substance.
 

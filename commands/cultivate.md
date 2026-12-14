@@ -73,7 +73,7 @@ suppressed. Its presence is evidence — cite it.
 
 **F · Exposure — the repo's own visibility, against reality.** File-level leaks (C) are half of
 exposure; the other half is the whole repo. This edition makes no network calls, so it cannot read the live visibility. List
-the repository's remotes and their addresses to see where a push would land, then ask the user whether that repository is
+the repository's remotes to see where its pushes go, then ask the user whether that repository is
 public. A repo that is **public** when anything in it (a README line, a LICENSE, a config, a deploy
 note) assumes private is an exposure finding, the highest severity there is — already irreversible
 the moment it was pushed. Cross-check the user's answer against every documented privacy/visibility

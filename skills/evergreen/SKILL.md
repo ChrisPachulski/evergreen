@@ -20,7 +20,7 @@ Runs when invoked; the ride-along reflex is opt-in (`/evergreen:mode light` or `
 is on, when a response changes code that has docs, or writes/reviews docs, surface a one-line verdict — the finding(s), or `evergreen: docs still match` when the touched surface
 holds. Silent only when nothing documented was touched. Off with "stop evergreen" or `/evergreen:mode off`.
 
-## Intensity (`/evergreen:mode off|light|strict`, per repo)
+## Intensity (the mode command: off, light, or strict; per repo)
 
 - **off** (default) — no ride-along; commands you type still run at full depth.
 - **light** — ladder rungs 1–3 only; no `prose` finding.
@@ -92,8 +92,8 @@ Keep independently versioned packages and platforms as independent release strea
 Without direct registry, store, or deployment evidence, report external release state unverified.
 Never publish, upload, push, deploy, or mutate a portal or registry without explicit user authority.
 
-1. **Inventory streams and sources.** Find each stream's checked-in source of truth (`package.json`,
-   `pyproject.toml`, the Rust crate manifest, app manifest, or repository-declared equivalent). A lockfile,
+1. **Inventory streams and sources.** Find each stream's checked-in source of truth (the Node package manifest,
+   the Python project manifest, the Rust crate manifest, app manifest, or repository-declared equivalent). A lockfile,
    generated project, badge, tag, or release note is not automatically the owner.
 2. **Reconcile linked claims.** First identify whether each version-bearing surface promises the
    current source or latest published release, then compare it with the source that owns that
@@ -213,7 +213,7 @@ Classifier output is advisory: allowed still requires the runtime safeguards abo
 
 Inspect the repository's own test manifest or documented test command; do not invent a shell
 pipeline. Write the smallest scratch test that encodes the *doc's* claim, show it, and do not commit
-it. Use `classify_command(argv)` only as a conservative helper: `refused` means do not run;
+it. Use the command classifier only as a conservative helper: `refused` means do not run;
 `inconclusive` means do not run without a separately established safe path. `allowed` recognizes a
 test-driver shape, not available isolation or permission to skip the safeguards.
 
@@ -285,7 +285,7 @@ Each finding carries a severity, a rung, and a fix-or-flag call.
 - **Exempt what leads or freezes.** Specs/ADRs/RFCs/roadmaps/plans lead the code; audit/readiness/
   archive/dated snapshots (ISO names like `AUDIT-2026-05-28`)/CHANGELOG history freeze a point in
   time. Never gate either. Age is not drift.
-- **Silence the noise.** Generic symbols (`run`, `build`), cross-repo paths, URL/endpoint strings,
+- **Silence the noise.** Generic symbols (`run`, `build`), cross-repo paths, endpoint strings,
   third-party flags (Git's, Docker's), CSS custom properties — not your contracts. Don't re-raise
   a flag rejected this session; honor a repo-local `.evergreen-ignore` (one glob/pattern per line —
   the model reads and applies it; no automatic check). When the user rejects a flag, offer the one-line

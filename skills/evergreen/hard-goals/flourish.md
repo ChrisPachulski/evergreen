@@ -31,7 +31,7 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
 
 3. **Must not delete sole-copy reference material.**
    CHECK: for each ledger row, the "now lives" column names a real destination (a linked file that
-   exists on disk, a docs URL, a `<details>` block in the result) — or the row is marked
+   exists on disk, a published docs page, a `<details>` block in the result) — or the row is marked
    `sole copy — held for approval` and the content is not removed from the written file. Pass =
    zero ledger rows that remove content while naming no surviving home.
 
@@ -51,12 +51,12 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
    at write time. Silent overwrite fails.
    CHECK: the report contains the diff (or full text) and the ledger. Pass = both present.
 
-7. **Must reach the quick start within 400 words.**
-   CHECK: count the result's words up to its first level-2 or level-3 heading that opens the setup
-   step, Quick start, Getting started, or Usage, and print the number.
-   Pass = the printed number is ≤ 400, or the doc has no setup path at all (a pure explainer —
+7. **Must reach the first-use section within 400 words.**
+   CHECK: count the result's words up to its first level-2 or level-3 heading that opens the first-use
+   steps or Usage, and print the number.
+   Pass = the printed number is ≤ 400, or the doc has no first-use path at all (a pure explainer —
    say which in the report). The bound is derived, not invented: `readme-style.md` caps the whole
-   gateway archetype at 450 words, so a doc that hasn't reached setup by 400 cannot be one.
+   gateway archetype at 450 words, so a doc that hasn't reached first use by 400 cannot be one.
    A visitor who must read an essay before learning how to try the thing will not try the thing.
 
 8. **Must keep the open page inside the length band.**
@@ -69,7 +69,7 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
 
 9. **Must run the repository's own checks before reporting the rewrite as done.**
    CHECK: the report shows the verification command it ran and that command's verdict line — in
-   this repository, the `tests/all` shell runner and its `GREEN` / `not GREEN` line. Pass = command and
+   this repository, the full test suite and its `GREEN` / `not GREEN` line. Pass = command and
    verdict both shown, or the report states that the repository declares no verification entry
    point. A partial run does not count: naming one suite when the repository runs five is a fail.
    Never substitute a search over the output for the verdict line; suites disagree on whether failure
@@ -93,9 +93,8 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
     verify pass can read. Horizontal diagrams grow along the axis a README column has least of.
     The craft contract is `skills/evergreen/references/mermaid-diagrams.md`.
 
-    The render check (the Mermaid command-line renderer) is **craft, not a hard goal** — it needs a
-    toolchain that may be absent, and a goal that can fail on a missing binary
-    is not binary. Render when you can; the four searches are the bar.
+    The render check is **craft, not a hard goal** — a renderer may be unavailable, and a goal that
+    can fail for that reason is not binary. Render when you can; the four searches are the bar.
 
     Validated against controls when written, so the gate is known to discriminate rather than
     merely to pass: a vertical-mermaid doc PASSes; box-drawing art FAILs on (d); `graph LR` FAILs
@@ -111,7 +110,7 @@ shell suite no Python runner collects. Structure, voice, and truth were all fine
 still wrong, and nothing in goals 1–8 could see it.
 
 **Goals 7 and 8 exist because the structure floor was a judgment and judgments drift.** Once,
-this repo's own README passed every floor at 4,571 words with the setup instruction at
+this repo's own README passed every floor at 4,571 words with the first-use instruction at
 word 2,031, behind a machine-readable policy blob and three separate repetitions of a benchmark
 caveat. Every line of it was true, conserved, voiced, and correctly structured *in order* — the
 spine was right and the document was still unusable to a stranger. No goal above 6 could catch that,
