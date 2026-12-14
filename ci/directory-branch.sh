@@ -21,6 +21,23 @@ add_blob() { # <blob-sha> <path>
 git ls-tree -r "$source_sha" -- .claude-plugin/icon.png LICENSE skills \
   commands/winnow.md commands/flourish.md commands/cultivate.md \
   | GIT_INDEX_FILE="$index" git update-index --add --index-info
+# The edition makes no network calls: directory/edition-edits.json rewrites the judge and gh steps.
+# Each anchor must match exactly once, so upstream wording changes stop the build instead of shipping.
+edits="$(git show "$source_sha:directory/edition-edits.json")"
+for path in $(printf '%s' "$edits" | python3 -c 'import json, sys; print("\n".join(sorted({e["path"] for e in json.load(sys.stdin)})))'); do
+  edited="$(EDITS="$edits" EDIT_PATH="$path" python3 -c '
+import json, os, sys
+text = sys.stdin.read()
+for e in json.loads(os.environ["EDITS"]):
+    if e["path"] != os.environ["EDIT_PATH"]:
+        continue
+    if text.count(e["old"]) != 1:
+        sys.exit("directory edition: anchor in %s matched %d times" % (e["path"], text.count(e["old"])))
+    text = text.replace(e["old"], e["new"])
+sys.stdout.write(text)
+' < <(git show "$source_sha:$path"))"
+  add_blob "$(printf '%s\n' "$edited" | git hash-object -w --stdin)" "$path"
+done
 add_blob "$(git rev-parse "$source_sha:directory/README.md")" README.md
 add_blob "$(git rev-parse "$source_sha:directory/PRIVACY.md")" PRIVACY.md
 manifest="$(git show "$source_sha:.claude-plugin/plugin.json" | python3 -c '
