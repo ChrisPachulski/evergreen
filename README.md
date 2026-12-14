@@ -1,3 +1,5 @@
+<p align="center"><img src=".claude-plugin/icon.png" width="180" alt="Evergreen icon: an open book whose pages become the tiers of an evergreen tree"></p>
+
 <h1 align="center">🌲 Evergreen</h1>
 
 <p align="center">
@@ -59,8 +61,8 @@ The whole skill is [`skills/evergreen/SKILL.md`](skills/evergreen/SKILL.md). Dro
 Rank the docs a change puts at risk, with nothing but Python 3.10+ and Git:
 
 ```sh
-./bin/evergreen impact --repo . path/to/changed-source.py
-./bin/evergreen receipt --repo .
+./cli/evergreen impact --repo . path/to/changed-source.py
+./cli/evergreen receipt --repo .
 ```
 
 ### On every pull request
@@ -88,7 +90,7 @@ Every subcommand needs Python 3.10+, except `judge`, which needs 3.11+ for `toml
 candidate query when available:
 
 ```sh
-./bin/evergreen impact --repo . --evidence examples/provider-evidence.json eval/fixture/config.py
+./cli/evergreen impact --repo . --evidence examples/provider-evidence.json eval/fixture/config.py
 ```
 
 ## How it works
@@ -194,7 +196,7 @@ Repositories with external clean/process filters, tracked submodules, split inde
 A benchmark manifest is accepted only when its exact bytes match the captured HEAD.
 <!-- evergreen-receipt-policy:end -->
 
-Run `./bin/evergreen receipt --repo .` for a fresh, deterministic view of local repository state.
+Run `./cli/evergreen receipt --repo .` for a fresh, deterministic view of local repository state.
 Local Git state does not verify a GitHub Release, marketplace publication, registry, store, or
 deployment; without direct authority, external release state remains unverified.
 
@@ -247,15 +249,15 @@ CI model has no file or shell tools. Repository files, diffs, paths, excerpts, a
 Provider evidence and source maps nominate candidates, never findings or verdicts.
 Re-read every candidate against current code before deciding drift.
 
-`bin/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` is a read-only candidate
+`cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` is a read-only candidate
 query. It accepts records described by [`evidence-provider-v1.schema.json`](schemas/evidence-provider-v1.schema.json)
 and repository-local source maps, ranks likely documentation, and reports malformed inputs as
 warnings. Deterministic confidence means the provider proved its mechanical fact; it does not prove
-a documentation claim false. `bin/evergreen till [--repo PATH] [--json] [PATH...]` is its read-only
+a documentation claim false. `cli/evergreen till [--repo PATH] [--json] [PATH...]` is its read-only
 sibling: a deterministic, ranked inventory of the tracked public declaration surface that seed
 consumes, failing closed with a `truncated` warning whenever the inventory it builds could be
 incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python, `Rscript`, or shell
-shebang (a Python-shebang script such as `bin/evergreen` joins the parsed inventory), and untracked
+shebang (a Python-shebang script such as `cli/evergreen` joins the parsed inventory), and untracked
 source stay outside that inventory and are counted in `outside inventory` warnings that name the
 first five, instead of vanishing silently; files dropped by the tests/vendor rule are counted in
 their own warning, and a truncation warning names which cap tripped (files, bytes, candidates, or
@@ -304,7 +306,7 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
-every doc in scope, `bin/evergreen judge --repo . --doc <doc> --json` hands the doc plus
+every doc in scope, `cli/evergreen judge --repo . --doc <doc> --json` hands the doc plus
 the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive list of tracked and non-ignored regular repository files (marked incomplete when it is truncated or a sensitive path is withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled (choosing the provider that did not write the verdict is the caller's job; the CLI does not check) and a 600-second default `--timeout`, returning a certified, drift, or
 unverified verdict for each claim the provider reports, resolving the Codex model from `EVERGREEN_JUDGE_MODEL` when set, else the host's own codex configuration. The judged document itself is not re-packed as source evidence unless named with `--source`, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
 report carries the summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the
@@ -313,7 +315,12 @@ trial before the run reports. No provider CLI, or an abstention, is reported as 
 is missing, abstained, or reports drift. The per-turn reflex stays single-provider, because a paid
 call on every turn would end the ride-along; in CI the tool-less model behind the deterministic
 validator is its second provider. It is plumbing, not a command to reach for: exit 0 on a verdict,
-3 when the provider CLI is unavailable or abstains, 2 on bad input. Two more modes cover the rest of the
+3 when the provider CLI is unavailable or abstains, 2 on bad input. The plugin itself opens no network
+connection: the judge runs the user's own `claude` or `codex` CLI, and the hosts declared under
+`network.hosts` in `.claude-plugin/plugin.json` are those CLIs' documented defaults
+(`api.anthropic.com` and `platform.claude.com` for Claude Code, `chatgpt.com` for Codex signed in
+with ChatGPT). A CLI signed in through Bedrock, Vertex, a gateway, an API key, or another provider
+reaches that provider's host instead. Two more modes cover the rest of the
 family: `--inventory <till.json>` reads the source files an inventory names and rules on every row
 (declared there, that kind, reachable from outside the file) and lists public declarations the
 inventory missed, which seed and the till command run before trusting the surface; and
@@ -341,7 +348,7 @@ warnings. JSON reports preserve the warnings as well as verdict counts.
 
 There is no host installer. Claude Code and Codex both load this plugin through their own plugin
 mechanisms, and any other skill-capable agent takes `skills/evergreen/SKILL.md` as a skill or
-[`AGENTS.md`](AGENTS.md) as flat instructions; nothing the plugin, its hooks, or `bin/evergreen`
+[`AGENTS.md`](AGENTS.md) as flat instructions; nothing the plugin, its hooks, or `cli/evergreen`
 runs writes to a home directory.
 
 ### What the plugin costs per session
@@ -485,13 +492,13 @@ Four axes — **truth · craft · hygiene · creation** — one creed: prove it 
 | `/evergreen:seed [path] [--approve N]` | **Creation.** From a symbol-level surface inventory (fail-closed without one), triage everything worth documenting, recommend a batch, and write only what the owner approves — each doc ≤ 60 lines, earning its place with a behavior the signature alone can't show, every sentence code-backed and winnow-certified at birth; what the code can't settle is markered for the author, never invented. Purely additive and approval-gated; `--approve N` pre-authorizes the top N worthy from the invocation. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
 | `/evergreen:impact [--repo PATH] [--evidence FILE] PATH...` | **Truth, candidate query.** Find additive documentation candidates before editing changed paths. Read-only; never emits findings or verdicts. |
 | `/evergreen:till [--repo PATH] [PATH...]` | **Creation, surface inventory.** Inventory the undocumented-surface candidates — every public declaration reachable from outside its file. Read-only. The inventory is then judged on a second provider and every disagreement shown. |
-| `bin/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` | **Truth, candidate query.** Rank documentation related to changed paths and optional provider evidence. Read-only; never emits findings or verdicts. |
-| `bin/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
-| `bin/evergreen receipt [--repo PATH] [--benchmark-manifest PATH] [--json]` | **Operational evidence.** Emit deterministic local repository, release-boundary, and optional declared benchmark identity without network access or mutation; absent local dataset files are counted, not refused. |
+| `cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` | **Truth, candidate query.** Rank documentation related to changed paths and optional provider evidence. Read-only; never emits findings or verdicts. |
+| `cli/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
+| `cli/evergreen receipt [--repo PATH] [--benchmark-manifest PATH] [--json]` | **Operational evidence.** Emit deterministic local repository, release-boundary, and optional declared benchmark identity without network access or mutation; absent local dataset files are counted, not refused. |
 
 ## How it's checked
 
-That rule applies to evergreen itself. The [eval](eval/) seeds a fixture repo with catalogued lies, true claims that must not be flagged, and exempt docs, then lets a headless agent winnow it blind. The per-pair harness ([`eval/bench/`](eval/bench/)) runs its research jury over labeled code/doc pairs. Its numbers measure that research harness, the `eval/bench/trial.py` jury under resolvers v1–v3, not the single-call `judge_json` certification in `evergreen/judge.py` that `bin/evergreen judge` ships. The commands run that shipped call after their own in-session truth trial, and no benchmark run has measured it yet. The [flourish eval](eval/flourish/) turns the craft command's own monstrosity test into machine-checkable gates: trapped fixtures where a beautiful gutting or a fabricated feature trips a deterministic scorer that survived its own adversarial review, and a flattened hook is reported but never gated (voice is advisory).
+That rule applies to evergreen itself. The [eval](eval/) seeds a fixture repo with catalogued lies, true claims that must not be flagged, and exempt docs, then lets a headless agent winnow it blind. The per-pair harness ([`eval/bench/`](eval/bench/)) runs its research jury over labeled code/doc pairs. Its numbers measure that research harness, the `eval/bench/trial.py` jury under resolvers v1–v3, not the single-call `judge_json` certification in `evergreen/judge.py` that `cli/evergreen judge` ships. The commands run that shipped call after their own in-session truth trial, and no benchmark run has measured it yet. The [flourish eval](eval/flourish/) turns the craft command's own monstrosity test into machine-checkable gates: trapped fixtures where a beautiful gutting or a fabricated feature trips a deterministic scorer that survived its own adversarial review, and a flattened hook is reported but never gated (voice is advisory).
 
 **On the benchmark, once and plainly:** evergreen does not currently publish a trustworthy accuracy number. Current five-language benchmark metrics are published only from one compatible run that clears every declared coverage gate. That run completed 2,103 of 2,104 pairs and is replayable, but its judge received canonical IDs that leak label-construction proxies — that invalidates the accuracy metrics, though not the completion coverage. Clean runs now hide canonical IDs, fail closed on incomplete screening, and require exact dataset-byte binding before launch. Matrices and provenance: [`eval/bench/results-0.4.0.md`](eval/bench/results-0.4.0.md); the contamination notice and rerun condition: [`eval/bench/README.md`](eval/bench/README.md). The [executable-oracle source pack](eval/oracle/README.md) is contracted but not yet corpus-ready.
 

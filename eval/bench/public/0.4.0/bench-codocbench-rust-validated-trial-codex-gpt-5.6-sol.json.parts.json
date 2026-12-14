@@ -1,0 +1,19 @@
+{
+  "bytes": 336115,
+  "kind": "evergreen-file-parts",
+  "name": "bench-codocbench-rust-validated-trial-codex-gpt-5.6-sol.json",
+  "parts": [
+    {
+      "bytes": 245757,
+      "name": "bench-codocbench-rust-validated-trial-codex-gpt-5.6-sol.json.part-01",
+      "sha256": "75eaf92770c0ecc5d892fa801d5608630103c6e6581a104ee61f75fca4b59986"
+    },
+    {
+      "bytes": 90358,
+      "name": "bench-codocbench-rust-validated-trial-codex-gpt-5.6-sol.json.part-02",
+      "sha256": "a87339d21ebe07c7cb4a9cbd7a133c9e355cdbd758f4558bbd7a61757bcb1103"
+    }
+  ],
+  "schema_version": 1,
+  "sha256": "bfe5a72b1b6ca1d65ec225a822e8078f7c72418f4f415f9184b516732ed418c7"
+}

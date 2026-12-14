@@ -43,8 +43,8 @@ jobs:
       - name: Candidate-query and receipt compatibility
         run: |
           python3 -m unittest tests.test_evidence tests.test_impact tests.test_receipt
-          python3 bin/evergreen impact --json --repo . README.md
-          python3 bin/evergreen receipt --json --repo . > "$RUNNER_TEMP/evergreen-receipt.json"
+          python3 cli/evergreen impact --json --repo . README.md
+          python3 cli/evergreen receipt --json --repo . > "$RUNNER_TEMP/evergreen-receipt.json"
           python3 -c 'import json, os; value = json.load(open(os.environ["RUNNER_TEMP"] + "/evergreen-receipt.json")); assert value["schema_version"] == 1 and value["release"]["external_state"] == "unverified"'
   test:
     name: ${{ matrix.os }} / Python 3.11

@@ -136,8 +136,8 @@ honest limit of the claim.
 
 ## Shipped local surface
 
-`bin/evergreen impact` and `bin/evergreen till` are the dependency-free, read-only query entry
-points, and `bin/evergreen judge` is the one sanctioned external call: it packs a doc plus the
+`cli/evergreen impact` and `cli/evergreen till` are the dependency-free, read-only query entry
+points, and `cli/evergreen judge` is the one sanctioned external call: it packs a doc plus the
 in-repo files it names (skipping the judged doc itself, resolving unique tracked non-test basenames,
 adding reverse `.evergreen-map.json` sources and optional `--source` paths, and packing code ahead
 of prose) into an isolated `codex` (default) or `claude` (`--provider claude`) session for the second-provider verdict every
@@ -149,13 +149,13 @@ tracked public declaration surface for seed and fails closed with a `truncated` 
 inventory it builds could be incomplete; files outside the parseable surface (unparsed languages,
 extensionless scripts without a Python, `Rscript`, or shell shebang, untracked source) are surfaced with
 `outside inventory` warnings rather than silently skipped; a Python-shebang script such as
-`bin/evergreen` joins the parsed inventory, and a truncation warning names the cap that tripped.
+`cli/evergreen` joins the parsed inventory, and a truncation warning names the cap that tripped.
 Their human and JSON forms expose ranked candidates, reasons or scan counts, and warnings; they do
 not expose semantic findings or verdicts.
 
 No host installer ships. Claude Code and Codex load the plugin through their own plugin
 mechanisms, other agents take `SKILL.md` or `AGENTS.md` directly, and nothing the plugin, its
-hooks, or `bin/evergreen` runs writes to a home directory or installs into a host (temporary files
+hooks, or `cli/evergreen` runs writes to a home directory or installs into a host (temporary files
 and `.git/` state are expected).
 
 ## Evidence-backed completion receipts
@@ -414,7 +414,7 @@ marketplace publication, and other external release state remain unverified.
 Provider evidence and source maps nominate candidates, never findings or verdicts.
 Re-read every candidate against current code before deciding drift.
 
-The read-only `bin/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` command
+The read-only `cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` command
 combines changed paths, validated provider facts, and repository-local source maps into a ranked
 candidate list. Provider confidence affects ranking only. A map broadens the candidate set; it
 cannot suppress changed-path or normal grep baseline candidates, and it cannot certify a document.

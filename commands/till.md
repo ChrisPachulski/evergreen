@@ -8,7 +8,7 @@ allowed-tools: Bash(python3:*)
 Run the plugin's surface-inventory query and preserve its contract:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" till --json $ARGUMENTS
+python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" till --json $ARGUMENTS
 ```
 
 Present `candidates` (symbol, kind, path:line, rank) exactly as returned, then
@@ -18,7 +18,7 @@ it. Any warning containing `outside inventory` counts tracked or untracked sourc
 deliberately excludes — repeat it verbatim; nothing in those files may be classified as documented
 or not worthy. Candidates are nominations, never verdicts. Then double-check the inventory on a second provider:
 save the JSON to a scratch path and run
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo . --inventory <that file>`;
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --inventory <that file>`;
 present every disagreement (a listed symbol the judge finds absent, of another kind, or private, a
 public declaration it finds missing) and its trailer line verbatim, or `judge: abstain — <reason>`.
 Do not edit the project.

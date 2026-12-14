@@ -1,0 +1,34 @@
+{
+  "bytes": 997420,
+  "kind": "evergreen-file-parts",
+  "name": "bench-cascade-java-trial-codex-gpt-5.6-sol.json",
+  "parts": [
+    {
+      "bytes": 245757,
+      "name": "bench-cascade-java-trial-codex-gpt-5.6-sol.json.part-01",
+      "sha256": "ed711e794b29ecb7e03bccda98c75d109b7688daef9dea0cf763fe18fb113ce5"
+    },
+    {
+      "bytes": 245754,
+      "name": "bench-cascade-java-trial-codex-gpt-5.6-sol.json.part-02",
+      "sha256": "7d77e9c294238c5f99ba2991b8d10e23517e14a7cd446d03e7ff0f3f0c5be1ae"
+    },
+    {
+      "bytes": 245745,
+      "name": "bench-cascade-java-trial-codex-gpt-5.6-sol.json.part-03",
+      "sha256": "cef0c48103efff42b1cddae87c3ba071bc0eae4eed0c5aaae8b3595bc6889034"
+    },
+    {
+      "bytes": 245756,
+      "name": "bench-cascade-java-trial-codex-gpt-5.6-sol.json.part-04",
+      "sha256": "125ad67012fafbd5019b57c463d38a1add592be592edc52e23ab45a740d62bbb"
+    },
+    {
+      "bytes": 14408,
+      "name": "bench-cascade-java-trial-codex-gpt-5.6-sol.json.part-05",
+      "sha256": "a4c84d3218fccf1075e8b9c2f2f06b8678f0945f3ebbe351bf570178d9d004e1"
+    }
+  ],
+  "schema_version": 1,
+  "sha256": "028d83bb3de17cd2136d7ef98aa6fde013918b8d00017e24aaacdad2bc2c5f25"
+}

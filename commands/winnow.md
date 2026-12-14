@@ -56,7 +56,7 @@ Any refused, inconclusive, timed-out, unavailable, or setup-failed run falls bac
 `behavior-asserted — verify manually`.
 
 **Second provider — mandatory.** After the ladder and the trial, run
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo . --doc <doc> --json` for every doc in scope,
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --doc <doc> --json` for every doc in scope,
 adding `--source <path>` for each code file your `certified` rows cite, so the judge reads the code
 those verdicts rest on rather than only the doc and a file list.
 Sum the verdicts into one line the report carries verbatim:

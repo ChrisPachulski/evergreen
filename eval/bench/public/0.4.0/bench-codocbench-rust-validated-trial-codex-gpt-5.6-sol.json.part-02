@@ -1,0 +1,3842 @@
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/try_from#276-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/is_idle#277-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/from_yo#278-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "serde-rs/serde/to_writer#279-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/num_threads#280-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/recv#281-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/flush_async#282-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/from_ymd#283-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/validator_os#284-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/notified#285-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/try_acquire_many#286-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/add#287-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/set_year#288-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/get_value_parser#289-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/id#290-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/to_naive_time#291-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/possible_values#292-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/in_worker#293-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/poll_metadata#294-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/http2_only#295-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "serde-rs/serde/serialize_field#296-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "serde-rs/serde/visit#297-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/to_std#298-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/spawn#299-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/need_read#300-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/bind_scheduler#301-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/from_hms_nano#302-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/custom_park#303-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/output#304-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rust-itertools/itertools/join#305-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/into_std#306-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/try_from#307-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/max_frame_size#308-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/local_addr#309-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/downgrade#310-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/occurrences_of#311-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/from_ymwd#312-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/from_hms_nano_opt#313-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/new#314-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/round_subsecs#315-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "chronotope/chrono/round_subsecs#316-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/from_arg_matches#317-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/canonical_reason#318-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/duration_round#319-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/to_bytes#321-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rust-itertools/itertools/new#322-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rust-itertools/itertools/all_equal_value#323-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/num_threads#324-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/get_ref#325-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/set_hour12#326-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/try_recv#327-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/try_send#328-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/into_parts#329-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "tokio-rs/tokio/poll_write_ready#331-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/notify_handle#332-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/new#333-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/get_arg_conflicts_with#334-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/from_isoywd#335-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/thread_name#336-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "serde-rs/serde/serialize_bool#337-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/handshake#338-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "rayon-rs/rayon/yield_now#339-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/unsplit#340-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/get_matches_from_safe#341-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "serde-rs/serde/visit_tuple#342-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/unzip_into_vecs#343-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/get_external_subcommand_value_parser#344-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "hyperium/hyper/local_addr#345-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/set_second#346-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "clap-rs/clap/write_help#347-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/fibonacci_split_recursive#348-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/new_write#349-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "tokio-rs/tokio/status#350-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "serde-rs/serde/unit_variant#351-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/reset_at#352-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/timestamp_millis_opt#353-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/new#354-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/euclid_parallel_outer#355-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/try_send_to#356-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "rayon-rs/rayon/new#357-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tokio-rs/tokio/is_readable#358-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chronotope/chrono/new#359-new",
+      "label": "consistent",
+      "language": "rust",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    }
+  ],
+  "schema_version": 1,
+  "timing": {
+    "elapsed_seconds": 3052.196,
+    "started_at": "2026-07-13T03:44:25Z"
+  }
+}

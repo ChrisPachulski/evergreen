@@ -13,7 +13,7 @@ import runpy
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "bin" / "evergreen"
+SCRIPT = ROOT / "cli" / "evergreen"
 def is_inventory_path(path, mode):
     del path
     return mode in {"100644", "100755"}
@@ -220,10 +220,10 @@ class EvergreenCLITests(unittest.TestCase):
 
         for command in commands:
             pattern = re.compile(
-                "bin/evergreen " + re.escape(command) + "(?=[^a-zA-Z0-9-]|$)"
+                "cli/evergreen " + re.escape(command) + "(?=[^a-zA-Z0-9-]|$)"
             )
             self.assertRegex(
-                readme, pattern, "README.md never mentions bin/evergreen " + command
+                readme, pattern, "README.md never mentions cli/evergreen " + command
             )
 
     def test_every_slash_command_is_mentioned_in_the_readme(self):
@@ -497,7 +497,7 @@ class EvergreenCLITests(unittest.TestCase):
         result = subprocess.run(
             [
                 sys.executable,
-                str(fresh / "bin" / "evergreen"),
+                str(fresh / "cli" / "evergreen"),
                 "receipt",
                 "--json",
                 "--repo",
@@ -569,7 +569,7 @@ class EvergreenCLITests(unittest.TestCase):
         result = subprocess.run(
             [
                 sys.executable,
-                str(fresh / "bin" / "evergreen"),
+                str(fresh / "cli" / "evergreen"),
                 "impact",
                 "--json",
                 "--repo",
@@ -646,7 +646,7 @@ class EvergreenCLITests(unittest.TestCase):
         codex_manifest = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text())
 
         for content in (claude_command,):
-            self.assertIn("bin/evergreen", content)
+            self.assertIn("cli/evergreen", content)
             self.assertIn("--json", content)
             self.assertIn("candidate", content.lower())
             self.assertIn("Do not edit", content)

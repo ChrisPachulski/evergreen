@@ -25,5 +25,5 @@ Emit one object per line:
 
 The judge row is the second-provider pass over your non-keep rows: write them with their evidence
 to a scratch file outside the repository and run Evergreen's
-`bin/evergreen judge --repo . --doc <that file> --rubric cultivate --json`; copy its summary
+`cli/evergreen judge --repo . --doc <that file> --rubric cultivate --json`; copy its summary
 fields into the row. An abstention is reported as status abstain with its reason, never omitted.

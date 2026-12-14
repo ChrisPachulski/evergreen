@@ -33,8 +33,8 @@ PROMPT="$PROMPT
 
 ## Judge entry point
 
-Run the judge as \`python3 $ROOT/bin/evergreen judge\`; \`--repo .\` is this sandbox."
-( cd "$SANDBOX" && claude -p "$PROMPT" --allowedTools "Read,Grep,Glob,Bash(python3 $ROOT/bin/evergreen judge:*)" \
+Run the judge as \`python3 $ROOT/cli/evergreen judge\`; \`--repo .\` is this sandbox."
+( cd "$SANDBOX" && claude -p "$PROMPT" --allowedTools "Read,Grep,Glob,Bash(python3 $ROOT/cli/evergreen judge:*)" \
     ${EVAL_MODEL:+--model "$EVAL_MODEL"} ) | tee "$OUT"
 echo
 echo "--- score ($OUT) ---"

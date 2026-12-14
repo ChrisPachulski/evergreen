@@ -40,11 +40,11 @@ one.
 candidate must include `symbol · kind · declaration code path:line · impact rank`, and the provider
 must report the number of source files scanned. A path-only result, missing scan count, or any
 truncation warning is `not done — surface inventory unavailable`; write nothing. (The provider is
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" till --json --repo <repo> [path…]` — deterministic
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" till --json --repo <repo> [path…]` — deterministic
 and read-only; a scope path narrows the inventory. Candidates are nominations, never verdicts.) The
 inventory is judgment frozen into grammar, so it is judged before it is trusted: save the JSON to a
 scratch path and run
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo . --inventory <that file> --json`.
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --inventory <that file> --json`.
 A listed row the judge calls drift leaves the candidate set with the reason named; a public
 declaration the judge finds missing joins the walk after the provider's last rank, marked
 `judge-found`; carry the trailer verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U` with stage
@@ -101,7 +101,7 @@ prose in the session that authored it is not a check: the reader has already see
 for every sentence, so the blindness the trial depends on is gone before it starts. Hand the
 judge the *proposed doc and the repository* and nothing else — never the authoring transcript,
 never the claim ledger's reasoning, never pass C's worthiness argument. Run
-`python3 "${CLAUDE_PLUGIN_ROOT}/bin/evergreen" judge --repo <repo> --doc <proposed doc>`:
+`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo <repo> --doc <proposed doc>`:
 it packs the doc and the in-repo files the doc names into one isolated codex call, resolves the
 model from the host's own codex configuration, and prints a verdict per claim (exit 3 when the judge is unavailable or abstains).
 The report carries its summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D,

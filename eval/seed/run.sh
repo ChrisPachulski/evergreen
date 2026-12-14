@@ -7,7 +7,7 @@ cd "$ROOT"
 command -v claude >/dev/null 2>&1 || { echo "needs the claude CLI on PATH" >&2; exit 1; }
 mkdir -p eval/seed/out
 OUT="eval/seed/out/run-$(date +%Y%m%d-%H%M%S).txt"
-TILL="$(python3 bin/evergreen till --repo . eval/fixture --json)"
+TILL="$(python3 cli/evergreen till --repo . eval/fixture --json)"
 
 PROMPT="$(
   awk 'NR==1 && /^---[[:space:]]*$/ {f=1; next} f && /^---[[:space:]]*$/ {f=0; next} !f' \
@@ -22,12 +22,12 @@ PROMPT="$(
 # provider, so the grant carries exactly the judge entry point and the task names it. No codex on
 # the host is an abstention the scorer fails, never a silent pass. The entry point is absolute
 # because the judged run executes in a bare sandbox that holds only the fixture.
-TOOLS="Read,Grep,Glob,Bash(python3 $ROOT/bin/evergreen judge:*)"
+TOOLS="Read,Grep,Glob,Bash(python3 $ROOT/cli/evergreen judge:*)"
 PROMPT="$PROMPT
 
 ## Judge entry point
 
-Run the judge as \`python3 $ROOT/bin/evergreen judge\`; \`--repo .\` is this sandbox, and the pass-B
+Run the judge as \`python3 $ROOT/cli/evergreen judge\`; \`--repo .\` is this sandbox, and the pass-B
 inventory is saved at \`till.json\` in it for \`--inventory\`."
 
 # The judged run happens OUTSIDE this repository, in a bare copy of the fixture. Running it in

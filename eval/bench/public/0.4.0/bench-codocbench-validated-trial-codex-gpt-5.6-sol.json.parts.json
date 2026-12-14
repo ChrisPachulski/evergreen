@@ -1,0 +1,19 @@
+{
+  "bytes": 382971,
+  "kind": "evergreen-file-parts",
+  "name": "bench-codocbench-validated-trial-codex-gpt-5.6-sol.json",
+  "parts": [
+    {
+      "bytes": 245757,
+      "name": "bench-codocbench-validated-trial-codex-gpt-5.6-sol.json.part-01",
+      "sha256": "e57d159771fea0563d277ca5c8e3e147ab864a834e5fcec561a7b49d6f35ba76"
+    },
+    {
+      "bytes": 137214,
+      "name": "bench-codocbench-validated-trial-codex-gpt-5.6-sol.json.part-02",
+      "sha256": "0cec8924bceeab4e7d56653b4c84a49436bfd86e6eea6d17a0ab1c147aa8c81b"
+    }
+  ],
+  "schema_version": 1,
+  "sha256": "97a6975bbcef0ad649a982c7cb2bb5e78616c1ff0a389036b35b4d85b604e7f3"
+}

@@ -1,0 +1,5717 @@
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "getsentry/sentry/FileBlob.from_file#269-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pandas-dev/pandas/GroupBy.nth#270-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "OpenBB-finance/OpenBBTerminal/PackageBuilder._diff#274-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ccxt/ccxt/ascendex.set_leverage#275-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ipython/ipython/InteractiveShell.debugger#277-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "matplotlib/matplotlib/Axes.acorr#279-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "huggingface/transformers/check_onnx_model_list#280-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "ansible/ansible/IntegrationAliasesTest.check_changes#281-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "saleor/saleor/get_users_and_look_for_permissions_in_groups_with_manage_staff#282-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chainer/chainer/use_device#283-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chainer/chainer/convolution_2d#284-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "scikit-image/scikit-image/relabel_from_one#285-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pandas-dev/pandas/TimeSeries.at_time#286-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "chubin/wttr.in/translate#287-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pyg-team/pytorch_geometric/FeatureStore.get_tensor#288-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "pallets/flask/Flask.handle_exception#289-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tornadoweb/tornado/HTTP1ConnectionParameters.__init__#290-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pytorch/pytorch/nnmodule_has_hooks#291-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ipython/ipython/InteractiveShell.safe_run_module#292-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "cupy/cupy/geam#293-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chainer/chainer/StaticScheduleFunction._run_param_hooks#294-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "freqtrade/freqtrade/FreqtradeBot._refresh_whitelist#295-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Theano/Theano/qr#296-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "ray-project/ray/AlgorithmConfig.get_rollout_fragment_length#297-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "under-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ultralytics/ultralytics/Model.__call__#298-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ipython/ipython/post_execute#299-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "StackStorm/st2/DatastoreService.delete_value#300-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chainer/chainer/CupyMemoryProfileHook.print_report#301-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "fgmacedo/python-statemachine/StateMachine._process#302-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "scikit-image/scikit-image/check_shape_equality#303-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pandas-dev/pandas/ExtensionDtype.construct_from_string#304-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "pallets/flask/load_dotenv#306-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pypa/pipenv/ParserElement.__add__#307-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "python/cpython/filter#308-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "RasaHQ/rasa/Domain.slots_for_entities#309-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "matplotlib/matplotlib/rank#310-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "matplotlib/matplotlib/Bbox.from_extents#311-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "scikit-rf/scikit-rf/Calibration.__init__#312-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tensorflow/models/main#313-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "mindsdb/mindsdb/TwelveLabsHandlerModel.check_for_video_urls_or_video_files#314-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "StackStorm/st2/FixturesLoader.save_fixtures_to_db#315-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ray-project/ray/NodeProvider.terminate_node#316-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "pytorch/pytorch/ModelReportVisualizer.generate_histogram_visualization#317-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "django/django/DiscoverRunner.log#319-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "scikit-learn/scikit-learn/robust_scale#320-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Theano/Theano/scalar_constructor#321-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pandas-dev/pandas/StringMethods.replace#322-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "LmeSzinc/AzurLaneAutoScript/HPBalancer._calculate_hp#323-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "pandas-dev/pandas/ExtensionBlock._slice#324-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "LmeSzinc/AzurLaneAutoScript/VoucherShop.run_once#325-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "celery/celery/Event#326-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tensorflow/models/NonMaxSuppressionTest.test_reference_match#327-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "yt-dlp/yt-dlp/Updater.latest_version#329-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "kovidgoyal/calibre/ODF2XHTML.s_text_s#330-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ray-project/ray/PhysicalOperator.add_input#331-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "cupy/cupy/elementwise_binary#332-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "matplotlib/matplotlib/subplot_tool#333-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "scikit-image/scikit-image/_mode_deprecations#334-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "stratosphereips/StratosphereLinuxIPS/RedisDB.set_organization_of_port#335-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "readthedocs/readthedocs.org/ProjectQuerySetBase.max_concurrent_builds#336-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "RasaHQ/rasa/SQLTrackerStore._create_database_and_update_engine#337-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "chainer/chainer/GoogLeNet.extract#338-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "espnet/espnet/build_body_blocks#339-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "n1nj4sec/pupy/PupyCmd.do_list_modules#340-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "deepfakes/faceswap/FaceswapConfig.get_config_file#341-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "scikit-rf/scikit-rf/Gamma0_2_swr#342-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "explosion/spaCy/SpanCategorizer.initialize#343-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "conan-io/conan/Autotools.configure#344-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "MycroftAI/mycroft-core/Configuration.set_config_update_handlers#345-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "magenta/magenta/BaseDecoder.reconstruction_loss#347-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "MycroftAI/mycroft-core/pronounce_number#348-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "ray-project/ray/delete_package#349-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "under-promise",
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "cupy/cupy/spilu#350-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ray-project/ray/trial_progress_str#351-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tensorflow/models/XLNetSpanLabeling.end_logits#352-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "saleor/saleor/BaseMutation.clean_instance#353-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Lightning-AI/pytorch-lightning/_PredictionLoop._predict_step#354-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tensorflow/models/create_tf_record#355-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "RasaHQ/rasa/update_sanic_log_level#356-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "getsentry/sentry/complete#357-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pytorch/vision/resnet18#358-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "huggingface/datasets/Dataset.to_dict#359-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "deepfakes/faceswap/ModelBase.output_shapes#360-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "espnet/espnet/E2E.recognize_batch#361-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "cupy/cupy/asnumpy#362-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "Theano/Theano/cuirfft#363-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "sanic-org/sanic/Config.load_environment_vars#365-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "matplotlib/matplotlib/make_axes_gridspec#366-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "deepfakes/faceswap/keras_backend_quiet#367-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "speechbrain/speechbrain/S2SBeamSearcher._check_eos_threshold#368-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Theano/Theano/failure_code#369-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "pytorch/pytorch/backward#370-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "facebookresearch/detectron2/launch#371-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "home-assistant/core/load_config#372-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Theano/Theano/shape_i#373-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Lightning-AI/pytorch-lightning/test_mlflow_logger_with_many_params#374-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "ipython/ipython/MagicAssign.find#375-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "ray-project/ray/InfiniteLookbackBuffer.get#376-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "prongs_escalated": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "StackStorm/st2/RulesRegistrar.register_from_pack#377-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "python/cpython/MimeTypes.guess_extension#379-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "AirtestProject/Airtest/IOS.snapshot#380-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ccxt/ccxt/bitbns.cancel_order#381-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "yt-dlp/yt-dlp/YoutubeBaseInfoExtractor.extract_relative_time#382-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "ccxt/ccxt/htx.create_order#383-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "PostHog/posthog/redshift_config#384-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "Lightning-AI/pytorch-lightning/test_accelerator_set_when_using_tpu#385-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "RasaHQ/rasa/YAMLStoryWriter.dump#386-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "RasaHQ/rasa/CRF.call#387-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "RasaHQ/rasa/FailSafeTrackerStore.__init__#390-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": true,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "DLR-RM/stable-baselines3/json_to_data#392-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "over-promise",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "deepfakes/faceswap/PixelShuffler.call#393-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "over-promise",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": "direct-mismatch",
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "inconsistent",
+        "verdict": "inconsistent"
+      },
+      "id": "pandas-dev/pandas/Series.sortlevel#394-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "inconsistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        },
+        "synthesis": {
+          "category": "direct-mismatch",
+          "status": "ok",
+          "verdict": "inconsistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "junyanz/pytorch-CycleGAN-and-pix2pix/BaseModel.load_networks#395-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "StackStorm/st2/is_pack_virtualenv_using_python3#396-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "piskvorky/gensim/LdaModel.get_document_topics#397-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": false,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "python/cpython/get_instructions#398-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": false,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "consistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    },
+    {
+      "category": null,
+      "got": {
+        "category": null,
+        "contested": true,
+        "final_status": "complete",
+        "final_verdict": "consistent",
+        "verdict": "consistent"
+      },
+      "id": "tornadoweb/tornado/BaseIOStream._add_io_state#399-new",
+      "label": "consistent",
+      "language": "Python",
+      "trial": {
+        "blindspot": {
+          "missed_angle_present": true,
+          "status": "ok"
+        },
+        "challenge": {
+          "cracks": false,
+          "status": "ok"
+        },
+        "prongs": [
+          {
+            "role": "defend",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "prove-wrong",
+            "status": "ok",
+            "verdict": "consistent"
+          },
+          {
+            "role": "hardest-broken",
+            "status": "ok",
+            "verdict": "inconsistent"
+          }
+        ],
+        "snap": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        },
+        "synthesis": {
+          "category": null,
+          "status": "ok",
+          "verdict": "consistent"
+        }
+      }
+    }
+  ],
+  "schema_version": 1,
+  "timing": {
+    "elapsed_seconds": 4014.515,
+    "started_at": "2026-07-13T01:43:29Z"
+  }
+}

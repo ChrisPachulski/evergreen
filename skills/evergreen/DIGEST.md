@@ -18,7 +18,7 @@ not the whole tree. Walk the rungs in order per claim; cheap mechanical checks b
 Provider evidence and source maps nominate candidates, never findings or verdicts.
 Re-read every candidate against current code before deciding drift.
 Use `impact [--repo PATH] [--evidence FILE] [--json] PATH...`, run from the plugin root as
-`/evergreen:impact` spells it out (never a project-relative `bin/evergreen`), as a read-only ranking
+`/evergreen:impact` spells it out (never a project-relative `cli/evergreen`), as a read-only ranking
 query. Deterministic provider confidence proves only a mechanical fact; maps and Drift-shaped
 evidence never settle the semantic claim.
 
@@ -113,7 +113,7 @@ Rules:
   run is inconclusive.
 - Every command that judges ends with the second-provider judge, `judge --repo . --doc <doc>
   --json` run from the plugin root as each command spells it out (never a project-relative
-  `bin/evergreen`), per doc in winnow, seed, and flourish, `--inventory <till.json>` over the
+  `cli/evergreen`), per doc in winnow, seed, and flourish, `--inventory <till.json>` over the
   surface in seed and till, `--rubric cultivate` over cultivate's judgment rows; the report carries
   `judge: <provider> ok — docs K, certified N, drift D, unverified U`; an abstention is reported as
   `judge: abstain — <reason>`, never skipped, and leaves the run not clean.
