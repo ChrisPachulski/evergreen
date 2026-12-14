@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build the `directory` branch: the Markdown-only edition that claude.ai/directory lists.
 # The directory accepts hooks and bundled programs only from Verified organizations, so this
-# edition carries the skill, the winnow/flourish/cultivate commands, the icon, LICENSE, and its own
-# README and PRIVACY from directory/. Run after each release, then push the branch:
+# edition carries the skill, the winnow/flourish/cultivate commands, LICENSE, and its own README and
+# PRIVACY from directory/. No images: an unverified bundle may not carry them; the listing icon is
+# imported once at submission and reviewed on its own. Run after each release, then push the branch:
 #   bash ci/directory-branch.sh [ref]   # default HEAD
 #   git push origin directory
 set -euo pipefail
@@ -18,7 +19,7 @@ add_blob() { # <blob-sha> <path>
   printf '100644 blob %s\t%s\n' "$1" "$2" | GIT_INDEX_FILE="$index" git update-index --add --index-info
 }
 
-git ls-tree -r "$source_sha" -- .claude-plugin/icon.png LICENSE skills \
+git ls-tree -r "$source_sha" -- LICENSE skills \
   commands/winnow.md commands/flourish.md commands/cultivate.md \
   | GIT_INDEX_FILE="$index" git update-index --add --index-info
 # The edition makes no network calls: directory/edition-edits.json rewrites the judge and gh steps.
@@ -44,6 +45,7 @@ manifest="$(git show "$source_sha:.claude-plugin/plugin.json" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 d.pop("network", None)
+d.pop("icon", None)
 d["description"] = ("Keeps docs honest with the code they describe: winnow certifies or flags every "
     "changed claim with a cited line of code, flourish rewrites a doc and proves each claim, "
     "cultivate finds files that should not be tracked or public. Directory edition: skill and "
