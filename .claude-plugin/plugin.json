@@ -1,7 +1,7 @@
 {
   "name": "evergreen",
   "version": "0.10.0",
-  "description": "Keeps docs honest with the code they describe: winnow certifies or flags every changed claim with a cited line of code, flourish rewrites a doc and proves each claim, cultivate finds files that should not be tracked or public. Directory edition: skill and commands only; the hooks and Python CLI ship with the full install from GitHub.",
+  "description": "Keeps docs honest with the code they describe: winnow certifies or flags every changed claim with a cited line of code, flourish rewrites a doc and proves each claim, cultivate finds files that should not be tracked or public. Directory edition: the skill and three commands; the full plugin lives in its GitHub repository.",
   "author": {
     "name": "Chris Pachulski",
     "url": "https://github.com/ChrisPachulski"
@@ -15,8 +15,7 @@
     "drift",
     "freshness",
     "staleness",
-    "docs-as-code",
-    "ai-agent-skill"
+    "docs-as-code"
   ],
   "commands": [
     "./commands/"

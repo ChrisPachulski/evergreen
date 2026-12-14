@@ -5,7 +5,7 @@ accurate-but-ugly doc toward this shape **and voice**, then the verify pass prov
 the code. Structure gets a visitor oriented; **voice makes them care** — the two pillars, not one.
 
 **The living exemplar is this repo's own `README.md`.** When you flourish, the bar is "of that ilk":
-a hook that makes you feel the problem, a tagline with a point of view, concrete stakes, personality
+an opening that makes you feel the problem, a tagline with a point of view, concrete stakes, personality
 in the seams — all still code-backed. If your output reads more neutral than evergreen's README, you
 imposed the skeleton and stopped short of the voice pass. Go back.
 
@@ -16,7 +16,7 @@ imposed the skeleton and stopped short of the voice pass. Go back.
 3. **One-line value proposition** — the single most important line in the file.
 4. *(optional)* collapsible Table of Contents — only for long docs.
 5. **Key features** — bulleted, each with a **bolded lead descriptor**.
-6. **Quick start** — install + one minimal, runnable first-use example.
+6. **Quick start** — setup + one minimal, runnable first-use example.
 7. *(if the product is visual)* one screenshot/diagram that *proves* a claim.
 8. **Link to full docs** — the README is a gateway, not the manual.
 9. **Community / support**, **Contributing**, **License** (license is universally last).
@@ -48,7 +48,7 @@ feature-comparison matrices · benchmark dumps (a single purposeful chart is the
 carries. "Full API reference inline" is banished to a docs site **when the project has one**. The
 28 surveyed repos all do; internal tools and monorepo packages usually don't — there, the README
 *is* the documentation, and the reference moves into `<details>` below the fold instead of leaving
-the file. Deleting it because the survey repos don't carry one is cargo-culting the shape while
+the file. Deleting it because the survey repos don't carry one is copying the shape by rote while
 destroying the substance.
 
 ## The opening (the 1–3 lines that carry the file)
@@ -62,7 +62,7 @@ words, category in the first clause. Safe, clear, never wrong:
 - "Go is an open source programming language that makes it easy to build simple, reliable, and efficient software."
 - "Supabase is the Postgres development platform."
 
-**Hook-first — the ceiling.** Make the reader *feel the problem* before you name the tool — a one-line
+**Problem-first — the ceiling.** Make the reader *feel the problem* before you name the tool — a one-line
 sting, a metaphor, a stakes-raising scenario — then land the value prop. This is what separates a
 README people remember from one they skim, and it's what this repo's own README does: a tagline
 that's a dare ("The docs said yes. The code said no. Only one of them gets to be true."), then a
@@ -70,8 +70,8 @@ paragraph that dramatizes the pain ("Your README was true the day you wrote it. 
 renamed, a file moved… the docs stayed exactly where they were") *before* the next paragraph says
 what evergreen is. A tool with a sharp point of view should reach for this, not the bare formula.
 
-The formula is the floor you must clear; the hook is the ceiling you should aim for when the product
-has a point of view. Never open with install steps, a TOC, or "Welcome to" — line one either says
+The formula is the floor you must clear; the problem-first opening is the ceiling you should aim for when the product
+has a point of view. Never open with setup steps, a TOC, or "Welcome to" — line one either says
 what it is or makes you feel why it matters.
 
 ## Voice (substance, not garnish)
@@ -82,7 +82,7 @@ likely to ship if it stops at the skeleton. Earn a voice:
 
 - **A tagline with a point of view** — not a restatement of the value prop. evergreen: "The docs said
   yes. The code said no." A dare, a stakes line, or a crisp metaphor the product actually earns.
-- **Concrete over abstract** — "someone pastes a command that no longer exists" beats "documentation
+- **Concrete over abstract** — "someone pastes a command that is gone" beats "documentation
   can drift." Name the failure the reader has lived; specifics are what make prose land.
 - **Personality in the seams** — section intros and FAQ answers are where voice breathes. evergreen's
   FAQ: "Why 'evergreen'? A doc that stays true as the code grows is evergreen. Yours aren't. Yet."
@@ -102,7 +102,7 @@ Voice is never a license to fabricate: every claim the voice makes still faces t
 - **Bullets for anything enumerable** (features, options, platforms) — with bolded lead
   descriptors. Paragraphs only for the value prop and section intros. Scannable, not narrative.
 - Confident, plain, jargon-light; occasional play is fine. Zero filler.
-- **The opener should carry voice** — an evocative epigraph or a problem-first hook, not just the
+- **The opener should carry voice** — an evocative epigraph or a problem-first opening, not just the
   definitional sentence. "Accurate but toneless" is the ugliness flourish exists to remove; a
   bland-but-correct opener is a finding, not a pass.
 
@@ -135,13 +135,13 @@ are trust-signal garnish, never the substance.
 
 ## Code examples (the FastAPI / Ollama gold standard)
 
-- **Install**: a single copy-pasteable shell block (or a short per-package-manager bullet list).
+- **Setup**: a single copy-pasteable command block (or a short per-package-manager bullet list).
   One command to the minimal path; a fuller option (Docker) *after*.
 - **First use**: ONE minimal, genuinely runnable snippet — real names, no error-handling padding.
 - The gold pattern is a narrated **three beat — Create it → Run it → Check it**: each beat is one
   imperative sentence then a fenced block, and it **shows the terminal output / expected
   response**, not just the source.
-- Collapsible `<details>` for variations (async, alt install) keeps the main path clean.
+- Collapsible `<details>` for variations (async, alt setup) keeps the main path clean.
 
 ## Length
 
@@ -158,7 +158,7 @@ README that is its project's only documentation — not a budget violation to fi
 
 ## Skeleton (a flourish target, fill from the code)
 
-```md
+~~~md
 <p align="center"><img src="…logo…" alt="Name"></p>
 <p align="center"><em>One-line value proposition.</em></p>
 <p align="center">[badges]</p>
@@ -170,8 +170,8 @@ Name is a [category] that [core benefit].
 - **Lead descriptor** — what it does.
 
 ## Quick start
-\`\`\`sh
-[one install command]
+\`\`\`
+[one setup command]
 \`\`\`
 \`\`\`[lang]
 [one minimal runnable example]
@@ -182,4 +182,4 @@ Full docs at [link].
 
 ## Contributing
 See [CONTRIBUTING]. ## License [MIT](LICENSE).
-```
+~~~

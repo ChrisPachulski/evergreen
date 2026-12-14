@@ -27,9 +27,9 @@ Nodes at the same depth still sit side by side — that is rank, not direction, 
 
 Every flowchart opens with it, on the first line inside the fence:
 
-```
+~~~
 %%{init: {"flowchart": {"defaultRenderer": "elk"}} }%%
-```
+~~~
 
 ELK routes edges and spaces subgraphs far better than the default engine, and the difference is
 most visible on exactly the shape a README needs — a few sources fanning into one spine. It applies
@@ -44,7 +44,7 @@ The diagram argues; it does not inventory.
   function, table, and column names are what make a diagram worth more than the paragraph above it.
 - **One line per node. Never `<br>`.** GitHub parses node labels as markdown strings and **strips
   `<br>` silently** — the two halves of the label fuse into `one placeDS_* staging tables`. It
-  renders correctly under `mmdc` and wrong on the page, which is the worst kind of bug. Write a
+  renders correctly under the local Mermaid renderer and wrong on the page, which is the worst kind of bug. Write a
   single short label and let the renderer wrap it.
 - **Push detail onto the edges.** The identifier list that wanted a second line belongs on the
   arrow into the node: `web -->|"GA4, organic search"| stage`. Edge labels render everywhere, keep
@@ -74,14 +74,14 @@ Docs render on both themes, and a light-filled node with light text disappears o
 near-black fills tinted toward a saturated stroke, with light text. Name classes for what they
 *are*, never for their color.
 
-```
+~~~
 classDef source    fill:#2a4858,stroke:#00f0ff,color:#e0e0e0
 classDef staging   fill:#1a1a2a,stroke:#8888cc,color:#c0c0c0
 classDef region    fill:#3a2a4a,stroke:#ff00aa,color:#e0e0e0
 classDef modelling fill:#3a3a1a,stroke:#ffcc00,color:#e0e0e0
 classDef output    fill:#1a3a2a,stroke:#00ff88,color:#e0e0e0
 classDef constraint fill:#2a1a1a,stroke:#ff4444,color:#c0c0c0
-```
+~~~
 
 Every node gets a class. An unstyled node reads as an oversight.
 
@@ -96,18 +96,15 @@ Every node gets a class. An unstyled node reads as an oversight.
 
 ## Prove it renders
 
-Do not ship a diagram you have not rendered. With the Mermaid CLI (`mmdc`) already installed, it costs one command:
-
-```sh
-mmdc -i README.md -o /tmp/check.md
-```
+Do not ship a diagram you have not rendered. With the Mermaid command-line renderer already set up, it costs one step:
+render the README with it into a scratch location outside the repo.
 
 A syntax error fails loudly here and silently on GitHub, where it degrades to a raw code block.
-Render it, look at the output, then commit. `mmdc` writes its artifacts next to the output path —
+Render it, look at the output, then commit. The renderer writes its artifacts next to the output path —
 point that at a scratch directory, never into the repo.
 
-**`mmdc` passing is not proof the page is right.** GitHub runs its own mermaid build with HTML
-labels disabled, so it accepts markup `mmdc` renders and quietly drops it — `<br>` being the case
+**A passing local render is not proof the page is right.** GitHub runs its own mermaid build with HTML
+labels disabled, so it accepts markup the local renderer renders and quietly drops it — `<br>` being the case
 that bites. A local render proves the syntax parses; only the rendered page proves the labels read.
 After pushing a doc with a new diagram, open it on the host and read the node text. If a label
 looks like two words jammed together, that is this bug.

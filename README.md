@@ -2,7 +2,7 @@
 
 *The docs said yes. The code said no. Only one of them gets to be true.*
 
-Evergreen keeps documentation honest with the code it describes. It flags only drift it can prove, and cites the line of code for every finding. This is the edition listed in Anthropic's plugin directory: the skill and three commands, written as instructions for Claude, with no hooks and no code of its own.
+Evergreen keeps documentation honest with the code it describes. It flags only drift it can prove, and cites the line of code for every finding. This is the edition listed in Anthropic's plugin directory: the skill and three commands, written as instructions for Claude, with no automatic checks and no code of its own.
 
 ## Commands
 
@@ -16,20 +16,15 @@ The `evergreen` skill also loads when you ask Claude to check docs for drift or 
 
 ## What this edition leaves out
 
-The directory accepts hooks and bundled programs only from Verified organizations, so these parts ship only with the full install:
+The directory accepts automatic checks and bundled programs only from Verified organizations, so these parts ship only with the full plugin:
 
 - the opt-in ride-along reflex and `/evergreen:mode`
 - the commit-time hygiene guard and release gate
 - the second-provider judge; in this edition the commands report `judge: abstain`, so a run never reads as fully clean
-- cultivate's live visibility check through `gh`; this edition asks you instead
+- cultivate's live visibility check through the GitHub command-line tool; this edition asks you instead
 - `/evergreen:impact`, `/evergreen:till`, `/evergreen:seed`, receipts, and the GitHub Action
 
-Full install, from the source repository:
-
-```
-/plugin marketplace add ChrisPachulski/evergreen
-/plugin install evergreen@evergreen
-```
+The full plugin lives in the GitHub repository named as this plugin's homepage.
 
 ## Privacy
 
@@ -37,4 +32,4 @@ See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. The ed
 
 ## License
 
-[MIT](LICENSE). Source: https://github.com/ChrisPachulski/evergreen
+[MIT](LICENSE). Source: the GitHub repository named as this plugin's homepage.

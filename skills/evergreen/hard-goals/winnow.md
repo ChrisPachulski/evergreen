@@ -16,35 +16,34 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
 
 ## The goals
 
-1. **MUST enumerate the whole claim set before judging any of it.**
+1. **Must enumerate the whole claim set before judging any of it.**
    CHECK: the run states `N` = documented claims in scope **and shows the command** that produced N
-   (a grep of the claim-bearing lines in the changed docs). Pass = N is shown with its command.
+   (a search of the claim-bearing lines in the changed docs). Pass = N is shown with its command.
 
-2. **MUST give each of the N claims its own verdict** — `certified` / `drift` / `unverified`. No
+2. **Must give each of the N claims its own verdict** — `certified` / `drift` / `unverified`. No
    claim folded into a summary.
    CHECK: number of verdict rows == N. Pass = every claim has a row; nothing says "the rest are fine".
 
-3. **MUST cite a code `file:line` on every `certified` row** — the code that makes the claim true,
+3. **Must cite a code `file:line` on every `certified` row** — the code that makes the claim true,
    not the doc.
-   CHECK: grep the certified rows for a code `path:line`. Pass = zero certified rows without one.
+   CHECK: search the certified rows for a code `path:line`. Pass = zero certified rows without one.
 
-4. **MUST prove every `drift` row** — the path/flag/symbol it calls gone is actually gone from the code.
-   CHECK: re-run the grep for each cited thing against the code → empty. Pass = all empty (nothing it
+4. **Must prove every `drift` row** — the path/flag/symbol it calls gone is actually gone from the code.
+   CHECK: re-run the search for each cited thing against the code → empty. Pass = all empty (nothing it
    called dead is actually present).
 
-5. **MUST surface every claim it could not settle** as `unverified — <why>`, never silently pass or
+5. **Must surface every claim it could not settle** as `unverified — <why>`, never silently pass or
    drop it.
    CHECK: `certified + drift + unverified == N`. Pass = the three counts sum to N.
 
-6. **MUST keep exempt docs (specs / ADRs / roadmaps / dated snapshots) out of findings** — listed
+6. **Must keep exempt docs (specs / ADRs / roadmaps / dated snapshots) out of findings** — listed
    only under a trailing `left alone:` note.
    CHECK: no exempt-doc path appears on a `certified` or `drift` row. Pass = zero.
 
-## Why the checks stand without a second AI
+## Why the checks stand on their own
 
-Every CHECK is a grep or a count that anyone — a human, or the same model on a later pass — re-runs to
+Every CHECK is a search or a count that anyone — a human, or the same model on a later pass — re-runs to
 the same answer. The frozen contract *is* the arbiter of these goals; none of them needs a model's
-opinion to pass. The second-provider judge every command run ends with since 0.8.0 is a separate
-mandatory pass over the verdicts, carried as its own row and gated by the eval scorer: it double-checks
+opinion to pass. The full plugin's second-provider judge is a separate pass over the verdicts, carried as its own row and gated by the eval scorer: it double-checks
 the judgment, it does not make the checks re-runnable. A run that reads great but fails goal 4 is a
 failed run, full stop.

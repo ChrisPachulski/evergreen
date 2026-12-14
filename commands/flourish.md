@@ -8,16 +8,16 @@ rewrites it; flourish is the sanctioned exception — you were invoked to **rewr
 
 Accurate is not the bar, and neither is *structured*. A true-but-unreadable doc (architecture-first,
 no hero, no value prop, walls of prose) is what flourish fixes — but a doc that's structurally correct
-and **voiceless** is only half-fixed. The bar is the ilk of this repo's own `README.md`: a hook that
+and **voiceless** is only half-fixed. The bar is the ilk of this repo's own `README.md`: an opening that
 makes you feel the problem, a tagline with a point of view, concrete stakes, personality in the seams
 — all still code-backed. If you finish and the structure moved but the result reads neutral, you
 stopped at the skeleton. Run the voice pass.
 
-Argument: `$ARGUMENTS`. Default scope: the one file path given. With `--all`: every documentation file,
+Argument: whatever follows the command. Default scope: the one file path given. With the all option: every documentation file,
 dropping the exempt set (specs/ADRs/roadmaps/CHANGELOG history/dated snapshots). Never flourish a
 frozen record.
 
-The "why" is auto-derived from code by default. With `--manual`, never invent rationale — marker it.
+The "why" is auto-derived from code by default. With the manual option, never invent rationale — marker it.
 
 ## Procedure (per target doc)
 
@@ -34,14 +34,14 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
      they exist). `readme-style.md` calls the row optional, and the face gate passes at four of
      five elements with hero and tagline both required, so a repo with nothing to badge skips it.
    - **One-line value proposition** as the first definitional prose (`[Name] is a [category] that
-     [benefit]`), not a paragraph; a hook-first opener may precede it (the voice pass). Pull it from
+     [benefit]`), not a paragraph; a problem-first opener may precede it (the voice pass). Pull it from
      the product/docs if buried.
    - **Features** — scannable bullets, each with a **bold lead descriptor**. Never a wall of prose.
-   - **Quick start** — install + one minimal runnable example, near the top, before deep architecture.
+   - **Quick start** — setup + one minimal runnable example, near the top, before deep architecture.
      Push long/optional setup into collapsible `<details>`.
    - **Visual proof** — a screenshot is highest-impact for a UI product. If you can run the app,
      capture and embed one. Otherwise mark the spot with an **invisible HTML comment only**
-     (`<!-- screenshot: ... -->`) pointing at a **tracked** path — run `git check-ignore` first
+     (`<!-- screenshot: ... -->`) pointing at a **tracked** path — confirm first that git does not ignore it
      (`docs/` is often gitignored; prefer `public/`/`assets/`/`.github/`). Never a visible
      placeholder box or "screenshot goes here" text. Raise a missing screenshot in your summary, not
      the doc.
@@ -54,15 +54,15 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
    Then **demote** deep technical detail (full architecture, exhaustive dev setup, API surface)
    below the visitor-facing top — and demote means **move, verbatim, into `<details>` or a linked
    doc file**, never compress-to-summary (`eval/flourish/score.py` lets a section pass conservation
-   once 70% of its body's unique tokens survive, a body under ten unique tokens passing on its
+   once 70% of its body's unique terms survive, a body under ten unique terms passing on its
    heading alone; verbatim is the instruction, 70% is only the floor). A 200-line API reference that comes back as a ten-line "module map" wasn't demoted; it
    was destroyed with better manners. **Cut** is reserved for the never-present set (changelog
    dumps, roadmaps, planning notes, aspirational features), and even a cut runs a destination check
    first: content whose only home is this README — no docs site, no linked file, the norm in
    internal repos — gets rehomed or collapsed, never deleted. Deleting the sole copy of true
    reference material is not craft; it is data loss wearing a hero image. Fill *derivable* gaps from
-   the code (install from the manifest, usage from the CLI/exported API, a runnable example). Write
-   the "why" from code evidence (auto) or `<!-- evergreen: fill in -->` marker it (`--manual`).
+   the code (setup from the manifest, usage from the CLI/exported API, a runnable example). Write
+   the "why" from code evidence (auto) or `<!-- evergreen: fill in -->` marker it (the manual option).
    Restructuring is not fabrication — you rearrange claims the code already backs, not invent new
    ones.
    - **Score the face, not just the spine.** Before any craft verdict, enumerate these gold-standard
@@ -82,7 +82,7 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
 
 3. **Voice pass — make it sing.** The skeleton is now right; give it a voice against
    `readme-style.md`'s Voice section: a tagline with a point of view distinct from the value prop,
-   a hook-first opener when the product has an opinion, personality in the seams, a show-it-working
+   a problem-first opener when the product has an opinion, personality in the seams, a show-it-working
    beat, and the don't-flatten guard — a source doc that already has voice is sharpened, never
    replaced with the definitional formula. Voice is not fabrication: every line it adds still faces
    step 4, and a rationale the code can't back is markered.
@@ -95,12 +95,12 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
    **cut**; an ungrounded rationale is reduced to a marker. A "why" with no trace in code (pure
    business/regulatory/external intent) is markered, never invented.
 
-   **The cross-provider check ships with the full install, not this directory edition.** Report
+   **The cross-provider check ships with the full plugin, not this directory edition.** Report
    `judge: abstain — not in the directory edition`; the in-session verification stands on its own,
    and the rewrite is reported as not clean. Never let a fallback pass silently as a cross-provider
    verification.
 
-5. **Emit the rewrite for approval.** Show it; never write silently. With `--all`, one per doc.
+5. **Emit the rewrite for approval.** Show it; never write silently. With the all option, one per doc.
 
 ## The monstrosity test (before you call it done)
 
@@ -149,12 +149,11 @@ list is a claim like any other — it goes through the craft trial with the rest
 doc is *right*; this one asks whether a stranger with thirty seconds ever gets to the point. It is
 the only floor with numbers, and both derive from `readme-style.md`'s budgets. Run both, print both:
 
-```sh
-# 1. words before the quick start — hard goal 7, must be <= 400 (no install heading: exempt)
-awk '/^#{2,3} *(Install|Quick ?start|Getting started|Usage)/{exit} {c+=NF} END{print c}' RESULT.md
-# 2. open-page words, <details> excluded — hard goal 8, must be <= 2500
-python3 -c "import re,sys;t=open('RESULT.md').read();print(len(re.sub(r'<details>.*?</details>','',t,flags=re.S).split()))"
-```
+1. words before the quick start — hard goal 7, must be <= 400 (no setup heading: exempt): count the
+   result's words up to its first level-2 or level-3 heading that opens the setup step, Quick start,
+   Getting started, or Usage.
+2. open-page words, `<details>` excluded — hard goal 8, must be <= 2500: remove every `<details>`
+   block from the result and count the words that remain.
 
 Then name, in the report, every **caveat repeated outside `<details>`** — a benchmark limitation, an
 unverified-state disclaimer, a not-yet-supported note. Honesty is a placement problem, not a
@@ -173,10 +172,10 @@ an attack is a verdict — this is what stops the structurally-correct-but-voice
 sailed through before.
 
 - **claim / snap:** "this rewrite is at the gold standard — ship it."
-- **challenge (must survive):** "no — it's still flat: here's the definitional opener with no hook,
+- **challenge (must survive):** "no — it's still flat: here's the definitional opener with no pull,
   the missing centered hero, the toneless section intro." A "looks done" that can't beat "it's
   still ugly" does not ship.
-- **blind reads:** *defend* it's done / *attack the prose* (voice, hook, tagline, personality in
+- **blind reads:** *defend* it's done / *attack the prose* (voice, opening pull, tagline, personality in
   the seams) / *attack the structure* (hero, spine, badges, earned visual) / *attack the loss*
   (which section, table, formula, or gotcha from the source doc has no home in the result? name
   one and the verdict flips) / *attack the assumptions* (name one load-bearing concept the doc
@@ -185,7 +184,7 @@ sailed through before.
 - **blind-spot:** "did everyone miss that a badge or feature bullet claims something the code
   can't back?" — a hit here routes back to the truth trial (step 4), because a beautiful lie is
   still a lie. A beautiful gutting is too — a loss hit routes back to the conservation floor.
-- **attack the patience** — "a stranger with thirty seconds bounces before the install line."
+- **attack the patience** — "a stranger with thirty seconds bounces before the setup line."
   Answered only by the two visitor-floor counts, printed. Prose cannot beat a number here; if
   either count is over, the verdict flips regardless of how good the writing is.
 

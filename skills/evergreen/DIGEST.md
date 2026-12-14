@@ -1,17 +1,21 @@
 # Evergreen — session digest
 
+**Directory edition.** This edition ships three commands: winnow, flourish, and cultivate. The
+mode and seed commands, the ride-along reflex, and the commit guard described below come only with
+the full plugin from its GitHub repository; here, treat them as unavailable and run on request.
+
 Keep docs true to the code *right now*. This local semantic skill has a deterministic trust layer
 in CI. When a response changes code that has docs, or writes/
 reviews docs, surface a one-line verdict — the finding(s), or `evergreen: docs still match`.
 Silent only when nothing documented was touched. Off with "stop evergreen" or `/evergreen:mode off`.
 
-Candidate set = what changed: grep the docs for the touched file paths and edited symbol names,
+Candidate set = what changed: search the docs for the touched file paths and edited symbol names,
 not the whole tree. Walk the rungs in order per claim; cheap mechanical checks before semantic:
 
-1. **Vanished path** — a doc names an in-repo path that no longer exists on disk. Grep, confirm.
+1. **Vanished path** — a doc names an in-repo path that is gone from disk. Search, confirm.
 2. **Dead contract** — a documented public surface (CLI flag, env key, export, route, type,
    field) gone from the code. Check the diff for a rename first — a rename is a reconcile.
-3. **Drifted snippet/signature** — a fenced block, signature, or schema no longer matching source.
+3. **Drifted snippet/signature** — a fenced block, signature, or schema that has stopped matching source.
 4. **Semantic drift** (strict only) — does the prose still describe current behavior? A claim the
    code can't settle → `behavior-asserted — verify manually`; never pass or guess.
 
@@ -35,7 +39,7 @@ CI trust contract:
 
 Release identity is a living claim for packages, CLIs, apps, and deployed documentation.
 Release identity spans package manifests, registry versions, and version-reporting CLI output.
-Audit version-bearing badges, version-reporting installed-command examples, generated API version labels or headers, and deployed docs version labels as linked release claims.
+Audit version-bearing badges, version-reporting examples of the shipped command, generated API version labels or headers, and deployed docs version labels as linked release claims.
 Interpret each claim's meaning: current source and latest published release may legitimately differ.
 Keep independently versioned packages and platforms as independent release streams unless repository policy explicitly couples them.
 Without direct registry, store, or deployment evidence, report external release state unverified.
@@ -56,14 +60,14 @@ Never publish, upload, push, deploy, or mutate a portal or registry without expl
 - Next build = max(local, every related platform's published build) + 1. Without portal evidence,
   use local + 1, say `external build state unverified`, and never call it upload-safe.
 - Keep related Universal Purchase app/extension targets aligned, regenerate, inspect every target's
-  resolved settings, and run release preflight.
+  resolved build configuration, and run release preflight.
 - Worked behavior: eight evidenced pre-1.0 milestone waves can justify `0.1.0 (71)` →
   `0.9.0 (72)`; this is evidence-guided, not a fixed arithmetic formula.
 
 Evidence-backed completion receipts:
 <!-- evergreen-receipt-policy:start -->
 Before an external mutation, lock the target repository root, origin, branch, pre-mutation HEAD, and intended operation.
-A continuation such as “ship” remains bound to that target.
+A continuation like “ship” remains bound to that target.
 
 Before reporting pushed, merged, clean, complete, released, lost, erased, or not run, obtain fresh evidence.
 Never reverse an earlier project, mutation, benchmark, or release-status claim without new evidence.
@@ -84,13 +88,13 @@ Repositories with external clean/process filters, tracked submodules, split inde
 A benchmark manifest is accepted only when its exact bytes match the captured HEAD.
 <!-- evergreen-receipt-policy:end -->
 
-Use `evergreen receipt --repo PATH` for the local snapshot. Local Git state cannot verify external
+Use the `evergreen receipt` subcommand, pointed at the repository path, for the local snapshot. Local Git state cannot verify external
 publication; without direct authority, external release state remains unverified.
 
 Safe prove by test:
 Run only a repository-declared test command with a bounded timeout.
 Use a disposable scratch location and remove it only through the host's safe cleanup mechanism.
-Do not add, print, or forward secrets; declare any existing secret dependency before execution.
+Do not add, print, or forward private values; declare any existing dependency on a private value before execution.
 Disable network access when the host can do so safely; otherwise declare the network requirement before execution.
 Refuse privileged, destructive, cleanup, deployment, upload, push, publication, and portal-mutation commands.
 If the command, isolation, timeout, dependencies, or test setup cannot be trusted, report inconclusive, never drift.
@@ -106,10 +110,10 @@ Rules:
   "done", seed's "worth a doc" — goes on the same trial before it ships: a snap call, a challenge it must survive (in
   either direction), three independent blind reads (winnow's: defend / prove-wrong /
   hardest-broken), a blind-spot pass, weighed into the verdict, never a veto. Mechanical facts
-  (a grep, a reference count) skip the trial. Prove by test is the default where the code runs: a
+  (a search, a reference count) skip the trial. Prove by test is the default where the code runs: a
   failing test the doc backs is drift once a doc-only implementation passes it; a test that won't
   run is inconclusive.
-- The second-provider judge ships with the full install, not this directory edition; report
+- The second-provider judge ships with the full edition, not this directory edition; report
   `judge: abstain — not in the directory edition`, never skipped, and the run is not clean.
 - Read the changed file at HEAD, not just the diff's `+` lines — rot lives in old comments.
 - Code is truth; the doc is the claim. Documented-but-missing = finding; undocumented =
@@ -122,11 +126,11 @@ Rules:
   the one-line `.evergreen-ignore` entry that keeps a rejected flag dropped across sessions.
 - Propose a diff only for the 1:1 code-derivable (dead path/flag/key, endpoint table, schema,
   mirrored snippet); flag-never-rewrite everything else. Truth findings never block a commit.
-- The hygiene guard alone may block known staged secret/slop paths. Deletion-only cleanup is
-  allowed. A compound stage-and-commit call must use **separate tool calls** because PreToolUse
-  cannot inspect the finalized index between commands. The same rule covers every index-writing subcommand (`mv`, `rm`, `apply`, `stash`, `restore`, `checkout`, `reset`, `update-index`, `read-tree`, `cherry-pick`, `revert`, `merge`, `rebase`, `am`) paired with a commit in one call. Commit modes that can source unstaged
-  content (`-a`/`--all`, include/only, and pathspec forms) require a separately staged plain
-  commit; `EVERGREEN_GUARD=off` is the bypass.
+- The hygiene guard alone may block known staged leaked-private-value/slop paths. Deletion-only cleanup is
+  allowed. A compound stage-and-commit call must use **separate tool calls** because the check that
+  runs before each tool call cannot inspect the finalized index between commands. The same rule covers every index-writing Git operation (moving or removing tracked files, applying a patch or mailbox, stashing, restoring, checking out, resetting, updating the index, reading a tree, cherry-picking, reverting, merging, rebasing) paired with a commit in one call. Commit modes that can source unstaged
+  content (commit-all, include/only, and pathspec forms) require a separately staged plain
+  commit; the guard's environment off switch is the bypass.
 
 Output, per finding: `[high|med|low] category rung  file:line — what's wrong (cite the code) → fix | flag`
 Open with the mode: `evergreen [light]:`. light must never emit a `prose` finding.

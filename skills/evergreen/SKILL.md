@@ -1,14 +1,18 @@
 ---
 name: evergreen
-description: Keeps documentation and shipped release identity honest with the code they describe. Proves drift before flagging it; the ride-along reflex is opt-in. Use when asked to check doc drift, when writing/reviewing docs, or doing release, version-bump, archive, TestFlight, App Store, or ship work involving marketing versions and build numbers.
+description: Keeps docs and shipped release identity honest with the code they describe. Proves drift before flagging it; the ride-along reflex is opt-in. Use to check doc drift, write/review docs, or do release, version-bump, archive, TestFlight, App Store, or ship work on marketing versions and build numbers.
 ---
 
 # Evergreen
 
 Keep docs true to the code *right now* — not "recently edited". Flag only what you can prove
 against the code; an uncited flag is not a finding. This is a local semantic skill, backed in CI
-by a deterministic trust layer; the model does the truth checking with local tools (read, grep,
+by a deterministic trust layer; the model does the truth checking with local tools (read, search,
 diff, and scratch tests where appropriate).
+
+**Directory edition.** This edition ships three commands: winnow, flourish, and cultivate. The
+mode and seed commands, the ride-along reflex, and the commit guard described below come only with
+the full plugin from its GitHub repository; here, treat them as unavailable and run on request.
 
 ## Persistence
 
@@ -27,12 +31,12 @@ blocking boundary documented below.
 
 **Model routing** (hosts that tier it): spend the strong model where judgment happens — the **snap
 call** and the **synthesis** that decides a contested claim. The cheap model runs the mechanical
-grep rungs, the challenge, the three blind reads, and the blind-spot surfacer — except when the
+search rungs, the challenge, the three blind reads, and the blind-spot surfacer — except when the
 snap fails its challenge, which escalates the three reads to the strong model. Where a claim isn't
 contested, the agreed verdict stands without a synthesis pass. Never let a cheap model make the
 load-bearing snap call — that's where precision is won or lost.
 
-**A verdict is never its author's alone.** The full install ends every command that judges with a
+**A verdict is never its author's alone.** The full edition ends every command that judges with a
 mandatory judge pass on a different provider. This directory edition does not include that judge:
 report `judge: abstain — not in the directory edition` and mark the run not clean, because a
 silent fallback claims a cross-provider check that did not happen.
@@ -44,21 +48,21 @@ the prompt, then fix the prompt and vary the model.
 
 ## The freshness ladder
 
-Candidate set = what changed: grep the docs for the touched file paths and edited symbol names, not
+Candidate set = what changed: search the docs for the touched file paths and edited symbol names, not
 the whole tree. Walk the rungs in order; stop at the first that holds *for that claim* (one file can
 hold a rung-1 and a rung-3 finding — reporting the first must not suppress the second). Cheap
 mechanical checks before semantic reasoning. Cite the code every time.
 
-1. **Vanished path** — an in-repo path a doc names that no longer exists on disk (or was
-   renamed/deleted in the diff). Grep, confirm.
-2. **Dead contract** — any public surface a doc commits to that no longer exists in code: not just
-   CLI flags (`--word`) and env keys (`UPPER_SNAKE`) but whatever the stack exposes (exported
+1. **Vanished path** — an in-repo path a doc names that is gone from disk (or was
+   renamed/deleted in the diff). Search, confirm.
+2. **Dead contract** — any public surface a doc commits to that is gone from code: not just
+   CLI flags (double-dash options) and env keys (`UPPER_SNAKE`) but whatever the stack exposes (exported
    function, type, method, route, enum case, constant, JSON field; Swift `public`, Go exported,
    Rust `pub`, TS `export`). Code is truth; the doc is the claim. Before calling a contract dead,
-   check the diff for a rename/move — `--workers`→`--concurrency` is a reconcile, not a vanished
+   check the diff for a rename/move — a `workers`→`concurrency` flag rename is a reconcile, not a vanished
    contract.
 3. **Drifted snippet/signature** — a fenced block, signature, endpoint table, or config schema
-   that no longer matches the source. Read both, compare.
+   that has stopped matching the source. Read both, compare.
 4. **Semantic drift** — only now: does the prose still describe current behavior? A precise
    behavioral claim you cannot settle by reading the code (ordering, timing, "returns empty on
    miss") → flag `behavior-asserted — verify manually`; never pass or guess.
@@ -82,14 +86,14 @@ Treat every shipped version as executable documentation. Inspect release identit
 binary, app, archive, registry, deployed-docs, or version-bump work even when prose omits it.
 
 Release identity spans package manifests, registry versions, and version-reporting CLI output.
-Audit version-bearing badges, version-reporting installed-command examples, generated API version labels or headers, and deployed docs version labels as linked release claims.
+Audit version-bearing badges, version-reporting examples of the shipped command, generated API version labels or headers, and deployed docs version labels as linked release claims.
 Interpret each claim's meaning: current source and latest published release may legitimately differ.
 Keep independently versioned packages and platforms as independent release streams unless repository policy explicitly couples them.
 Without direct registry, store, or deployment evidence, report external release state unverified.
 Never publish, upload, push, deploy, or mutate a portal or registry without explicit user authority.
 
 1. **Inventory streams and sources.** Find each stream's checked-in source of truth (`package.json`,
-   `pyproject.toml`, `Cargo.toml`, app manifest, or repository-declared equivalent). A lockfile,
+   `pyproject.toml`, the Rust crate manifest, app manifest, or repository-declared equivalent). A lockfile,
    generated project, badge, tag, or release note is not automatically the owner.
 2. **Reconcile linked claims.** First identify whether each version-bearing surface promises the
    current source or latest published release, then compare it with the source that owns that
@@ -126,7 +130,7 @@ Preserve the Apple-specific two-counter policy:
    through the trial harness before calling the version stale.
 5. **Keep related targets aligned.** A Universal Purchase app and its extensions use one marketing
    version and, unless the repository explicitly documents otherwise, one build number.
-6. **Verify the resolved result.** Regenerate from the source manifest, inspect build settings for
+6. **Verify the resolved result.** Regenerate from the source manifest, inspect the build configuration of
    every shippable target, run the repository's release preflight, and scan living docs/release
    notes for stale version claims.
 
@@ -140,7 +144,7 @@ or public-release gate.
 
 <!-- evergreen-receipt-policy:start -->
 Before an external mutation, lock the target repository root, origin, branch, pre-mutation HEAD, and intended operation.
-A continuation such as “ship” remains bound to that target.
+A continuation like “ship” remains bound to that target.
 
 Before reporting pushed, merged, clean, complete, released, lost, erased, or not run, obtain fresh evidence.
 Never reverse an earlier project, mutation, benchmark, or release-status claim without new evidence.
@@ -161,7 +165,7 @@ Repositories with external clean/process filters, tracked submodules, split inde
 A benchmark manifest is accepted only when its exact bytes match the captured HEAD.
 <!-- evergreen-receipt-policy:end -->
 
-Use `evergreen receipt --repo PATH` for the local snapshot. Local Git state cannot verify external
+Use the `evergreen receipt` subcommand, pointed at the repository path, for the local snapshot. Local Git state cannot verify external
 publication; without direct authority, external release state remains unverified.
 
 The receipt is deterministic, read-only, and network-free. It reports local Git evidence and may
@@ -201,7 +205,7 @@ advisory, and the rendered result must still say inconclusive.
 
 Run only a repository-declared test command with a bounded timeout.
 Use a disposable scratch location and remove it only through the host's safe cleanup mechanism.
-Do not add, print, or forward secrets; declare any existing secret dependency before execution.
+Do not add, print, or forward private values; declare any existing dependency on a private value before execution.
 Disable network access when the host can do so safely; otherwise declare the network requirement before execution.
 Refuse privileged, destructive, cleanup, deployment, upload, push, publication, and portal-mutation commands.
 If the command, isolation, timeout, dependencies, or test setup cannot be trusted, report inconclusive, never drift.
@@ -223,9 +227,9 @@ test is inconclusive and falls back to `behavior-asserted — verify manually`.
 ## Put the verdict on trial (the shared harness)
 
 A verdict goes on trial when it (a) costs something real if it's wrong and (b) is a *judgment*,
-not a grep fact — winnow's rung-3/4 "this prose drifted", cultivate's "this file is slop, delete
+not a search fact — winnow's rung-3/4 "this prose drifted", cultivate's "this file is slop, delete
 it", flourish's "this rewrite is done, ship it". Mechanical facts never stand trial: a
-vanished-path grep, a zero-reference count, `gh`'s visibility answer are evidence; only the
+vanished-path search, a zero-reference count, the Git host's visibility answer are evidence; only the
 *conclusion drawn from them* is tried. Each command supplies three things — the **claim** on
 trial, the **verdict space** (drift/fine, delete/keep, done/not-done), and its **three prong
 prompts** — and runs the same shape:
@@ -282,9 +286,9 @@ Each finding carries a severity, a rung, and a fix-or-flag call.
   archive/dated snapshots (ISO names like `AUDIT-2026-05-28`)/CHANGELOG history freeze a point in
   time. Never gate either. Age is not drift.
 - **Silence the noise.** Generic symbols (`run`, `build`), cross-repo paths, URL/endpoint strings,
-  third-party flags (`git …`, `docker …`), CSS custom properties — not your contracts. Don't re-raise
+  third-party flags (Git's, Docker's), CSS custom properties — not your contracts. Don't re-raise
   a flag rejected this session; honor a repo-local `.evergreen-ignore` (one glob/pattern per line —
-  the model reads and applies it; no hook). When the user rejects a flag, offer the one-line
+  the model reads and applies it; no automatic check). When the user rejects a flag, offer the one-line
   `.evergreen-ignore` entry that keeps it dropped across sessions, not just this one.
 
 ## Fix vs flag
@@ -306,13 +310,13 @@ finding, one-line verdict. Exempt docs go on a trailing `left alone:` line, neve
 
 Per finding: `[high|med|low] category rung  file:line — what's wrong (cite the code) → fix | flag`
 
-```
-evergreen [light]: you renamed `--workers` to `--concurrency`.
-  [high] in_docs_not_code contract  README.md:42 — documents `--workers`; gone from cli.py:30 → fix
+~~~
+evergreen [light]: you renamed the `workers` flag to `concurrency`.
+  [high] in_docs_not_code contract  README.md:42 — documents the `workers` flag; gone from cli.py:30 → fix
   [med]  in_docs_not_code contract  docs/cli.md:8 — same dead flag → fix
-  left alone: docs/adr/0003.md names `--workers` — an ADR, frozen in time.
+  left alone: docs/adr/0003.md names the `workers` flag — an ADR, frozen in time.
 docs otherwise match the code.
-```
+~~~
 
 Surface still matches → one line: `evergreen [light]: docs still match`.
 
@@ -324,31 +328,31 @@ The reflex is the *truth* axis. Three on-demand commands, same prove-or-drop cre
   only): restructure an accurate-but-ugly doc toward `skills/evergreen/references/readme-style.md`,
   then run the freshness ladder on the rewrite — on a different provider — so nothing ships the
   code can't back. "Why" derived
-  from code by default; `--manual` markers it; a rationale with no code trace is markered, never
+  from code by default; the manual option markers it; a rationale with no code trace is markered, never
   invented. Flourish is **content-conserving**: it rearranges and rehomes, it never shrinks the
   truth — demote means move verbatim into `<details>` or a linked file, every cut is named on a
   ledger with its destination, and sole-copy reference material is never deleted
   (`hard-goals/flourish.md` makes each of those binary).
 - **`/evergreen:cultivate` — hygiene.** Repo tidiness: files nothing references, local-only leaks,
   gitignore gaps, misplaced cross-repo artifacts, and the repo's own exposure (public when something
-  in it assumes private — checked against `gh`, never the prose). Reference graph first (on disk, not
-  the index; an empty grep is not "clean"). Every verdict from **executed** evidence — index, prose,
+  in it assumes private — checked against the Git host, never the prose). Reference graph first (on disk, not
+  the index; an empty search is not "clean"). Every verdict from **executed** evidence — index, prose,
   and recall are not proof. Proposes untrack/ignore/delete, never auto, never "clean"; a file whose
   reachability this repo can't settle is `unsettled — <what would settle it>`, reported and never
-  acted on, because zero grep hits is a fact and "unreachable" is a claim drawn from it. A commit-time
-  guard hook backstops it. The guard inspects the finalized staged index on commit-only calls and
-  blocks known secret/slop paths, while deletion-only cleanup remains allowed. If one Bash tool
-  call contains both `git add` and `git commit`, use **separate tool calls**: PreToolUse cannot
-  inspect the index between them, so the compound call is conservatively rejected. The same rule covers every index-writing subcommand (`mv`, `rm`, `apply`, `stash`, `restore`, `checkout`, `reset`, `update-index`, `read-tree`, `cherry-pick`, `revert`, `merge`, `rebase`, `am`) paired with a commit in one call. Commit modes
-  that can source unstaged content (`-a`/`--all`, include/only, and pathspec forms) are likewise
-  rejected; use a separately staged plain commit. `EVERGREEN_GUARD=off` bypasses the guard for a
+  acted on, because zero search hits is a fact and "unreachable" is a claim drawn from it. A commit-time
+  guard check backstops it. The guard inspects the finalized staged index on commit-only calls and
+  blocks known leaked-private-value/slop paths, while deletion-only cleanup remains allowed. If one
+  tool call both stages and commits, use **separate tool calls**: the check that runs before each
+  tool call cannot inspect the index between them, so the compound call is conservatively rejected. The same rule covers every index-writing Git operation (moving or removing tracked files, applying a patch or mailbox, stashing, restoring, checking out, resetting, updating the index, reading a tree, cherry-picking, reverting, merging, rebasing) paired with a commit in one call. Commit modes
+  that can source unstaged content (commit-all, include/only, and pathspec forms) are likewise
+  rejected; use a separately staged plain commit. The guard's environment off switch bypasses the guard for a
   run — deliberately, on the human's call.
-- **`/evergreen:seed [path] [--approve N]` — creation.** The sanctioned doc-creation exception (explicit request
+- **`/evergreen:seed [path]` — creation.** The sanctioned doc-creation exception (explicit request
   only), built as a bounded, fail-closed proposer: it proceeds only from a complete surface-shaped
   inventory (`symbol · kind · declaration path:line · rank`, from the deterministic `till`
   subcommand — path-only `impact` output is not enough and fails closed), triages the ranking
   until it goes cold, then presents the full worthy list with a recommendation and lets the owner
-  choose how many get written (`--approve N` pre-authorizes the top N from the invocation) — each must earn its place with a concrete reader use the
+  choose how many get written (an approval count N given with the invocation pre-authorizes the top N) — each must earn its place with a concrete reader use the
   declaration/signature alone can't recover, and no doc exceeds 60 lines. Every sentence is
   ledgered to a code `file:line` or markered `<!-- seed:gap — author: … -->`, and the whole output
   is winnowed at birth by a different provider (all four rungs, winnow's trial verbatim) before it
@@ -359,10 +363,10 @@ The reflex is the *truth* axis. Three on-demand commands, same prove-or-drop cre
 One creed, one trial: each command runs its judgment-call verdicts through "Put the verdict on
 trial" above — winnow's drift flags, flourish's "done", cultivate's delete/block, seed's "worth a
 doc". Truth, craft, and creation only flag or propose; hygiene alone may block a commit (a leaked
-secret or slop dump is irreversible once pushed), always with an escape hatch. The human keeps the
+private value or slop dump is irreversible once pushed), always with an escape hatch. The human keeps the
 final call.
 
-## When NOT to flag
+## When not to flag
 
 Exempt docs (specs/ADRs/roadmaps/CHANGELOG history/dated snapshots). Intent/rationale prose (the
 *why*). Claims about external systems (`UNVERIFIABLE`). Anything you cannot cite code for. Old but

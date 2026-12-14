@@ -7,25 +7,25 @@ that shouldn't be: files nothing references, local-only files leaked into git, g
 cross-repo artifacts in the wrong tree, and the repo's **own exposure** — whether the whole thing is
 public when something in it assumes private.
 
-Argument: `$ARGUMENTS`. Scope: the whole repo; an optional path narrows it.
+Argument: whatever follows the command. Scope: the whole repo; an optional path narrows it.
 
-**Acceptance bar (non-negotiable).** Before you report, satisfy *every* MUST in
+**Acceptance bar (non-negotiable).** Before you report, satisfy *every* must in
 [`skills/evergreen/hard-goals/cultivate.md`](../skills/evergreen/hard-goals/cultivate.md). A run that
-fails one — the filesystem isn't inventoried against the index, a `keep` lacks its `git grep`, you
-output "clean", or exposure wasn't checked against real `gh` — is **not done**, however thorough it
+fails one — the filesystem isn't inventoried against the index, a `keep` lacks its repository search, you
+output "clean", or exposure wasn't checked against reality (the remote and the user's answer) — is **not done**, however thorough it
 reads. Those checks are re-runnable by anyone; they are the bar, not your judgment.
 
 ## Forbidden shortcuts (take any one and you have NOT run cultivate)
 
-1. **Index-only.** `git ls-files` is often ~10% of a repo. Inventory the filesystem, not the index.
-2. **Grep-as-proof.** A filename grep (`AUDIT-*.md`, `.env`…) is a hint, not the test. An empty grep
+1. **Index-only.** The tracked-file list is often ~10% of a repo. Inventory the filesystem, not the index.
+2. **Search-as-proof.** A filename search (`AUDIT-*.md`, a local environment file…) is a hint, not the test. An empty search
    is not "clean" — your hints didn't match. Real chaff is named whatever the AI named it.
 3. **Skipping the reference graph.** "What's committed that nothing points to" is the primary pass,
    not an afterthought.
 4. **Certifying without proof — or with assumed proof.** Evidence is **the command you ran and what
    it returned** — never the index in place of the disk, the prose in place of live state, or recall.
    "Looks intentional" is not a verdict; neither is "the README says it's private." Trust a claim
-   instead of checking reality (`gh`, the remote, the filesystem) and you have certified nothing.
+   instead of checking reality (the user's answer, the remote, the filesystem) and you have certified nothing.
    Prove-or-drop runs both ways, and proof is always executed — not read, not recalled, not inferred.
 
 Never output "clean" or "no slop" — output an evidenced inventory plus what you did **not** check.
@@ -33,24 +33,21 @@ Never output "clean" or "no slop" — output an evidenced inventory plus what yo
 ## Mandatory passes — run all; each leaves its evidence in the output
 
 **A · Filesystem inventory (not the index).**
-```sh
-git ls-files | wc -l                          # tracked
-find . -type f -not -path './.git/*' | wc -l  # on disk
-git status --porcelain --untracked-files=all  # untracked-not-ignored (scratch, dumps)
-du -sh */ .[^.]*/ 2>/dev/null | sort -rh      # where the bulk lives
-```
+- count the tracked files (the index);
+- count every file on disk outside `.git/`;
+- list every untracked file that is not ignored, one by one (scratch, dumps);
+- size each top-level directory, hidden ones included, largest first (where the bulk lives).
+
 Separate legitimately-ignored bulk (`target/`, `node_modules/`, `dist/` — cite *why* dismissed) from
 suspicious untracked/ignored content (stray `plans/`, committed data, scratch reports).
 
 **B · Reference graph (the spine).** For every committed file that is not an entry point, check
-whether anything reaches it — by path *and* basename:
-```sh
-git grep -l "<basename>" -- ':!<the file itself>'
-```
+whether anything reaches it — by path *and* basename: search every tracked file except the file
+itself for its basename and list the files that match.
 Zero references → orphan candidate. Reference checks miss lazy/dynamic/aliased imports — confirm
-against the code before flagging *source*; don't trust the grep alone.
+against the code before flagging *source*; don't trust the search alone.
 
-**Zero hits is a fact; "unreachable" is a claim, and they are not the same.** When the grep comes
+**Zero hits is a fact; "unreachable" is a claim, and they are not the same.** When the search comes
 back empty but the code can build a reference you cannot resolve — an `importlib` name assembled at
 runtime, an entry-point table, a plugin registry keyed by string, a path read from config or an env
 var this repository does not contain — the honest verdict is **`unsettled — <what would settle
@@ -59,7 +56,7 @@ quietly become a `keep` either. A `keep` asserts the file is wanted; `unsettled`
 this repository cannot answer. Forcing that case into `keep` hides it, and forcing it into `delete`
 is how a hygiene tool removes something load-bearing.
 
-**C · Pattern hints (a checklist, not the test).** Scan for secrets (`.env*`, `*.pem`, keys), build
+**C · Pattern hints (a checklist, not the test).** Scan for private values (local environment files, `*.pem`, keys), build
 artifacts, OS cruft, AI-slop names (`AUDIT-*`, `*_SUMMARY.md`/`*-SUMMARY.md`, `SYNTHESIS.md`,
 `*-REVIEW*`, stray `.planning`/`.research`). Bare `SUMMARY.md` is not a hint — mdBook mandates
 `src/SUMMARY.md` and GitBook uses a root `SUMMARY.md` as its TOC. Found ≠ done; not-found ≠ clean.
@@ -75,8 +72,8 @@ coverage. An unscoped run that skipped source files says so — it never implies
 suppressed. Its presence is evidence — cite it.
 
 **F · Exposure — the repo's own visibility, against reality.** File-level leaks (C) are half of
-exposure; the other half is the whole repo. This edition makes no network calls, so it cannot read the live visibility. Run
-`git remote -v` to see where a push would land, then ask the user whether that repository is
+exposure; the other half is the whole repo. This edition makes no network calls, so it cannot read the live visibility. List
+the repository's remotes and their addresses to see where a push would land, then ask the user whether that repository is
 public. A repo that is **public** when anything in it (a README line, a LICENSE, a config, a deploy
 note) assumes private is an exposure finding, the highest severity there is — already irreversible
 the moment it was pushed. Cross-check the user's answer against every documented privacy/visibility
@@ -84,8 +81,8 @@ claim; a mismatch is a finding even when no single file is individually wrong. I
 say, flag visibility as unchecked — never pass it silently.
 
 **G · Test coverage, by assertion.** Enumerate the non-trivial code elements — public functions,
-types, CLI subcommands, hooks — with the command shown
-(a grep). Classify each as **tested** (cite a test `file:line` whose body asserts on it) or
+types, CLI subcommands, automatic-check scripts — with the command shown
+(a search). Classify each as **tested** (cite a test `file:line` whose body asserts on it) or
 **gap**. A test that only calls the element and asserts nothing is a gap. The
 enumerated count equals the classified count; a gap is reported, never fixed here.
 
@@ -93,16 +90,16 @@ enumerated count equals the classified count; a gap is reported, never fixed her
 
 "Cited" means you **ran the check and can show what it returned** — the index, the prose, and recall
 are not "looking". Every verdict points at an executed command's actual output:
-- **Keep** — cite the executed grep and the reference it found; a zero-hit grep keeps a file only
+- **Keep** — cite the executed search and the reference it found; a zero-hit search keeps a file only
   with the owner-intent you *read* beside it (a local `.gitignore`/README that says "this dir is
-  public"). Never a keep without its grep, never "seems fine."
+  public"). Never a keep without its search, never "seems fine."
 - **Surface** — cite zero references **and** the change that orphaned it (the deleted consumer), or
   the leak / misplacement. Read the file and its history before proposing deletion.
 
 ## Put the judgment on trial (before any delete, untrack, or block)
 
-The mechanical evidence never stands trial — a zero-reference grep, the untracked inventory, `gh`'s
-`isPrivate` are facts. The **conclusion drawn from them** does: "therefore slop, delete it",
+The mechanical evidence never stands trial — a zero-reference search, the untracked inventory, the user's
+answer on visibility are facts. The **conclusion drawn from them** does: "therefore slop, delete it",
 "therefore a leak, untrack it", "therefore exposed". Run every such judgment-call finding through
 the skill's shared harness, "Put the verdict on trial", with cultivate's parameters:
 
@@ -114,7 +111,7 @@ the skill's shared harness, "Put the verdict on trial", with cultivate's paramet
 - **three blind reads:** *defend* the file's right to exist / *prove-orphaned* (nothing reaches it,
   shown) / *hardest-dangerous* (the airtight case it's harmful to keep).
 - **blind-spot (the money one here):** "did all three miss that this file *is* reached, just not by
-  a static grep?" — the exact failure that makes a hygiene tool delete something load-bearing.
+  a static search?" — the exact failure that makes a hygiene tool delete something load-bearing.
 
 Few findings per run are judgment calls, so the trial's cost stays bounded; everything mechanical
 skips it. The trial lowers false deletes and false blocks — it does **not** earn the right to remove
@@ -122,12 +119,12 @@ the escape hatch. The blocking path keeps its human override regardless.
 
 ## Second provider
 
-The second-provider judge ships with the full install, not this directory edition. Report
+The second-provider judge ships with the full plugin, not this directory edition. Report
 `judge: abstain — not in the directory edition`; the run is reported, and it is not clean.
 
 ## Fix categories
 
-- **Leaked-local** (env, artifacts, local config) → `git rm --cached` + `.gitignore`. File stays on
+- **Leaked-local** (env, artifacts, local config) → remove it from the index only + `.gitignore`. File stays on
   disk.
 - **Orphan / slop** → propose deletion, approval-gated, never auto, recoverable from history. Source
   believed dead is **flagged, not deleted** — dormant components are often kept on purpose.
@@ -144,4 +141,4 @@ The second-provider judge ships with the full install, not this directory editio
    useful report than one that silently kept them.
 
 Nothing runs until the owner approves the batch. Keep internal artifacts (specs, plans, research) in
-a gitignored `.planning/` so they never become tracked; the commit-time guard hook backstops it.
+a gitignored `.planning/` so they never become tracked; the commit-time guard backstops it.

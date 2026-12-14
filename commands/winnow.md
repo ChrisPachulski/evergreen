@@ -3,13 +3,13 @@ description: Winnow documentation against the code — the deep prove-true pass.
 ---
 
 Run an evergreen **winnow** using the **evergreen skill** — the deep freshness pass. A reasoning
-pass, not a tool run: do the checking with your own tools (read, grep, diff) and cite the code for
+pass, not a tool run: do the checking with your own tools (read, search, diff) and cite the code for
 every finding.
 
-**Acceptance bar (non-negotiable).** Before you report, satisfy *every* MUST in
+**Acceptance bar (non-negotiable).** Before you report, satisfy *every* must in
 [`skills/evergreen/hard-goals/winnow.md`](../skills/evergreen/hard-goals/winnow.md). A run that fails
 one — the claim count isn't enumerated from a shown command, a `certified` row lacks a code
-`file:line`, a `drift` isn't proven gone by grep, or the counts don't sum to N — is **not done**,
+`file:line`, a `drift` isn't proven gone by search, or the counts don't sum to N — is **not done**,
 however good it reads. Those checks are re-runnable by anyone; they are the bar, not your judgment.
 
 Where the reflex only flags lies it can cite, winnow is **affirmative**: walk *every* documented
@@ -17,15 +17,15 @@ claim and either **certify** it (cite the code that makes it true) or **surface*
 silence = every claim certified, not "no lie found". Always runs at **strict** depth (all four rungs)
 regardless of the repo's ambient mode.
 
-Scope: `$ARGUMENTS` names the base ref to diff against (default `origin/main` when empty); if that
+Scope: the argument given to the command names the base ref to diff against (default `origin/main` when empty); if that
 ref does not exist, winnow the docs against the current tree.
 
 Walk the ladder, cheapest rung first, stop reporting at the first that holds:
 
 1. **Vanished paths** — every in-repo path a doc names must still exist on disk (or be tracked).
    Renamed/deleted in the diff but still cited = drift.
-2. **Dead contracts** — every CLI flag (`--word`), env/config key (`UPPER_SNAKE`), function, route,
-   or type a doc documents must still exist in the code. Grep it.
+2. **Dead contracts** — every command-line option (a word after two dashes), env/config key (`UPPER_SNAKE`), function, route,
+   or type a doc documents must still exist in the code. Search it.
 3. **Drifted snippets/signatures** — fenced blocks, signatures, endpoint tables, config schemas that
    no longer match the source. Read both, compare.
 4. **Semantic drift** — does the prose still describe what the code does? Reason with the code in
@@ -34,14 +34,14 @@ Walk the ladder, cheapest rung first, stop reporting at the first that holds:
 **Put the judgment on trial (rungs 3–4).** A judgment-call flag is not a finding until it survives
 the skill's shared harness, "Put the verdict on trial". Winnow's parameters: the **claim** is the
 doc's assertion against the current code; the **verdict space** is drift / fine / `unverified`; the
-**prongs** are *defend* (the reading that makes it hold) / *prove-wrong* (the exact code token that
+**prongs** are *defend* (the reading that makes it hold) / *prove-wrong* (the exact piece of code that
 breaks it) / *hardest-broken* (the airtight case for drift). Snap, challenge, three blind reads,
 blind-spot, weigh — a drift ships only if the accusation beat its strongest defense.
 Where the code runs, **prove by test is the default** for behavioral claims, within this boundary:
 
 Run only a repository-declared test command with a bounded timeout.
 Use a disposable scratch location and remove it only through the host's safe cleanup mechanism.
-Do not add, print, or forward secrets; declare any existing secret dependency before execution.
+Do not add, print, or forward private values; declare any existing dependency on a private value before execution.
 Disable network access when the host can do so safely; otherwise declare the network requirement before execution.
 Refuse privileged, destructive, cleanup, deployment, upload, push, publication, and portal-mutation commands.
 If the command, isolation, timeout, dependencies, or test setup cannot be trusted, report inconclusive, never drift.
@@ -55,7 +55,7 @@ If that doc-only implementation also fails, the test is suspect and proves nothi
 Any refused, inconclusive, timed-out, unavailable, or setup-failed run falls back to
 `behavior-asserted — verify manually`.
 
-**Second provider.** The second-provider judge ships with the full install, not this directory
+**Second provider.** The second-provider judge ships with the full plugin, not this directory
 edition. Report `judge: abstain — not in the directory edition`: the run is reported, not clean,
 and never claims a cross-provider check that did not happen.
 
