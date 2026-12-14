@@ -96,10 +96,10 @@ Every node gets a class. An unstyled node reads as an oversight.
 
 ## Prove it renders
 
-Do not ship a diagram you have not rendered. It costs one command:
+Do not ship a diagram you have not rendered. With the Mermaid CLI (`mmdc`) already installed, it costs one command:
 
 ```sh
-npx -y @mermaid-js/mermaid-cli -i README.md -o /tmp/check.md
+mmdc -i README.md -o /tmp/check.md
 ```
 
 A syntax error fails loudly here and silently on GitHub, where it degrades to a raw code block.

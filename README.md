@@ -1,4 +1,8 @@
-<p align="center"><img src=".claude-plugin/icon.png" width="180" alt="Evergreen icon: an open book whose pages become the tiers of an evergreen tree"></p>
+<div align="center">
+
+![Evergreen icon: an open book whose pages become the tiers of an evergreen tree](.claude-plugin/icon.png)
+
+</div>
 
 <h1 align="center">🌲 Evergreen</h1>
 
@@ -319,8 +323,9 @@ validator is its second provider. It is plumbing, not a command to reach for: ex
 connection: the judge runs the user's own `claude` or `codex` CLI, and the hosts declared under
 `network.hosts` in `.claude-plugin/plugin.json` are those CLIs' documented defaults
 (`api.anthropic.com` and `platform.claude.com` for Claude Code, `chatgpt.com` for Codex signed in
-with ChatGPT). A CLI signed in through Bedrock, Vertex, a gateway, an API key, or another provider
-reaches that provider's host instead. Two more modes cover the rest of the
+with ChatGPT, `api.openai.com` for Codex with an OpenAI API key). A CLI signed in through Bedrock, Vertex, a gateway,
+or another provider reaches that provider's host instead. Outside the judge, `/evergreen:cultivate` runs the user's
+`gh repo view`, which reads the repository's live visibility from `api.github.com`. Two more modes cover the rest of the
 family: `--inventory <till.json>` reads the source files an inventory names and rules on every row
 (declared there, that kind, reachable from outside the file) and lists public declarations the
 inventory missed, which seed and the till command run before trusting the surface; and
@@ -355,7 +360,7 @@ runs writes to a home directory.
 
 What it costs, since you count tokens: in the default `off` mode, nothing at session start and no nudges; you pay only for the commands you run. Opted into `light` or `strict`, session start injects a compact digest—currently about two-fifths of the full skill by words—not the full ruleset. The [digest](skills/evergreen/DIGEST.md)
 loads at startup (if it is missing, the activation hook says so and injects the full skill), the
-full skill loads on demand, and the post-turn nudge fires once per new change, not on every turn
+full skill loads on demand, and the post-turn nudge fires once per new change, not on every turn (it keeps a checksum of the working-tree change in `.git/evergreen-stop-sig`, which git never tracks)
 while the tree sits dirty.
 
 ### CI — the full contract
@@ -540,6 +545,7 @@ A doc that stays true as the code grows is evergreen. Yours aren't. Yet.
 
 - [`docs/DESIGN.md`](docs/DESIGN.md) — the freshness ladder, architecture, and prior-art credits.
 - [`skills/evergreen/SKILL.md`](skills/evergreen/SKILL.md) — the whole ruleset the agent runs.
+- [`PRIVACY.md`](PRIVACY.md) — what leaves your machine, to whom, and what stays.
 
 ## Credits
 
