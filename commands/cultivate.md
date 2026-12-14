@@ -75,21 +75,17 @@ coverage. An unscoped run that skipped source files says so — it never implies
 suppressed. Its presence is evidence — cite it.
 
 **F · Exposure — the repo's own visibility, against reality.** File-level leaks (C) are half of
-exposure; the other half is the whole repo. Never assume the visibility — run it:
-```sh
-gh repo view --json visibility,isPrivate,nameWithOwner 2>/dev/null  # the LIVE state, not a doc's claim
-git remote -v                                                       # where a push would land
-```
-A repo that is **public** when anything in it (a README line, a LICENSE, a config, a deploy note)
-assumes private is an exposure finding, the highest severity there is — already irreversible the
-moment it was pushed. Cross-check the real `isPrivate` against every documented privacy/visibility
-claim; a mismatch is a finding even when no single file is individually wrong. If `gh` is
-unavailable, say so and flag visibility as unchecked — never pass it silently.
+exposure; the other half is the whole repo. This edition makes no network calls, so it cannot read the live visibility. Run
+`git remote -v` to see where a push would land, then ask the user whether that repository is
+public. A repo that is **public** when anything in it (a README line, a LICENSE, a config, a deploy
+note) assumes private is an exposure finding, the highest severity there is — already irreversible
+the moment it was pushed. Cross-check the user's answer against every documented privacy/visibility
+claim; a mismatch is a finding even when no single file is individually wrong. If the user can't
+say, flag visibility as unchecked — never pass it silently.
 
 **G · Test coverage, by assertion.** Enumerate the non-trivial code elements — public functions,
 types, CLI subcommands, hooks — with the command shown
-(`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" till --repo .` for parsed languages, a grep
-otherwise). Classify each as **tested** (cite a test `file:line` whose body asserts on it) or
+(a grep). Classify each as **tested** (cite a test `file:line` whose body asserts on it) or
 **gap**. A test that only calls the element and asserts nothing is a gap. The
 enumerated count equals the classified count; a gap is reported, never fixed here.
 
@@ -124,17 +120,10 @@ Few findings per run are judgment calls, so the trial's cost stays bounded; ever
 skips it. The trial lowers false deletes and false blocks — it does **not** earn the right to remove
 the escape hatch. The blocking path keeps its human override regardless.
 
-## Second provider — mandatory
+## Second provider
 
-The mechanical evidence stands; the conclusions drawn from it get a second opinion. Write every
-non-`keep` row — `delete`, `untrack`, `flag`, `unsettled`, and the exposure verdict — with its
-executed evidence to a scratch file outside the repository and run
-`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --doc <that file> --rubric cultivate --json`.
-It reads the named files and rules on whether each conclusion follows from the evidence shown. A
-row it calls drift goes back through the trial before it is proposed; carry its trailer verbatim, `judge: <provider> ok — docs K, certified N, drift D,
-unverified U`, stage `report`. No codex, or an abstention, is `judge: abstain — <reason>`: reported,
-and the run is not clean. A certification record for the release gate carries the same numbers as a
-`judge` object.
+The second-provider judge ships with the full install, not this directory edition. Report
+`judge: abstain — not in the directory edition`; the run is reported, and it is not clean.
 
 ## Fix categories
 

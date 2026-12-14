@@ -22,7 +22,8 @@ The directory accepts hooks and bundled programs only from Verified organization
 
 - the opt-in ride-along reflex and `/evergreen:mode`
 - the commit-time hygiene guard and release gate
-- the second-provider judge (`cli/evergreen judge`); in this edition the commands report `judge: abstain`, so a run never reads as fully clean
+- the second-provider judge; in this edition the commands report `judge: abstain`, so a run never reads as fully clean
+- cultivate's live visibility check through `gh`; this edition asks you instead
 - `/evergreen:impact`, `/evergreen:till`, `/evergreen:seed`, receipts, and the GitHub Action
 
 Full install, from the source repository:
@@ -34,7 +35,7 @@ Full install, from the source repository:
 
 ## Privacy
 
-See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. One command reaches a service outside Claude: `/evergreen:cultivate` runs your own `gh repo view`, which asks GitHub (`api.github.com`) for the repository's live visibility.
+See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. The edition makes no network calls of its own: `/evergreen:cultivate` asks you whether the repository is public instead of querying GitHub.
 
 ## License
 

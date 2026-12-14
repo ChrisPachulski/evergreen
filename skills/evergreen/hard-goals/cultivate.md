@@ -23,10 +23,10 @@ the AI · pre-committed · covers the hard part.** If a check needs the AI's opi
    CHECK: grep the output for `clean` / `no slop` used as a conclusion → absent; an evidenced
    inventory plus an explicit "did NOT check" list is present instead. Pass = no bare clean verdict.
 
-4. **MUST check the repo's real exposure against `gh`, not prose.**
-   CHECK: the run shows the output of `gh repo view --json visibility,isPrivate,nameWithOwner`
-   (or explicitly flags visibility as *unchecked* when `gh` is unavailable). Pass = real `gh` output
-   shown, or visibility flagged unchecked — never silently assumed.
+4. **MUST check the repo's real exposure against the user's answer, not prose.**
+   CHECK: the run shows `git remote -v` and the user's answer on visibility (or explicitly flags
+   visibility as *unchecked*). Pass = the answer shown, or visibility flagged unchecked — never
+   silently assumed.
 
 5. **MUST classify every non-trivial code element as tested-with-a-real-assertion or a gap.**
    CHECK: the deserving set is enumerated from the code (the command is shown); enumerated count ==

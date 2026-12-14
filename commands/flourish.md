@@ -95,20 +95,10 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
    **cut**; an ungrounded rationale is reduced to a marker. A "why" with no trace in code (pure
    business/regulatory/external intent) is markered, never invented.
 
-   **Run this pass on a different provider than the one that rewrote the doc.** You just wrote every
-   badge and bullet on the page; checking them in the same context is self-assessment wearing a
-   trial's clothes. The judge CLI defaults to `codex` (so from a Claude session the provider differs
-   by construction) and accepts `--provider claude` for Codex sessions; neither the CLI nor the
-   scorer's judge gate inspects who authored the draft, so pass the opposite provider explicitly. Hand the judge the *rewritten doc and the repository* — never the craft
-   reasoning, never the source doc's ledger. Run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo <repo> --doc <rewritten doc>`:
-   it packs the doc and the in-repo files the doc names into one isolated codex call, resolves the
-   model from the host's own codex configuration, and prints a verdict per claim (exit 3 when the
-   judge is unavailable or abstains). The report carries its summed block verbatim,
-   `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim it calls drift goes
-   back through the truth trial. If codex is unavailable or the call abstains, the line is `judge:
-   abstain — <reason>`, the in-session verification stands on its own, and the rewrite is reported
-   as not clean. Never let a fallback pass silently as a cross-provider verification.
+   **The cross-provider check ships with the full install, not this directory edition.** Report
+   `judge: abstain — not in the directory edition`; the in-session verification stands on its own,
+   and the rewrite is reported as not clean. Never let a fallback pass silently as a cross-provider
+   verification.
 
 5. **Emit the rewrite for approval.** Show it; never write silently. With `--all`, one per doc.
 

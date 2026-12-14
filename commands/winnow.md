@@ -55,16 +55,9 @@ If that doc-only implementation also fails, the test is suspect and proves nothi
 Any refused, inconclusive, timed-out, unavailable, or setup-failed run falls back to
 `behavior-asserted — verify manually`.
 
-**Second provider — mandatory.** After the ladder and the trial, run
-`python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --doc <doc> --json` for every doc in scope,
-adding `--source <path>` for each code file your `certified` rows cite, so the judge reads the code
-those verdicts rest on rather than only the doc and a file list.
-Sum the verdicts into one line the report carries verbatim:
-`judge: <provider> ok — docs K, certified N, drift D, unverified U`. A claim you certified that the
-judge calls drift goes back through the trial; it ships as drift only if the accusation beats its defence, and either way the
-disagreement is named. No codex, or an abstention, is `judge: abstain — <reason>`: the run is
-reported, not clean, and never claims a cross-provider check that did not happen. A certification
-record for the release gate carries the same numbers as a `judge` object.
+**Second provider.** The second-provider judge ships with the full install, not this directory
+edition. Report `judge: abstain — not in the directory edition`: the run is reported, not clean,
+and never claims a cross-provider check that did not happen.
 
 **Affirmative verification** — every claim is left in one of three states, never silently passed:
 - **certified** — you read the doc passage and the current code and they match; cite the code.
