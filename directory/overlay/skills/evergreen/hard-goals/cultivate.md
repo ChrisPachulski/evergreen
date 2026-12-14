@@ -25,7 +25,7 @@ the AI · pre-committed · covers the hard part.** If a check needs the AI's opi
    inventory plus an explicit "did not check" list is present instead. Pass = no bare clean verdict.
 
 4. **Must check the repo's real exposure against the user's answer, not prose.**
-   CHECK: the run shows the repository's remotes with their addresses and the user's answer on visibility (or explicitly flags
+   CHECK: the run shows the repository's remote names and the user's answer on visibility (or explicitly flags
    visibility as *unchecked*). Pass = the answer shown, or visibility flagged unchecked — never
    silently assumed.
 

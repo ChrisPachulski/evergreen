@@ -23,7 +23,7 @@ patterns=(
   '\bhooks?\b' 'SessionStart|PreToolUse|PostToolUse|UserPromptSubmit|SubagentStop'
   'CLAUDE\.md|AGENTS\.md|GEMINI\.md|\.mcp\.json|settings(\.local)?\.json|\.env\b'
   '\bsettings?\b' '\bcredentials?\b' '\bsecrets?\b' '\bpasswords?\b' '\bapi[ _-]?keys?\b' '\btokens?\b'
-  '\bgrep' 'second AI|another AI' '\bagents?\b' 'subagent' '\bcodex\b' 'claude -p' '(^|\s|`)--[a-z][a-z-]+'
+  '\bgrep' 'second AI|another AI' '\burls?\b' 'address' 'download' 'homepage' 'toolchain' '`[a-z]+_[a-z_]+\(' '\bagents?\b' 'subagent' '\bcodex\b' 'claude -p' '(^|\s|`)--[a-z][a-z-]+'
   '`(git|rg|grep|gh|python3?|bash|sh|zsh|find|sed|awk|cat|ls|mmdc|jq|node|make|diff|wc|head|tail|cd|echo|test)( |`)'
   '^```(sh|bash|shell|console|zsh)?[[:space:]]*$'
   '\]\([^)]* [^)]*\)' '<a '

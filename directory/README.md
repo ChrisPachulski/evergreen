@@ -24,7 +24,7 @@ The directory accepts automatic checks and bundled programs only from Verified o
 - cultivate's live visibility check through the GitHub command-line tool; this edition asks you instead
 - `/evergreen:impact`, `/evergreen:till`, `/evergreen:seed`, receipts, and the GitHub Action
 
-The full plugin lives in the GitHub repository named as this plugin's homepage.
+The full plugin lives in the plugin's GitHub repository.
 
 ## Privacy
 
@@ -32,4 +32,4 @@ See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. The ed
 
 ## License
 
-[MIT](LICENSE). Source: the GitHub repository named as this plugin's homepage.
+[MIT](LICENSE). Source: the plugin's GitHub repository.
