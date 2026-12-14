@@ -1,0 +1,37 @@
+{
+  "name": "evergreen",
+  "version": "0.10.0",
+  "description": "Ships the documentation-freshness reflex with rung-tagged findings and the /evergreen:mode intensity command, read-only impact and till surface discovery, seed's claim-disciplined doc creation, a mandatory second-provider judge inside winnow, seed, and flourish, evidence-backed receipts, trusted CI semantics, and generalized release identity checks.",
+  "author": {
+    "name": "Chris Pachulski",
+    "url": "https://github.com/ChrisPachulski"
+  },
+  "homepage": "https://github.com/ChrisPachulski/evergreen",
+  "repository": "https://github.com/ChrisPachulski/evergreen",
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/ChrisPachulski/evergreen/blob/main/PRIVACY.md",
+  "keywords": [
+    "documentation",
+    "drift",
+    "freshness",
+    "staleness",
+    "docs-as-code",
+    "ai-agent-skill"
+  ],
+  "network": {
+    "hosts": [
+      "api.anthropic.com",
+      "platform.claude.com",
+      "chatgpt.com",
+      "api.openai.com",
+      "api.github.com"
+    ]
+  },
+  "commands": [
+    "./commands/"
+  ],
+  "skills": [
+    "./skills/evergreen"
+  ]
+}
