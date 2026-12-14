@@ -2,7 +2,6 @@
 description: Inventory the undocumented-surface candidates — every public declaration reachable from outside its file.
 argument-hint: "[--repo PATH] [PATH...]"
 disable-model-invocation: true
-allowed-tools: Bash(python3:*)
 ---
 
 Run the plugin's surface-inventory query and preserve its contract:
