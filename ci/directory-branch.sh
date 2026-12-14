@@ -22,22 +22,12 @@ add_blob() { # <blob-sha> <path>
 git ls-tree -r "$source_sha" -- LICENSE skills \
   commands/winnow.md commands/flourish.md commands/cultivate.md \
   | GIT_INDEX_FILE="$index" git update-index --add --index-info
-# The edition makes no network calls: directory/edition-edits.json rewrites the judge and gh steps.
-# Each anchor must match exactly once, so upstream wording changes stop the build instead of shipping.
-edits="$(git show "$source_sha:directory/edition-edits.json")"
-for path in $(printf '%s' "$edits" | python3 -c 'import json, sys; print("\n".join(sorted({e["path"] for e in json.load(sys.stdin)})))'); do
-  edited="$(EDITS="$edits" EDIT_PATH="$path" python3 -c '
-import json, os, sys
-text = sys.stdin.read()
-for e in json.loads(os.environ["EDITS"]):
-    if e["path"] != os.environ["EDIT_PATH"]:
-        continue
-    if text.count(e["old"]) != 1:
-        sys.exit("directory edition: anchor in %s matched %d times" % (e["path"], text.count(e["old"])))
-    text = text.replace(e["old"], e["new"])
-sys.stdout.write(text)
-' < <(git show "$source_sha:$path"))"
-  add_blob "$(printf '%s\n' "$edited" | git hash-object -w --stdin)" "$path"
+# The directory checks bundled text word by word: no shell commands, variables, web addresses,
+# install steps, hook or agent-file names. directory/overlay/ holds the edition's rewritten text,
+# one file per edition path; each replaces the file of the same path from the full plugin.
+# Refresh an overlay when the skill or a command changes on main, and run ci/directory-wordcheck.sh.
+git ls-tree -r "$source_sha" -- directory/overlay | while IFS=$'\t' read -r meta path; do
+  add_blob "$(printf '%s' "$meta" | awk '{print $3}')" "${path#directory/overlay/}"
 done
 add_blob "$(git rev-parse "$source_sha:directory/README.md")" README.md
 add_blob "$(git rev-parse "$source_sha:directory/PRIVACY.md")" PRIVACY.md
@@ -48,8 +38,9 @@ d.pop("network", None)
 d.pop("icon", None)
 d["description"] = ("Keeps docs honest with the code they describe: winnow certifies or flags every "
     "changed claim with a cited line of code, flourish rewrites a doc and proves each claim, "
-    "cultivate finds files that should not be tracked or public. Directory edition: skill and "
-    "commands only; the hooks and Python CLI ship with the full install from GitHub.")
+    "cultivate finds files that should not be tracked or public. Directory edition: the skill and "
+    "three commands; the full plugin lives in its GitHub repository.")
+d["keywords"] = [k for k in d.get("keywords", []) if "agent" not in k]
 d["privacyPolicyUrl"] = "https://github.com/ChrisPachulski/evergreen/blob/directory/PRIVACY.md"
 print(json.dumps(d, indent=2, ensure_ascii=False))
 ')"
