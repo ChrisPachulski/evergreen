@@ -196,11 +196,9 @@ ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}
 repo_dirs() {
   printf '%s\n' "$ROOT"
   [ -n "$targets" ] || return 0
-  while IFS= read -r target; do
+  printf '%s\n' "$targets" | while IFS= read -r target; do
     (cd "$ROOT" 2>/dev/null && cd "$target" 2>/dev/null && pwd) || echo
-  done <<EOF
-$targets
-EOF
+  done
 }
 
 if [ "$intent" = "release-tag" ]; then

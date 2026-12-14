@@ -2,7 +2,6 @@
 description: Find additive documentation candidates before editing changed paths.
 argument-hint: "[--repo PATH] [--evidence FILE] PATH..."
 disable-model-invocation: true
-allowed-tools: Bash(python3:*)
 ---
 
 Run the plugin's candidate query and preserve its contract:
