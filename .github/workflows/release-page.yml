@@ -1,0 +1,36 @@
+name: release-page
+# A pushed evergreen--v* tag gets its GitHub release page, so the Releases list
+# never lags the tags again (0.6.1 through 0.10.0 had none until 2026-12-15).
+# The notes are the message of that version's `release:` commit.
+on:
+  push:
+    tags: ["evergreen--v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+      - name: Create the release page unless it exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#evergreen--v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release page for $TAG already exists"
+            exit 0
+          fi
+          release_commit="$(git log "$TAG" --format=%H -n 1 --grep "^release: ${version//./\\.} ")"
+          if [ -n "$release_commit" ]; then
+            git log -1 --format=%B "$release_commit" > "$RUNNER_TEMP/notes.md"
+          else
+            echo "Release $version." > "$RUNNER_TEMP/notes.md"
+          fi
+          gh release create "$TAG" --verify-tag --title "$version" --notes-file "$RUNNER_TEMP/notes.md" --latest
