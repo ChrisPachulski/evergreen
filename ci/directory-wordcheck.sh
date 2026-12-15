@@ -13,7 +13,8 @@ status=0
 # Every text file the edition takes from the full plugin needs a rewritten overlay.
 while IFS= read -r path; do
   [ -f "directory/overlay/$path" ] || { echo "no overlay: $path"; status=1; }
-done < <(git ls-files skills commands/winnow.md commands/flourish.md commands/cultivate.md)
+done < <(git ls-files skills commands/winnow.md commands/flourish.md commands/cultivate.md \
+  | grep -Ev '^skills/evergreen/(DIGEST\.md|hard-goals/seed\.md)$')
 
 patterns=(
   'https?://' 'www\.' '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}'

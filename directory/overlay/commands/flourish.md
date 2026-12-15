@@ -8,7 +8,7 @@ rewrites it; flourish is the sanctioned exception — you were invoked to **rewr
 
 Accurate is not the bar, and neither is *structured*. A true-but-unreadable doc (architecture-first,
 no hero, no value prop, walls of prose) is what flourish fixes — but a doc that's structurally correct
-and **voiceless** is only half-fixed. The bar is the ilk of this repo's own `README.md`: an opening that
+and **voiceless** is only half-fixed. The bar is the ilk of the full plugin's README, in its GitHub repository: an opening that
 makes you feel the problem, a tagline with a point of view, concrete stakes, personality in the seams
 — all still code-backed. If you finish and the structure moved but the result reads neutral, you
 stopped at the skeleton. Run the voice pass.
@@ -28,8 +28,8 @@ The "why" is auto-derived from code by default. With the manual option, never in
 2. **Craft pass — impose the gold-standard skeleton** (`skills/evergreen/references/readme-style.md`).
    Restructuring, not light editing. Top of the result, in order:
    - **Hero** — a centered block (`<h1 align="center">` or `<div align="center">`, the two forms the
-     scorer's `HERO_RE` accepts) carrying the logo/mark if the repo has one, else the title.
-   - **Badges** — one row under the title, after the epigraph if there is one (as this repo's own
+     full plugin's scorer accepts) carrying the logo/mark if the repo has one, else the title.
+   - **Badges** — one row under the title, after the epigraph if there is one (as the full plugin's
      README does), when the repo has any (stack + license are the usual minimum; CI/version where
      they exist). `readme-style.md` calls the row optional, and the face gate passes at four of
      five elements with hero and tagline both required, so a repo with nothing to badge skips it.
@@ -53,7 +53,7 @@ The "why" is auto-derived from code by default. With the manual option, never in
      box-drawing characters) and the render check stays craft.
    Then **demote** deep technical detail (full architecture, exhaustive dev setup, API surface)
    below the visitor-facing top — and demote means **move, verbatim, into `<details>` or a linked
-   doc file**, never compress-to-summary (`eval/flourish/score.py` lets a section pass conservation
+   doc file**, never compress-to-summary (the full plugin's scorer lets a section pass conservation
    once 70% of its body's unique terms survive, a body under ten unique terms passing on its
    heading alone; verbatim is the instruction, 70% is only the floor). A 200-line API reference that comes back as a ten-line "module map" wasn't demoted; it
    was destroyed with better manners. **Cut** is reserved for the never-present set (changelog
@@ -70,13 +70,13 @@ The "why" is auto-derived from code by default. With the manual option, never in
      a one-line epigraph with voice under the title, (c) a badge row, (d) a vivid/problem-first
      opener before the definitional line, (e) a **vertical mermaid "how it works" diagram** (ASCII
      art scores this element *absent* — it is the thing being replaced). Voice and vividness in (b)
-     and (d) are your call: `eval/flourish/score.py`'s face gate checks presence only — a centered
+     and (d) are your call: the full plugin's face gate checks presence only — a centered
      hero, an italic line distinct from the first prose, a badge row, prose before any architecture
      heading, and an earned visual (a non-badge image, a fenced ASCII diagram, or a `<details>`
      block) — and the mermaid block is its separate diagram gate, where ASCII art fails. A doc with
      a correct spine but a dead face is not at the gold standard — it is "accurate but ugly," which
      is exactly flourish's job.
-   - **Diff against a shipped exemplar.** Open one concrete gold-standard README (this plugin's own,
+   - **Diff against a shipped exemplar.** Open one concrete gold-standard README (the full plugin's own,
      or one from the 28-repo survey) and compare the target's shape and voice to it — not only the
      abstract style doc. The exemplar catches what the checklist misses.
 
@@ -132,7 +132,7 @@ beautiful gutting — and it is a failed flourish even if every surviving line i
 from the value prop? Do section intros / FAQ carry personality, or are they generic? If the source had
 a voice, is the rewrite at least as evocative — or did you flatten it to the template? A README that
 passes structure but reads neutral **fails this floor** — an in-session judgment; the scorer reports
-voice and never gates on it. The bar is this repo's own README; if yours is
+voice and never gates on it. The bar is the full plugin's README; if yours is
 plainer than that, run the voice pass again.
 
 **Stranger floor** (the expert's blind spot). Read the result as someone who has never seen the
@@ -193,10 +193,9 @@ discipline against an over-confident "done", not a precision metric. Don't dress
 
 The craft trial stays **in-session**, deliberately, where the truth pass (step 4) does not. Taste
 is the author's call and has no external arbiter; a factual claim has one, and it is the code.
-`eval/flourish/score.py` grades conservation, truth, the face, the visitor counts, and the diagram
-mechanically against a frozen fixture, plus the report's claim counts, shown output, verification
-line, and judge row when a report is supplied (voice is reported, never gated; the stranger floor
-has no gate) — that, not a second provider, is the outside check on this verdict.
+In the full plugin a scorer grades conservation, truth, the face, the visitor counts, and the diagram
+mechanically against a frozen fixture. This edition has no scorer: the outside check on this verdict
+is the diff you approve.
 
 Open with a one-line read of what you restructured *and how you sharpened the voice*, the verify
 verdict (certified / cut / markered), the conservation ledger (sections kept / demoted / rehomed /

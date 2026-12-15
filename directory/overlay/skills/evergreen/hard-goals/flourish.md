@@ -110,7 +110,7 @@ shell suite no Python runner collects. Structure, voice, and truth were all fine
 still wrong, and nothing in goals 1–8 could see it.
 
 **Goals 7 and 8 exist because the structure floor was a judgment and judgments drift.** Once,
-this repo's own README passed every floor at 4,571 words with the first-use instruction at
+evergreen's own README passed every floor at 4,571 words with the first-use instruction at
 word 2,031, behind a machine-readable policy blob and three separate repetitions of a benchmark
 caveat. Every line of it was true, conserved, voiced, and correctly structured *in order* — the
 spine was right and the document was still unusable to a stranger. No goal above 6 could catch that,
