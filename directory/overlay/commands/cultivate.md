@@ -141,4 +141,4 @@ The second-provider judge ships with the full plugin, not this directory edition
    useful report than one that silently kept them.
 
 Nothing runs until the owner approves the batch. Keep internal artifacts (specs, plans, research) in
-an ignored planning folder so they never become tracked; the commit-time guard backstops it.
+an ignored planning folder so they never become tracked; in the full plugin, the commit-time guard backstops it.
