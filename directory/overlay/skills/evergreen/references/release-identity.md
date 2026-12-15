@@ -1,4 +1,4 @@
-# Release identity reflex
+# Release identity
 
 Treat every shipped version as executable documentation. Inspect release identity on package,
 binary, app, archive, registry, deployed-docs, or version-bump work even when prose omits it.

@@ -19,8 +19,10 @@ add_blob() { # <blob-sha> <path>
   printf '100644 blob %s\t%s\n' "$1" "$2" | GIT_INDEX_FILE="$index" git update-index --add --index-info
 }
 
+# DIGEST.md and the seed hard goal describe parts this edition leaves out, so they stay out.
 git ls-tree -r "$source_sha" -- LICENSE skills \
   commands/winnow.md commands/flourish.md commands/cultivate.md \
+  | grep -Ev $'\tskills/evergreen/(DIGEST\\.md|hard-goals/seed\\.md)$' \
   | GIT_INDEX_FILE="$index" git update-index --add --index-info
 # The directory checks bundled text word by word: no shell commands, variables, web addresses,
 # install steps, hook or agent-file names. directory/overlay/ holds the edition's rewritten text,
