@@ -4,7 +4,7 @@ The shared anatomy of 28 READMEs from 50K★+ repos. A *target*, not a checklist
 accurate-but-ugly doc toward this shape **and voice**, then the verify pass proves every claim against
 the code. Structure gets a visitor oriented; **voice makes them care** — the two pillars, not one.
 
-**The living exemplar is this repo's own `README.md`.** When you flourish, the bar is "of that ilk":
+**The living exemplar is the full plugin's README, in its GitHub repository.** When you flourish, the bar is "of that ilk":
 an opening that makes you feel the problem, a tagline with a point of view, concrete stakes, personality
 in the seams — all still code-backed. If your output reads more neutral than evergreen's README, you
 imposed the skeleton and stopped short of the voice pass. Go back.
@@ -64,7 +64,7 @@ words, category in the first clause. Safe, clear, never wrong:
 
 **Problem-first — the ceiling.** Make the reader *feel the problem* before you name the tool — a one-line
 sting, a metaphor, a stakes-raising scenario — then land the value prop. This is what separates a
-README people remember from one they skim, and it's what this repo's own README does: a tagline
+README people remember from one they skim, and it's what evergreen's full README does: a tagline
 that's a dare ("The docs said yes. The code said no. Only one of them gets to be true."), then a
 paragraph that dramatizes the pain ("Your README was true the day you wrote it. Then a flag got
 renamed, a file moved… the docs stayed exactly where they were") *before* the next paragraph says
@@ -87,7 +87,7 @@ likely to ship if it stops at the skeleton. Earn a voice:
 - **Personality in the seams** — section intros and FAQ answers are where voice breathes. evergreen's
   FAQ: "Why 'evergreen'? A doc that stays true as the code grows is evergreen. Yours aren't. Yet."
 - **A `show it working` beat** — for a dev tool with no screenshot, the demo *is* the proof: a
-  before/after or a real slice of the tool's own output (evergreen's `evergreen [light]:` finding
+  before/after or a real slice of the tool's own output (evergreen's `evergreen:` finding
   block) carries more than any prose claim. Show it doing the thing.
 - **Match and amplify the project's register** — read the existing voice; a playful project stays
   playful, a serious one stays crisp. **Never sand an evocative doc down to neutral** to fit the
