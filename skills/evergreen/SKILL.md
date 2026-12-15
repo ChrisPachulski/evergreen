@@ -16,9 +16,9 @@ the full plugin from its GitHub repository; here, treat them as unavailable and 
 
 ## Persistence
 
-Runs when invoked; the ride-along reflex is opt-in (`/evergreen:mode light` or `strict`). While it
+Runs when invoked; the ride-along reflex is opt-in (the mode command, light or strict). While it
 is on, when a response changes code that has docs, or writes/reviews docs, surface a one-line verdict — the finding(s), or `evergreen: docs still match` when the touched surface
-holds. Silent only when nothing documented was touched. Off with "stop evergreen" or `/evergreen:mode off`.
+holds. Silent only when nothing documented was touched. Off with "stop evergreen" or the mode command set to off.
 
 ## Intensity (the mode command: off, light, or strict; per repo)
 
@@ -57,8 +57,7 @@ mechanical checks before semantic reasoning. Cite the code every time.
    renamed/deleted in the diff). Search, confirm.
 2. **Dead contract** — any public surface a doc commits to that is gone from code: not just
    CLI flags (double-dash options) and env keys (`UPPER_SNAKE`) but whatever the stack exposes (exported
-   function, type, method, route, enum case, constant, JSON field; Swift `public`, Go exported,
-   Rust `pub`, TS `export`). Code is truth; the doc is the claim. Before calling a contract dead,
+   function, type, method, route, enum case, constant, JSON field; whatever each language marks as public). Code is truth; the doc is the claim. Before calling a contract dead,
    check the diff for a rename/move — a `workers`→`concurrency` flag rename is a reconcile, not a vanished
    contract.
 3. **Drifted snippet/signature** — a fenced block, signature, endpoint table, or config schema
@@ -111,7 +110,7 @@ Preserve the Apple-specific two-counter policy:
 
 1. **Find the source of truth.** Prefer the checked-in manifest. For Xcode/XcodeGen this is usually
    `MARKETING_VERSION` (`CFBundleShortVersionString`) plus `CURRENT_PROJECT_VERSION`
-   (`CFBundleVersion`). Never edit a generated `.xcodeproj` when a generator manifest owns it.
+   (`CFBundleVersion`). Never edit a generated Xcode project file when a generator manifest owns it.
 2. **Keep the two counters distinct.** The marketing version is a SemVer product milestone; the
    project/build version is a monotonically increasing integer for each uploaded binary. Rebuilds
    and ordinary commits do not inherently change either.
@@ -261,7 +260,7 @@ own, once.)
 
 ## Taxonomy
 
-Category: `in_code_not_docs · in_docs_not_code · name_mismatch · release_identity_drift ·
+Category: `in-code-not-docs · in-docs-not-code · name-mismatch · release-identity-drift ·
 UNVERIFIABLE` (another system — drop, don't guess). Prose/comment rot lenses: `contradiction ·
 stale-reference · signature-mismatch · outdated-example · resolved-marker · orphaned-comment`.
 Rung (which ladder rung *proved* it, independent of category): `path · contract · snippet · prose`. Report the rung that actually proved the finding, never the cheapest-sounding one.
@@ -283,9 +282,9 @@ Each finding carries a severity, a rung, and a fix-or-flag call.
 - **Code is truth, the doc is the claim.** Documented-but-missing = failure; existing-but-undocumented
   = informational. Only a doc that over-promises or contradicts code is a finding.
 - **Exempt what leads or freezes.** Specs/ADRs/RFCs/roadmaps/plans lead the code; audit/readiness/
-  archive/dated snapshots (ISO names like `AUDIT-2026-05-28`)/CHANGELOG history freeze a point in
+  archive/dated snapshots (audit files named for their date)/CHANGELOG history freeze a point in
   time. Never gate either. Age is not drift.
-- **Silence the noise.** Generic symbols (`run`, `build`), cross-repo paths, endpoint strings,
+- **Silence the noise.** Generic symbol names (run, build), cross-repo paths, endpoint strings,
   third-party flags (Git's, Docker's), CSS custom properties — not your contracts. Don't re-raise
   a flag rejected this session; honor a repo-local `.evergreen-ignore` (one glob/pattern per line —
   the model reads and applies it; no automatic check). When the user rejects a flag, offer the one-line
@@ -312,9 +311,9 @@ Per finding: `[high|med|low] category rung  file:line — what's wrong (cite the
 
 ~~~
 evergreen [light]: you renamed the `workers` flag to `concurrency`.
-  [high] in_docs_not_code contract  README.md:42 — documents the `workers` flag; gone from cli.py:30 → fix
-  [med]  in_docs_not_code contract  docs/cli.md:8 — same dead flag → fix
-  left alone: docs/adr/0003.md names the `workers` flag — an ADR, frozen in time.
+  [high] in-docs-not-code contract  README line 42 — documents the `workers` flag; gone from the CLI source, line 30 → fix
+  [med]  in-docs-not-code contract  CLI guide line 8 — same dead flag → fix
+  left alone: ADR 3 names the `workers` flag — an ADR, frozen in time.
 docs otherwise match the code.
 ~~~
 
@@ -347,14 +346,14 @@ The reflex is the *truth* axis. Three on-demand commands, same prove-or-drop cre
   that can source unstaged content (commit-all, include/only, and pathspec forms) are likewise
   rejected; use a separately staged plain commit. The guard's environment off switch bypasses the guard for a
   run — deliberately, on the human's call.
-- **`/evergreen:seed [path]` — creation.** The sanctioned doc-creation exception (explicit request
+- **The seed command — creation.** The sanctioned doc-creation exception (explicit request
   only), built as a bounded, fail-closed proposer: it proceeds only from a complete surface-shaped
-  inventory (`symbol · kind · declaration path:line · rank`, from the deterministic `till`
-  subcommand — path-only `impact` output is not enough and fails closed), triages the ranking
+  inventory (`symbol · kind · declaration path:line · rank`, from the full plugin's deterministic
+  inventory tool — a path-only ranking is not enough and fails closed), triages the ranking
   until it goes cold, then presents the full worthy list with a recommendation and lets the owner
   choose how many get written (an approval count N given with the invocation pre-authorizes the top N) — each must earn its place with a concrete reader use the
   declaration/signature alone can't recover, and no doc exceeds 60 lines. Every sentence is
-  ledgered to a code `file:line` or markered `<!-- seed:gap — author: … -->`, and the whole output
+  ledgered to a code `file:line` or carries a seed-gap marker for its author to fill, and the whole output
   is winnowed at birth by a different provider (all four rungs, winnow's trial verbatim) before it
   is proposed. Purely
   additive: never rewrites existing prose (flourish's lane), never auto-commits; the uninspected

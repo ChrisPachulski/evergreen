@@ -10,15 +10,15 @@ public when something in it assumes private.
 Argument: whatever follows the command. Scope: the whole repo; an optional path narrows it.
 
 **Acceptance bar (non-negotiable).** Before you report, satisfy *every* must in
-[`skills/evergreen/hard-goals/cultivate.md`](../skills/evergreen/hard-goals/cultivate.md). A run that
+the cultivate hard goals in the evergreen skill. A run that
 fails one — the filesystem isn't inventoried against the index, a `keep` lacks its repository search, you
 output "clean", or exposure wasn't checked against reality (the remote and the user's answer) — is **not done**, however thorough it
 reads. Those checks are re-runnable by anyone; they are the bar, not your judgment.
 
 ## Forbidden shortcuts (take any one and you have NOT run cultivate)
 
-1. **Index-only.** The tracked-file list is often ~10% of a repo. Inventory the filesystem, not the index.
-2. **Search-as-proof.** A filename search (`AUDIT-*.md`, a local environment file…) is a hint, not the test. An empty search
+1. **Index-only.** The tracked-file list is often a small fraction of a repo. Inventory the filesystem, not the index.
+2. **Search-as-proof.** A filename search (an audit-report name, a local environment file) is a hint, not the test. An empty search
    is not "clean" — your hints didn't match. Real chaff is named whatever the AI named it.
 3. **Skipping the reference graph.** "What's committed that nothing points to" is the primary pass,
    not an afterthought.
@@ -38,8 +38,8 @@ Never output "clean" or "no slop" — output an evidenced inventory plus what yo
 - list every untracked file that is not ignored, one by one (scratch, dumps);
 - size each top-level directory, hidden ones included, largest first (where the bulk lives).
 
-Separate legitimately-ignored bulk (`target/`, `node_modules/`, `dist/` — cite *why* dismissed) from
-suspicious untracked/ignored content (stray `plans/`, committed data, scratch reports).
+Separate legitimately-ignored bulk (build output, vendored dependencies, distribution folders — cite *why* dismissed) from
+suspicious untracked/ignored content (a stray plans folder, committed data, scratch reports).
 
 **B · Reference graph (the spine).** For every committed file that is not an entry point, check
 whether anything reaches it — by path *and* basename: search every tracked file except the file
@@ -48,7 +48,7 @@ Zero references → orphan candidate. Reference checks miss lazy/dynamic/aliased
 against the code before flagging *source*; don't trust the search alone.
 
 **Zero hits is a fact; "unreachable" is a claim, and they are not the same.** When the search comes
-back empty but the code can build a reference you cannot resolve — an `importlib` name assembled at
+back empty but the code can build a reference you cannot resolve — a dynamic import whose name is assembled at
 runtime, an entry-point table, a plugin registry keyed by string, a path read from config or an env
 var this repository does not contain — the honest verdict is **`unsettled — <what would settle
 it>`**. It is reported, never acted on: it does not become a deletion proposal, and it does not
@@ -56,19 +56,19 @@ quietly become a `keep` either. A `keep` asserts the file is wanted; `unsettled`
 this repository cannot answer. Forcing that case into `keep` hides it, and forcing it into `delete`
 is how a hygiene tool removes something load-bearing.
 
-**C · Pattern hints (a checklist, not the test).** Scan for private values (local environment files, `*.pem`, keys), build
-artifacts, OS cruft, AI-slop names (`AUDIT-*`, `*_SUMMARY.md`/`*-SUMMARY.md`, `SYNTHESIS.md`,
-`*-REVIEW*`, stray `.planning`/`.research`). Bare `SUMMARY.md` is not a hint — mdBook mandates
-`src/SUMMARY.md` and GitBook uses a root `SUMMARY.md` as its TOC. Found ≠ done; not-found ≠ clean.
+**C · Pattern hints (a checklist, not the test).** Scan for private values (local environment files, private key files), build
+artifacts, OS cruft, AI-slop names (audit, summary, synthesis and review reports; stray planning and research
+folders). A bare summary file is not a hint — book-style documentation generators use it as their
+table of contents. Found ≠ done; not-found ≠ clean.
 
-**D · Misplaced.** A real file in the wrong tree (an Xcode `.xcprivacy` in a server repo). Right
+**D · Misplaced.** A real file in the wrong tree (an Apple privacy manifest in a server repo). Right
 file, wrong place.
 
 **Scale.** Over about 500 committed files, run the graph on every non-source file repo-wide (assets,
 docs, configs, data, scripts) and on source files inside the scope path only; state that split in
 coverage. An unscoped run that skipped source files says so — it never implies the whole tree.
 
-**E · `.evergreen-keep`.** If present (one glob/pattern per line), declared-legit paths are
+**E · Keep list.** If the repository has an evergreen keep file (one glob/pattern per line), declared-legit paths are
 suppressed. Its presence is evidence — cite it.
 
 **F · Exposure — the repo's own visibility, against reality.** File-level leaks (C) are half of
@@ -91,7 +91,7 @@ enumerated count equals the classified count; a gap is reported, never fixed her
 "Cited" means you **ran the check and can show what it returned** — the index, the prose, and recall
 are not "looking". Every verdict points at an executed command's actual output:
 - **Keep** — cite the executed search and the reference it found; a zero-hit search keeps a file only
-  with the owner-intent you *read* beside it (a local `.gitignore`/README that says "this dir is
+  with the owner-intent you *read* beside it (a local ignore file or README that says "this dir is
   public"). Never a keep without its search, never "seems fine."
 - **Surface** — cite zero references **and** the change that orphaned it (the deleted consumer), or
   the leak / misplacement. Read the file and its history before proposing deletion.
@@ -124,7 +124,7 @@ The second-provider judge ships with the full plugin, not this directory edition
 
 ## Fix categories
 
-- **Leaked-local** (env, artifacts, local config) → remove it from the index only + `.gitignore`. File stays on
+- **Leaked-local** (env, artifacts, local config) → remove it from the index only, and add it to the ignore file. File stays on
   disk.
 - **Orphan / slop** → propose deletion, approval-gated, never auto, recoverable from history. Source
   believed dead is **flagged, not deleted** — dormant components are often kept on purpose.
@@ -141,4 +141,4 @@ The second-provider judge ships with the full plugin, not this directory edition
    useful report than one that silently kept them.
 
 Nothing runs until the owner approves the batch. Keep internal artifacts (specs, plans, research) in
-a gitignored `.planning/` so they never become tracked; the commit-time guard backstops it.
+an ignored planning folder so they never become tracked; in the full plugin, the commit-time guard backstops it.
