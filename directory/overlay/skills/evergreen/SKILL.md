@@ -56,9 +56,9 @@ mechanical checks before semantic reasoning. Cite the code every time.
 1. **Vanished path** — an in-repo path a doc names that is gone from disk (or was
    renamed/deleted in the diff). Search, confirm.
 2. **Dead contract** — any public surface a doc commits to that is gone from code: not just
-   CLI flags (double-dash options) and env keys (`UPPER_SNAKE`) but whatever the stack exposes (exported
+   CLI flags (double-dash options) and environment keys but whatever the stack exposes (exported
    function, type, method, route, enum case, constant, JSON field; whatever each language marks as public). Code is truth; the doc is the claim. Before calling a contract dead,
-   check the diff for a rename/move — a `workers`→`concurrency` flag rename is a reconcile, not a vanished
+   check the diff for a rename/move — a flag renamed from workers to concurrency is a reconcile, not a vanished
    contract.
 3. **Drifted snippet/signature** — a fenced block, signature, endpoint table, or config schema
    that has stopped matching the source. Read both, compare.
@@ -98,7 +98,7 @@ Never publish, upload, push, deploy, or mutate a portal or registry without expl
    current source or latest published release, then compare it with the source that owns that
    meaning. Regenerate owned output from its source; do not hand-edit a generated artifact.
 3. **Separate local proof from external state.** A checked-in mismatch can prove
-   `release_identity_drift` only when the claim and source describe the same meaning. A registry
+   release-identity drift only when the claim and source describe the same meaning. A registry
    version, store build, or deployed docs label is evidence only when directly queried for the same
    stream; otherwise report it unverified.
 4. **Apply repository version policy.** Use the stream's declared SemVer/calendar/build policy and
@@ -109,19 +109,19 @@ Never publish, upload, push, deploy, or mutate a portal or registry without expl
 Preserve the Apple-specific two-counter policy:
 
 1. **Find the source of truth.** Prefer the checked-in manifest. For Xcode/XcodeGen this is usually
-   `MARKETING_VERSION` (`CFBundleShortVersionString`) plus `CURRENT_PROJECT_VERSION`
-   (`CFBundleVersion`). Never edit a generated Xcode project file when a generator manifest owns it.
+   the marketing version key plus the project build number key.
+   Never edit a generated Xcode project file when a generator manifest owns it.
 2. **Keep the two counters distinct.** The marketing version is a SemVer product milestone; the
    project/build version is a monotonically increasing integer for each uploaded binary. Rebuilds
    and ordinary commits do not inherently change either.
    - Another candidate for the same unreleased product version: keep the marketing version and
-     increment only the build (`0.9.0 (72)` → `0.9.0 (73)`).
-   - A declared patch-only release: increment patch and build (`0.9.0 (72)` → `0.9.1 (73)`).
+     increment only the build (build 72 becomes build 73, same version).
+   - A declared patch-only release: increment patch and build (the patch number and the build both go up by one).
    - A backward-compatible feature milestone: increment minor, reset patch, and increment build.
    - A breaking or evidenced stable/public milestone: increment major according to repository
      policy; do not equate “uploaded” with “1.0”.
-3. **Derive the next build safely.** Use `max(local build, latest published build for every related
-   platform) + 1`. If App Store Connect/TestFlight cannot be queried, use the local build + 1 and
+3. **Derive the next build safely.** Take the higher of the local build and the latest published build on every related
+   platform, and add one. If App Store Connect/TestFlight cannot be queried, use the local build plus one and
    state `external build state unverified`; never claim the number is upload-safe.
 4. **Audit milestone drift.** Compare the current product with the commit where the marketing
    version last changed: elapsed releases, feature/fix scope, architecture, supported platforms,
@@ -133,15 +133,14 @@ Preserve the Apple-specific two-counter policy:
    every shippable target, run the repository's release preflight, and scan living docs/release
    notes for stale version claims.
 
-Report proven drift as `release_identity_drift`. Example: a product that remained `0.1.0` while
+Report proven drift as release-identity drift. Example: a product that stayed at version zero point one while
 moving from an initial shell through eight evidenced pre-1.0 milestone waves may warrant
-`0.9.0`; its next binary after build `71` is `0.9.0 (72)`. This is a worked application of the
-rules, not a universal eight-waves formula. Reserve `1.0.0` for the repository's evidenced stable
+version zero point nine; its next binary after build 71 is build 72 of that version. This is a worked application of the
+rules, not a universal eight-waves formula. Reserve version one for the repository's evidenced stable
 or public-release gate.
 
 ## Evidence-backed completion receipts
 
-<!-- evergreen-receipt-policy:start -->
 Before an external mutation, lock the target repository root, origin, branch, pre-mutation HEAD, and intended operation.
 A continuation like “ship” remains bound to that target.
 
@@ -162,9 +161,8 @@ A combined staging-and-commit call cannot prove the finalized index passed the g
 Receipt collection is supported on macOS and Linux; unsupported hosts fail before POSIX operations.
 Repositories with external clean/process filters, tracked submodules, split indexes, or assume-unchanged/skip-worktree index flags are refused rather than certified.
 A benchmark manifest is accepted only when its exact bytes match the captured HEAD.
-<!-- evergreen-receipt-policy:end -->
 
-Use the `evergreen receipt` subcommand, pointed at the repository path, for the local snapshot. Local Git state cannot verify external
+The full plugin records the local snapshot as a receipt. Local Git state cannot verify external
 publication; without direct authority, external release state remains unverified.
 
 The receipt is deterministic, read-only, and network-free. It reports local Git evidence and may
@@ -175,9 +173,9 @@ execution, artifact reverification, or detector quality.
 ## Two depths: flag vs winnow
 
 - **flag** (light, every turn) — falsification-biased: report the drift you can cite, move on.
-- **winnow** (strict, `/evergreen:winnow`, flourish's verify pass) — affirmative: walk *every*
+- **winnow** (strict, the winnow command, flourish's verify pass) — affirmative: walk *every*
   documented claim, leave each as **certified** (read doc + current code, they match — cite it),
-  **drift** (a finding — cite the code that makes it wrong), or **`unverified — <why>`** (a
+  **drift** (a finding — cite the code that makes it wrong), or **unverified, with the reason** (a
   behavioral claim the code can't settle — reported, not passed). Post-winnow silence = every claim
   certified, not "no lie found". `unverified` (this code, can't settle) ≠ `UNVERIFIABLE` (another
   system, dropped).
@@ -197,7 +195,7 @@ The outcomes are distinct. **complete and clean** has zero findings and zero unv
 **complete with findings** reports proven drift but remains advisory. **complete with unverified**
 finished the review but could not settle named claims, so it is not a clean certification.
 **inconclusive** means the audit itself did not complete or validate. Findings never fail CI;
-inconclusive fails by default. Only exact `fail_on_inconclusive: false` makes infrastructure
+inconclusive fails by default. Only an explicit opt-out from failing on inconclusive makes infrastructure
 advisory, and the rendered result must still say inconclusive.
 
 ## Prove by test (default for executable behavioral claims)
@@ -275,7 +273,7 @@ Each finding carries a severity, a rung, and a fix-or-flag call.
   a command may add a read where its verdict has an extra attack surface (flourish's craft trial
   runs five). The whole point is to kill the plausible-but-wrong flag, not to catch more.
 - **Rot lives in old comments, not new lines.** Read the changed file at HEAD, not just the diff's
-  `+` lines. Code moved under a stable doc = live rot (report); a doc wrong the day it was written =
+  added lines. Code moved under a stable doc = live rot (report); a doc wrong the day it was written =
   lower urgency (say which).
 - **Editing is not verification.** A touched-for-a-typo doc is not fresh. It clears only when read
   against the current code — both the passage and the code, not "looked plausible".
@@ -286,9 +284,9 @@ Each finding carries a severity, a rung, and a fix-or-flag call.
   time. Never gate either. Age is not drift.
 - **Silence the noise.** Generic symbol names (run, build), cross-repo paths, endpoint strings,
   third-party flags (Git's, Docker's), CSS custom properties — not your contracts. Don't re-raise
-  a flag rejected this session; honor a repo-local `.evergreen-ignore` (one glob/pattern per line —
+  a flag rejected this session; honor the repo's evergreen ignore list (one glob/pattern per line —
   the model reads and applies it; no automatic check). When the user rejects a flag, offer the one-line
-  `.evergreen-ignore` entry that keeps it dropped across sessions, not just this one.
+  ignore-list entry that keeps it dropped across sessions, not just this one.
 
 ## Fix vs flag
 
@@ -307,15 +305,15 @@ run falsifiable, and
 Point at the line; don't scold, pad, or rewrite. One-line read of what changed, one line per
 finding, one-line verdict. Exempt docs go on a trailing `left alone:` line, never as a finding or a suggested edit, not even an added note.
 
-Per finding: `[high|med|low] category rung  file:line — what's wrong (cite the code) → fix | flag`
+Per finding: severity (high, med or low), category, rung, file and line, what is wrong with the code cited, then fix or flag.
 
-~~~
-evergreen [light]: you renamed the `workers` flag to `concurrency`.
-  [high] in-docs-not-code contract  README line 42 — documents the `workers` flag; gone from the CLI source, line 30 → fix
-  [med]  in-docs-not-code contract  CLI guide line 8 — same dead flag → fix
-  left alone: ADR 3 names the `workers` flag — an ADR, frozen in time.
-docs otherwise match the code.
-~~~
+Example, after the workers flag was renamed to concurrency:
+
+- evergreen [light]: you renamed the workers flag to concurrency.
+- high, in-docs-not-code, contract: README line 42 documents the workers flag, now gone from the CLI source (line 30). Fix.
+- med, in-docs-not-code, contract: CLI guide line 8, the same dead flag. Fix.
+- left alone: ADR 3 names the workers flag; an ADR is frozen in time.
+- docs otherwise match the code.
 
 Surface still matches → one line: `evergreen [light]: docs still match`.
 
@@ -323,21 +321,21 @@ Surface still matches → one line: `evergreen [light]: docs still match`.
 
 The reflex is the *truth* axis. Three on-demand commands, same prove-or-drop creed:
 
-- **`/evergreen:flourish <file>` — craft.** The sanctioned prose-rewrite exception (explicit request
+- **The flourish command, given a file — craft.** The sanctioned prose-rewrite exception (explicit request
   only): restructure an accurate-but-ugly doc toward `skills/evergreen/references/readme-style.md`,
   then run the freshness ladder on the rewrite — on a different provider — so nothing ships the
   code can't back. "Why" derived
   from code by default; the manual option markers it; a rationale with no code trace is markered, never
   invented. Flourish is **content-conserving**: it rearranges and rehomes, it never shrinks the
-  truth — demote means move verbatim into `<details>` or a linked file, every cut is named on a
+  truth — demote means move verbatim into a collapsed details block or a linked file, every cut is named on a
   ledger with its destination, and sole-copy reference material is never deleted
   (`hard-goals/flourish.md` makes each of those binary).
-- **`/evergreen:cultivate` — hygiene.** Repo tidiness: files nothing references, local-only leaks,
+- **The cultivate command — hygiene.** Repo tidiness: files nothing references, local-only leaks,
   gitignore gaps, misplaced cross-repo artifacts, and the repo's own exposure (public when something
   in it assumes private — checked against the Git host, never the prose). Reference graph first (on disk, not
   the index; an empty search is not "clean"). Every verdict from **executed** evidence — index, prose,
   and recall are not proof. Proposes untrack/ignore/delete, never auto, never "clean"; a file whose
-  reachability this repo can't settle is `unsettled — <what would settle it>`, reported and never
+  reachability this repo can't settle is unsettled, naming what would settle it, reported and never
   acted on, because zero search hits is a fact and "unreachable" is a claim drawn from it. A commit-time
   guard check backstops it. The guard inspects the finalized staged index on commit-only calls and
   blocks known leaked-private-value/slop paths, while deletion-only cleanup remains allowed. If one
