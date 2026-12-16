@@ -1275,7 +1275,7 @@ has "$(printf '%s' "$(guard_payload "sh -c 'git tag evergreen--v9.9.9'")" | PATH
   "certification records committed at HEAD" \
   "release gate: degraded path catches a wrapped tag creation"
 
-# Release CI must gate the complete trust and host surface on both supported OS families.
+# Release CI must gate the complete trust and host surface on Linux; macOS runs by hand.
 workflow="$(cat "$ROOT/.github/workflows/test.yml")"
 for token in \
   "ubuntu-latest" \
@@ -1287,6 +1287,10 @@ for token in \
   "eval/bench/run_bench.py --selftest"; do
   has "$workflow" "$token" "CI gates release surface: $token"
 done
+macos_lines="$(printf '%s\n' "$workflow" | grep -F 'macos-latest')"
+[ -z "$(printf '%s\n' "$macos_lines" | grep -vF "github.event_name == 'workflow_dispatch' &&")" ] \
+  && ok "CI uses GitHub's Macs only when started by hand" \
+  || no "CI uses GitHub's Macs only when started by hand"
 
 # --- companion python selftests (comment renderer + benchmark scorer) ---
 python3 "$ROOT/ci/pr_comment.py" --selftest >/dev/null 2>&1 && ok "ci/pr_comment.py --selftest" || no "ci/pr_comment.py --selftest"

@@ -1,9 +1,10 @@
 name: test
 on:
   # Branch pushes are covered by their pull_request run; an unfiltered `push`
-  # ran every PR commit twice, and each run carries two macOS legs billed ~10x
-  # Linux (62 macOS minutes in one day, 2026-09-02). main and tags still run on
-  # push, so both OS families keep gating every merge and every release.
+  # ran every PR commit twice. main and tags still run on push, on Linux.
+  # The macOS legs run only when started by hand (workflow_dispatch): when GitHub
+  # has no free Mac, the job is cancelled after 15 minutes and the run is marked
+  # failed. `bash tests/all.sh` on a Mac covers the same suites before a release.
   push:
     branches: [main]
     tags: ["**"]
@@ -53,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -84,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
