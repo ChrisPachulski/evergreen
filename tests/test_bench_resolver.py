@@ -398,6 +398,11 @@ class RouteScreenV3Tests(unittest.TestCase):
              ok(non_bool_uncertain), "jury", "screen-invalid-or-abstained"),
             ("malformed value: uncertainty_reason absent",
              ok(missing_uncertainty_reason), "jury", "screen-invalid-or-abstained"),
+            *((f"malformed value: {field} is {value!r}",
+               ok({**screen_verdict("consistent"), field: value}),
+               "jury", "screen-invalid-or-abstained")
+              for field in ("verdict", "proof", "category")
+              for value in (["consistent"], {"value": "direct"}, 5, True)),
             ("stage abstention",
              {"status": "abstain", "value": None}, "jury", "screen-invalid-or-abstained"),
         )

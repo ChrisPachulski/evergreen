@@ -90,11 +90,17 @@ def resolve_v1(stages):
     }
 
 
+def in_menu(value, menu):
+    """Menu membership for a parsed JSON value; an array or object is off the menu, not a crash."""
+    return (value is None or isinstance(value, str)) and value in menu
+
+
 def _proof_record(value, role=None):
     if not isinstance(value, dict):
         return None
-    if (value.get("verdict") not in V2_VERDICTS or value.get("proof") not in PROOFS or
-            "category" not in value or value.get("category") not in V2_CATEGORIES):
+    if (not in_menu(value.get("verdict"), V2_VERDICTS) or
+            not in_menu(value.get("proof"), PROOFS) or
+            "category" not in value or not in_menu(value.get("category"), V2_CATEGORIES)):
         return None
     if any(not isinstance(value.get(field), str) or not value[field].strip()
            for field in ("claim", "evidence")):

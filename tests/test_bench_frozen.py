@@ -9,6 +9,8 @@ from unittest import mock
 
 from eval.bench import frozen_run
 
+CLI_VERSION = "codex-cli 0.144.1"
+
 
 class FrozenRunSafetyTests(unittest.TestCase):
     def setUp(self):
@@ -277,6 +279,33 @@ class FrozenRunSafetyTests(unittest.TestCase):
                 frozen_run.validate_locations(repo, Path("archive"))
             with self.assertRaisesRegex(ValueError, "outside"):
                 frozen_run.validate_locations(repo, repo / "archive")
+
+    def test_archive_location_follows_symlinks_and_accepts_a_sibling(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo = root / "repo"
+            (repo / "eval").mkdir(parents=True)
+            (root / "repo-archive").mkdir()
+            (root / "link").symlink_to(repo / "eval", target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                frozen_run.validate_locations(repo, root / "link" / "archive")
+            for outside in (root / "repo-archive", root / "absent" / "archive"):
+                with self.subTest(outside=outside.name):
+                    self.assertIsNone(frozen_run.validate_locations(repo, outside))
+
+    def test_archive_inside_the_repository_is_refused_in_any_letter_case(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo = root / "repo"
+            (repo / "eval").mkdir(parents=True)
+            if not (root / "REPO").exists():
+                self.skipTest("case-sensitive volume: a different-case path is another directory")
+            for archive in (
+                root / "REPO", root / "REPO" / "archive", root / "Repo" / "EVAL" / "out" / "archive",
+            ):
+                with self.subTest(archive=archive.relative_to(root)), \
+                     self.assertRaisesRegex(ValueError, "outside"):
+                    frozen_run.validate_locations(repo, archive)
 
     def test_remote_must_contain_exact_commit_as_a_ref_tip(self):
         self.assertIsNone(frozen_run.require_pushed("a" * 40, f"{'a' * 40}\trefs/heads/main\n"))
@@ -585,7 +614,9 @@ class FrozenRunMainTests(unittest.TestCase):
     def test_main_wires_preflight_handshake_restore_monitor_and_global_lock(self):
         commit = "a" * 40
         identity = {"commit": commit, "tree": "t", "dirty": False}
-        metadata = {"git": identity, "settings": {"concurrency": 4}}
+        metadata = {
+            "git": identity, "cli_version": CLI_VERSION, "settings": {"concurrency": 4},
+        }
         process = SimpleNamespace(returncode=0)
         lock = mock.Mock()
         with tempfile.TemporaryDirectory() as directory:
@@ -649,6 +680,83 @@ class FrozenRunMainTests(unittest.TestCase):
         self.assertEqual(monitor.call_args.kwargs["expected_metadata"], metadata)
         lock.close.assert_called_once_with()
 
+    def launch(self, root, metadata, extra=(), environ=None, policy=None):
+        """Run main() to its stubbed spawn; return the Popen stub, archive path, and refusal."""
+        repo = root / "repo"
+        here = repo / "eval" / "bench"
+        here.mkdir(parents=True)
+        (repo / ".git").mkdir()
+        dataset = here / "one.jsonl"
+        dataset.write_text("fixture")
+        archive = root / "archive"
+        run_policy = mock.Mock(return_value=policy) if policy else frozen_run.run_policy
+        with mock.patch.object(frozen_run, "REPO", repo), \
+             mock.patch.object(frozen_run, "HERE", here), \
+             mock.patch.object(frozen_run, "git_identity", return_value=metadata["git"]), \
+             mock.patch.object(frozen_run, "artifact_metadata", return_value=metadata), \
+             mock.patch.object(frozen_run, "load_dataset", return_value=(b"fixture", [
+                 {"language": "python"}
+             ])), \
+             mock.patch.object(frozen_run, "run_policy", run_policy), \
+             mock.patch.object(frozen_run, "_remote_refs", return_value=(
+                 f"{metadata['git']['commit']}\trefs/heads/main\n"
+             )), \
+             mock.patch.object(frozen_run, "acquire_lock", return_value=mock.Mock()), \
+             mock.patch.object(frozen_run, "prepare_output"), \
+             mock.patch.object(frozen_run.subprocess, "Popen") as popen, \
+             mock.patch.object(frozen_run, "monitor_process", return_value=0), \
+             mock.patch.object(frozen_run.shutil, "disk_usage", return_value=(
+                 SimpleNamespace(free=20 * 1024 ** 3)
+             )), \
+             mock.patch.dict(os.environ, environ or {}):
+            try:
+                frozen_run.main([
+                    "--dataset", str(dataset), "--archive-dir", str(archive), *extra,
+                ])
+            except ValueError as error:
+                return popen, archive, str(error)
+        return popen, archive, None
+
+    def test_missing_cli_version_fails_before_spawn(self):
+        identity = {"commit": "a" * 40, "tree": "t", "dirty": False}
+        versions = {"missing": {}, **{
+            repr(value): {"cli_version": value} for value in (None, "", "  ", "unavailable")
+        }}
+        for name, version in versions.items():
+            with self.subTest(cli_version=name), tempfile.TemporaryDirectory() as directory:
+                popen, archive, error = self.launch(
+                    Path(directory), {"git": identity, "settings": {}, **version},
+                )
+                self.assertRegex(error or "", "CLI version")
+                popen.assert_not_called()
+                self.assertFalse(archive.exists())
+
+    def test_inherited_ceiling_never_reaches_a_v1_or_v2_child(self):
+        metadata = {
+            "git": {"commit": "a" * 40, "tree": "t", "dirty": False},
+            "cli_version": CLI_VERSION, "settings": {},
+        }
+        inherited = {"EVAL_MAX_PROVIDER_ATTEMPTS": "4"}
+        v2_policy = {
+            "resolver": "v2", "context_protocol": "none", "split_manifest_sha256": "1" * 64,
+            "split": "dev", "selection_receipt_sha256": "2" * 64,
+            "_validated_dataset_sha256": None,
+        }
+        for resolver, extra, policy, ceiling in (
+            ("v1", [], None, None),
+            ("v2", [], v2_policy, None),
+            ("v3", ["--max-provider-attempts", "50"], None, "50"),
+        ):
+            with self.subTest(resolver=resolver), tempfile.TemporaryDirectory() as directory:
+                popen, _archive, error = self.launch(
+                    Path(directory), metadata, ["--resolver", resolver, *extra],
+                    environ=inherited, policy=policy,
+                )
+                self.assertIsNone(error)
+                environment = popen.call_args.kwargs["env"]
+                self.assertEqual(environment["EVAL_RESOLVER"], resolver)
+                self.assertEqual(environment.get("EVAL_MAX_PROVIDER_ATTEMPTS"), ceiling)
+
     def test_v3_launch_without_ceiling_fails_before_spawn(self):
         commit = "a" * 40
         identity = {"commit": commit, "tree": "t", "dirty": False}
@@ -681,7 +789,10 @@ class FrozenRunMainTests(unittest.TestCase):
     def test_main_wires_v3_ceiling_into_settings_metadata_and_environment(self):
         commit = "a" * 40
         identity = {"commit": commit, "tree": "t", "dirty": False}
-        metadata = {"git": identity, "settings": {"concurrency": 4, "max_provider_attempts": 50}}
+        metadata = {
+            "git": identity, "cli_version": CLI_VERSION,
+            "settings": {"concurrency": 4, "max_provider_attempts": 50},
+        }
         process = SimpleNamespace(returncode=0)
         lock = mock.Mock()
         with tempfile.TemporaryDirectory() as directory:
@@ -727,7 +838,10 @@ class FrozenRunMainTests(unittest.TestCase):
     def test_peer_main_spawns_single_pass_runner_with_matching_settings_and_two_secrets(self):
         commit = "a" * 40
         identity = {"commit": commit, "tree": "t", "dirty": False}
-        metadata = {"git": identity, "settings": {"peer_id": "direct-baseline"}}
+        metadata = {
+            "git": identity, "cli_version": CLI_VERSION,
+            "settings": {"peer_id": "direct-baseline"},
+        }
         process = SimpleNamespace(returncode=0)
         lock = mock.Mock()
         row = {
@@ -860,7 +974,9 @@ class FrozenRunArchiveDefaultTests(unittest.TestCase):
     def test_main_uses_work_dir_default_when_archive_dir_omitted(self):
         commit = "a" * 40
         identity = {"commit": commit, "tree": "t", "dirty": False}
-        metadata = {"git": identity, "settings": {"concurrency": 4}}
+        metadata = {
+            "git": identity, "cli_version": CLI_VERSION, "settings": {"concurrency": 4},
+        }
         process = SimpleNamespace(returncode=0)
         lock = mock.Mock()
         with tempfile.TemporaryDirectory() as directory:
@@ -915,7 +1031,9 @@ class FrozenRunArchiveDefaultTests(unittest.TestCase):
     def test_main_prefers_explicit_archive_dir_over_work_dir_default(self):
         commit = "a" * 40
         identity = {"commit": commit, "tree": "t", "dirty": False}
-        metadata = {"git": identity, "settings": {"concurrency": 4}}
+        metadata = {
+            "git": identity, "cli_version": CLI_VERSION, "settings": {"concurrency": 4},
+        }
         process = SimpleNamespace(returncode=0)
         lock = mock.Mock()
         with tempfile.TemporaryDirectory() as directory:
