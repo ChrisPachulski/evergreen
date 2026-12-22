@@ -119,7 +119,12 @@ def run_judge(args):
         print(f"evergreen: judge requires Python 3.11 or later ({error_display(error)})", file=sys.stderr)
         return 2
 
-    repo = Path(args.repo).expanduser()
+    try:
+        repo = Path(args.repo).expanduser()
+        subject = Path(args.doc if args.inventory is None else args.inventory).expanduser()
+    except (OSError, RuntimeError) as error:
+        print(f"evergreen: {error_display(error)}", file=sys.stderr)
+        return 2
     if not repo.is_dir():
         print(f"evergreen: repository must be a directory: {error_display(repo)}", file=sys.stderr)
         return 2
@@ -152,7 +157,6 @@ def run_judge(args):
             file=sys.stderr,
         )
         return 2
-    subject = Path(args.doc if args.inventory is None else args.inventory).expanduser()
     limit = MAX_JUDGE_BYTES if args.inventory is None else MAX_JUDGE_INVENTORY_BYTES
     # The subject is read through the same bounded read the packed evidence gets: a document
     # that grows or is swapped between the argument check and the read must fail closed, not
@@ -282,7 +286,11 @@ def print_judge(report, as_json):
 
 
 def run_impact(args):
-    repo = Path(args.repo).expanduser()
+    try:
+        repo = Path(args.repo).expanduser()
+    except (OSError, RuntimeError) as error:
+        print(f"evergreen: {error_display(error)}", file=sys.stderr)
+        return 2
     if not repo.is_dir():
         print(f"evergreen: repository must be a directory: {error_display(repo)}", file=sys.stderr)
         return 2
@@ -317,7 +325,11 @@ def run_impact(args):
 
 def run_till(args):
     from evergreen.till import till
-    repo = Path(args.repo).expanduser()
+    try:
+        repo = Path(args.repo).expanduser()
+    except (OSError, RuntimeError) as error:
+        print(f"evergreen: {error_display(error)}", file=sys.stderr)
+        return 2
     if not repo.is_dir():
         print(f"evergreen: repository must be a directory: {error_display(repo)}", file=sys.stderr)
         return 2

@@ -259,6 +259,69 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual([item.path for item in report.candidates], ["man/small.Rd", "R/config.R"])
         self.assertIn(namespace, inventory.warnings)
 
+    def make_roxygen_repo(self, extra=()):
+        files = {
+            "R/config.R": "load_cfg <- function(path) path\n",
+            "man/a.Rd": "\\link{load_cfg}\n",
+            "man/b.Rd": "\\link{load_cfg}\n".ljust(40),
+            "man/c.Rd": "\\link{load_cfg}\n",
+            **dict(extra),
+        }
+        for name, text in files.items():
+            (self.repo / name).parent.mkdir(exist_ok=True)
+            (self.repo / name).write_text(text)
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
+
+    def test_the_roxygen_search_warns_when_its_share_of_the_byte_budget_runs_out(self):
+        from evergreen import impact as module
+
+        # a.Rd and c.Rd are 16 bytes each, b.Rd is 40, the living doc is 10.
+        self.make_roxygen_repo({"README.md": "`nothing`\n"})
+        cases = (
+            (10, [], True),                                       # the living doc spent it all
+            (26, ["man/a.Rd"], True),                             # a.Rd spends the rest
+            (42, ["man/a.Rd", "man/c.Rd"], True),                 # b.Rd does not fit, c.Rd does
+            (82, ["man/a.Rd", "man/b.Rd", "man/c.Rd"], False),    # an exact fit skips nothing
+        )
+        for limit, found, truncated in cases:
+            with self.subTest(limit=limit), \
+                 mock.patch.object(module, "MAX_DOC_SEARCH_BYTES", limit):
+                report = module.impact(self.repo, ["R/config.R"], [])
+
+                self.assertEqual(
+                    [item.path for item in report.candidates], [*found, "R/config.R"]
+                )
+                self.assertEqual(report.warnings, (
+                    f"roxygen search truncated (maximum {limit} bytes, shared with living docs)",
+                ) if truncated else ())
+
+    def test_a_spent_byte_budget_with_no_roxygen_file_left_to_read_is_not_a_warning(self):
+        from evergreen import impact as module
+
+        (self.repo / "R").mkdir()
+        (self.repo / "R/config.R").write_text("load_cfg <- function(path) path\n")
+        (self.repo / "README.md").write_text("`nothing`\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
+
+        with mock.patch.object(module, "MAX_DOC_SEARCH_BYTES", 10):
+            report = module.impact(self.repo, ["R/config.R"], [])
+
+        self.assertEqual(report.warnings, ())
+
+    def test_a_truncated_roxygen_file_listing_is_a_warning(self):
+        from evergreen import impact as module
+
+        self.make_roxygen_repo()
+
+        with mock.patch.object(module, "MAX_DOC_LIST_BYTES", 8):
+            report = module.impact(self.repo, ["R/config.R"], [])
+
+        self.assertEqual(report.warnings, (
+            "roxygen file listing truncated (maximum 8 path bytes or 3 seconds)",
+        ))
+
     def test_contract_symbol_scan_returns_truncation_metadata(self):
         from evergreen import impact as module
 
@@ -1240,6 +1303,53 @@ class DeclarationScanTests(unittest.TestCase):
             ("class", "Store"), ("func", "shared"), ("func", "make"), ("var", "standard"),
             ("let", "instance"), ("func", "run"), ("func", "bump"), ("enum", "Tree"),
         ])])
+
+    def test_swift_modifiers_may_precede_or_follow_the_access_word(self):
+        members = (
+            b"    static public func shared() -> Store { Store() }\n"
+            b"    public private(set) var count = 0\n"
+            b"    private(set) public var total = 0\n"
+            b"    public fileprivate(set) var size = 0\n"
+            b"    public internal(set) var width = 0\n"
+            b"    private(set) var unmarked = 0\n"
+            b"    public lazy var cache: Int = {\n"
+            b"        let seed = 1\n"
+            b"        return seed\n"
+            b"    }()\n"
+            b"    public weak var delegate: Delegate?\n"
+            b"    class public func build() -> Store { Store() }\n"
+        )
+        listed = [
+            ("func", "shared"), ("var", "count"), ("var", "total"), ("var", "size"),
+            ("var", "width"), ("var", "unmarked"), ("var", "cache"), ("var", "delegate"),
+            ("func", "build"),
+        ]
+
+        self.assert_declares(".swift", [
+            (b"final public class Store {\n" + members + b"}\n", [("class", "Store"), *listed]),
+            (members, listed),
+            # A private type hides its members however they are marked.
+            (b"final private class Vault {\n" + members + b"}\n", []),
+        ])
+
+    def test_swift_access_is_read_from_the_access_word_alone(self):
+        self.assert_declares(".swift", [
+            (b"static private func hidden() {}\n", []),
+            (b"lazy fileprivate var hidden = 1\n", []),
+            (b"fileprivate private(set) var hidden = 1\n", []),
+            # Neither a setter restriction nor `static` publishes an underscored name.
+            (b"private(set) var _count = 0\nstatic var _shared = 0\n", []),
+            (b"static public var _shared = 0\n", [("var", "_shared")]),
+        ])
+
+    def test_swift_operators_and_subscripts_never_name_a_keyword(self):
+        self.assert_declares(".swift", [
+            (b"static public func == (lhs: A, rhs: A) -> Bool { true }\n", []),
+            (b"public class func + (lhs: A, rhs: A) -> A { lhs }\n", []),
+            (b"public class subscript(index: Int) -> Int { index }\n", []),
+            # Contextual keywords are legal names.
+            (b"class open {\n}\nlet actor = 1\n", [("class", "open"), ("let", "actor")]),
+        ])
 
     def test_script_locals_inside_an_iife_or_a_callback_are_not_public(self):
         iife = (
