@@ -1557,6 +1557,68 @@ class ScoringTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "empty"):
                 runner.subset_rows(rows, ids_path)
 
+    def transcript(self, *cells):
+        """Completed rows from (label, verdict, count) cells."""
+        return [
+            {"id": f"{label}-{verdict}-{index}", "language": "python", "label": label,
+             "category": "direct-mismatch" if label == "inconsistent" else None,
+             "got": {"final_status": "complete", "final_verdict": verdict}}
+            for label, verdict, count in cells for index in range(count)
+        ]
+
+    def test_zero_flags_score_zero_precision_and_fail_a_precision_gate(self):
+        from eval.bench import report
+
+        rows = self.transcript(("inconsistent", "consistent", 25),
+                               ("consistent", "consistent", 25))
+        result = metrics.score(metrics.rows_from_transcript(rows))
+        self.assertTrue(result["metrics_available"])
+        self.assertEqual((result["tp"], result["fp"]), (0, 0))
+        self.assertEqual((result["precision"], result["recall"], result["f1"]), (0.0, 0.0, 0.0))
+
+        empty = hashlib.sha256(b"").hexdigest()
+        document = {
+            "schema_version": 1,
+            "metadata": {
+                "dataset": {"path": "eval/bench/input.jsonl", "sha256": "1" * 64},
+                "provider": "codex",
+                "skill": {"path": "skills/evergreen/SKILL.md", "sha256": "2" * 64},
+                "judge": {"path": "eval/bench/run_bench.py", "sha256": "3" * 64,
+                          "files": [{"path": "eval/bench/run_bench.py", "sha256": "4" * 64}]},
+                "git": {"commit": "5" * 40, "tree": "6" * 40, "dirty": False,
+                        "status_sha256": empty, "diff_sha256": empty,
+                        "untracked_sha256": empty},
+                "cli_version": "codex-cli 0.0.0",
+                "settings": {"provider": "codex", "models": {"strong": "m", "cheap": "m"},
+                             "concurrency": 1},
+            },
+            "timing": {"started_at": "2026-07-12T20:00:00Z", "elapsed_seconds": 1.0},
+            "rows": rows,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "artifact.json"
+            path.write_text(json.dumps(document))
+            markdown = Path(tmp) / "report.md"
+            command = [str(path), "--markdown", str(markdown), "--require-language", "python"]
+            with redirect_stdout(StringIO()):
+                ungated = report.main(command)
+                gated = report.main([*command, "--precision-threshold", "0.9"])
+            text = markdown.read_text()
+
+        self.assertEqual((ungated, gated), (0, 2))
+        self.assertIn("Publication status: **FAIL**", text)
+        self.assertIn("| precision | 90.0% | 0.000 | FAIL |", text)
+
+    def test_only_false_alarms_have_zero_median_precision_at_both_splits(self):
+        rows = metrics.rows_from_transcript(self.transcript(
+            ("inconsistent", "consistent", 10), ("consistent", "consistent", 99),
+            ("consistent", "inconsistent", 1),
+        ))
+        self.assertEqual(metrics.score(rows)["precision"], 0.0)
+        for pos_frac in (0.10, 0.50):
+            with self.subTest(pos_frac=pos_frac):
+                self.assertEqual(metrics.split_metrics(rows, pos_frac)["precision"], 0.0)
+
     def test_transcript_preserves_v2_semantic_status_and_infers_legacy_decisions(self):
         transcript = [
             {"id": "a", "language": "python", "label": "inconsistent",

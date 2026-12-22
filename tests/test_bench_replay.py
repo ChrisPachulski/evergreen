@@ -2,6 +2,8 @@ import copy
 import hashlib
 import json
 import tempfile
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import unittest
 from unittest import mock
@@ -70,6 +72,61 @@ class ReplayTests(unittest.TestCase):
             row["got"][field] = value
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
                 replay_rows([row], "v1", expect_stored=True)
+
+    def test_v1_trial_abstentions_replay_with_their_stored_reason(self):
+        timeout = {"status": "abstain", "reason": "timeout"}
+        malformed = ok({"bogus": True})
+        tied = stages()["prongs"]
+        for prong in tied[1:]:
+            prong["value"]["verdict"] = "inconsistent"
+        cases = {
+            "snap": {"snap": timeout},
+            "snap-malformed": {"snap": malformed},
+            "challenge": {"challenge": timeout},
+            "prongs": {"prongs": [timeout, *stages()["prongs"][1:]]},
+            "escalated": {"prongs": tied, "prongs_escalated": [malformed] * 3},
+            "blindspot": {"blindspot": timeout},
+            "synthesis": {"blindspot": ok({"missed_angle": "edge"}), "synthesis": timeout},
+            "synthesis-malformed": {
+                "blindspot": ok({"missed_angle": "edge"}), "synthesis": malformed,
+            },
+        }
+        for name, overrides in cases.items():
+            responses = {**stages(), **overrides}
+            row = source_row("org/repo/f#1")
+            row["got"] = trial.judge(
+                row, {"strong": "s", "cheap": "c", "resolver": "v1"},
+                run_test=lambda stage, *_args: responses[stage],
+            )
+            with self.subTest(name=name):
+                self.assertEqual(row["got"]["final_status"], "abstain")
+                self.assertEqual(replay_rows([row], "v1", expect_stored=True), [row])
+
+    def replay_output(self, rows, *flags):
+        from eval.bench import replay
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "artifact.json"
+            path.write_text(json.dumps({"schema_version": 1, "rows": rows}))
+            output = StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(replay.main([str(path), "--resolver", "v1", *flags]), 0)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertIn(f"artifact sha256: {digest}", output.getvalue())
+        return output.getvalue()
+
+    def test_cli_claims_parity_only_when_stored_decisions_were_compared(self):
+        compared = self.replay_output([self.row()], "--expect-stored")
+        self.assertIn("v1 parity: 1 completed rows reproduced; 0 differences", compared)
+
+        for stored in ("consistent", "inconsistent"):
+            with self.subTest(stored=stored):
+                replayed = self.replay_output([self.row(stored)])
+                self.assertNotIn("parity", replayed)
+                self.assertNotIn("differences", replayed)
+                self.assertIn("1 row replayed", replayed)
+                self.assertIn("not compared with the stored decisions", replayed)
+                self.assertIn("--expect-stored", replayed)
 
     def test_v2_expect_stored_preserves_early_snap_abstention(self):
         reason = "snap response is missing required fields"

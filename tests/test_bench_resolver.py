@@ -85,6 +85,34 @@ class ResolverV1Tests(unittest.TestCase):
             "one or more prong responses are missing required fields",
         )
 
+    def test_terminal_stage_abstention_reason_is_preserved(self):
+        for stage in ("snap", "challenge", "blindspot", "synthesis"):
+            stages = self.unanimous()
+            if stage == "synthesis":
+                stages["blindspot"] = ok({"missed_angle": "edge"})
+            stages[stage] = {"status": "abstain", "reason": f"{stage} provider timeout"}
+            with self.subTest(stage=stage):
+                result = resolve_v1(stages)
+                self.assertEqual((result["final_status"], result["why"]),
+                                 ("abstain", f"{stage} provider timeout"))
+
+    def test_prong_abstentions_keep_aggregate_reasons(self):
+        timeout = {"status": "abstain", "reason": "provider timeout"}
+        for name, reason in (
+            ("prongs", "one or more prong responses are missing required fields"),
+            ("prongs_escalated",
+             "one or more escalated prong responses are missing required fields"),
+        ):
+            stages = self.unanimous()
+            stages[name] = [timeout, *stages["prongs"][1:]]
+            with self.subTest(name=name):
+                self.assertEqual(resolve_v1(stages)["why"], reason)
+
+    def test_record_without_a_stored_reason_keeps_generic_reason(self):
+        stages = self.unanimous()
+        del stages["blindspot"]
+        self.assertEqual(resolve_v1(stages)["why"], "trial record is incomplete")
+
     def test_dispatch_rejects_unknown_resolver(self):
         self.assertEqual(resolve(self.unanimous(), "v1")["final_verdict"], "consistent")
         with self.assertRaisesRegex(ValueError, "resolver"):

@@ -278,7 +278,8 @@ class PublicationTests(unittest.TestCase):
         report_path.write_text(report.render_markdown([source], ["rust"], 0.99))
         return source, digest, report_path
 
-    def make_git_publication(self, base):
+    def make_git_publication(self, base, language="rust"):
+        """Export a one-row publication; language None leaves the optional key out."""
         repo = base / "repo"
         repo.mkdir()
         subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -286,8 +287,11 @@ class PublicationTests(unittest.TestCase):
                        check=True)
         subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
 
-        source_row = private_row()
+        source_row = private_row(language=language)
         source_row.pop("unexpected_source_field")
+        if language is None:
+            del source_row["language"]
+        required = [language or "unknown"]
         dataset_row = {key: value for key, value in source_row.items() if key != "got"}
         dataset_path = repo / "eval/bench/input.jsonl"
         dataset_path.parent.mkdir(parents=True)
@@ -319,9 +323,9 @@ class PublicationTests(unittest.TestCase):
         source.write_bytes(publication.canonical_bytes(document))
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
         report_path = repo / "eval/bench/results-0.4.0.md"
-        report_path.write_text(report.render_markdown([source], ["rust"], 0.99))
+        report_path.write_text(report.render_markdown([source], required, 0.99))
         manifest_path = publication.export_publication(
-            [(digest, source)], repo / "eval/bench/public/0.4.0", "0.4.0", ["rust"],
+            [(digest, source)], repo / "eval/bench/public/0.4.0", "0.4.0", required,
             0.99, report_path, repo,
         )
         return repo, manifest_path, report_path
@@ -454,6 +458,32 @@ class PublicationTests(unittest.TestCase):
             manifest_path.write_bytes(publication.canonical_bytes(manifest))
 
             with self.assertRaisesRegex(ValueError, "public artifact projection"):
+                publication.verify_publication(manifest_path, repo, report_path)
+
+    def test_verify_defaults_a_dataset_language_the_same_way_export_does(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo, manifest_path, report_path = self.make_git_publication(
+                Path(directory), language=None,
+            )
+            dataset = json.loads((repo / "eval/bench/input.jsonl").read_text())
+            self.assertNotIn("language", dataset)
+            self.assertEqual(
+                len(publication.verify_publication(manifest_path, repo, report_path)), 1
+            )
+
+            # The default is a value to match, not a wildcard for any published language.
+            manifest = json.loads(manifest_path.read_text())
+            entry = manifest["artifacts"][0]
+            public_path = repo / entry["path"]
+            value = json.loads(public_path.read_text())
+            value["rows"][0]["language"] = "rust"
+            public_path.write_bytes(publication.canonical_bytes(value))
+            entry["language"] = "rust"
+            entry["bytes"] = public_path.stat().st_size
+            entry["sha256"] = hashlib.sha256(public_path.read_bytes()).hexdigest()
+            manifest["publication"]["required_languages"] = ["rust"]
+            manifest_path.write_bytes(publication.canonical_bytes(manifest))
+            with self.assertRaisesRegex(ValueError, "does not match declared dataset"):
                 publication.verify_publication(manifest_path, repo, report_path)
 
     def test_verify_rejects_rehashed_extras_at_every_public_envelope_level(self):

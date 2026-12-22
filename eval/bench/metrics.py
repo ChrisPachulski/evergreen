@@ -77,7 +77,8 @@ def score(rows):
         any(r["label"] == "consistent" for r in core)
     if metrics_available:
         n = len(core)
-        precision = tp / (tp + fp) if (tp + fp) else 1.0
+        # No flags means no true positive: 0.0, so a silent system cannot clear a precision gate.
+        precision = tp / (tp + fp) if (tp + fp) else 0.0
         recall = tp / (tp + fn) if (tp + fn) else 1.0
         f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
         specificity = tn / (tn + fp)

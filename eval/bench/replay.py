@@ -224,8 +224,13 @@ def _replay_main(argv):
     replayed = replay_rows(rows, args.resolver, expect_stored=args.expect_stored)
     completed = sum(row["got"]["final_status"] == "complete" for row in replayed)
     abstained = len(replayed) - completed
-    print(f"{args.resolver} parity: {completed} completed rows reproduced; 0 differences; "
-          f"{abstained} stored abstention{'s' if abstained != 1 else ''} preserved")
+    if args.expect_stored:  # replay_rows raised on any difference, so reaching here is parity.
+        print(f"{args.resolver} parity: {completed} completed rows reproduced; 0 differences; "
+              f"{abstained} stored abstention{'s' if abstained != 1 else ''} preserved")
+    else:
+        print(f"{args.resolver} replay: {len(replayed)} row{'s' if len(replayed) != 1 else ''} "
+              f"replayed ({completed} completed, {abstained} abstained); not compared with the "
+              "stored decisions (pass --expect-stored to compare)")
     print("artifact sha256: " + ",".join(hashes))
     if args.compare_snap:
         for language in sorted({row.get("language", "unknown") for row in rows}):

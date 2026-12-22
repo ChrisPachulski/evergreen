@@ -457,9 +457,11 @@ python3 eval/bench/replay.py <trial-artifact.json> \
   --resolver v1 --expect-stored --compare-snap
 ```
 
-Successful replay output contains artifact hashes and parity counts; with `--compare-snap` it also
-prints per-language v1/snap precision, recall, and F1. Successful output does not print pair text or
-free-form model reasoning; a parity failure can include mismatched decision fields for diagnosis.
+Successful `--expect-stored` output contains artifact hashes and parity counts; without that flag
+replay prints the hashes and row counts and says the stored decisions were not compared. With
+`--compare-snap` it also prints per-language v1/snap precision, recall, and F1. Successful output
+does not print pair text or free-form model reasoning; a parity failure can include mismatched
+decision fields for diagnosis.
 
 The Evergreen 0.4.0 execution record stores one clean implementation commit and tree in every compatible
 artifact, together with provider `codex`, Codex CLI `0.144.1`, strong and cheap model

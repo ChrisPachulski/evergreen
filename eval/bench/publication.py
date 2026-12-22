@@ -839,8 +839,10 @@ def verify_publication(manifest_path, repo, report_path):
             raise ValueError("public artifact does not cover the declared dataset")
         for row in rows:
             source = expected.get(row["id"])
-            if source is None or any(row[key] != source[key] for key in
-                                     ("language", "label", "category")):
+            # Dataset rows may omit language; project_row published those as "unknown".
+            if (source is None or
+                    row.get("language", "unknown") != source.get("language", "unknown") or
+                    any(row[key] != source[key] for key in ("label", "category"))):
                 raise ValueError("public artifact row does not match declared dataset")
 
     metadata = snapshots[0]["metadata"]
