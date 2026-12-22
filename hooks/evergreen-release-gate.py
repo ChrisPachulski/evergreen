@@ -25,6 +25,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 
 RECORD_DIR = "eval/certifications"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -33,8 +34,10 @@ JUDGE_COUNT_KEYS = ("docs", "certified", "drift", "unverified")
 
 
 def _git(repo: str, *args: str) -> "tuple[int, str]":
+    # Bytes that are not UTF-8 (a path name, a broken record) survive as lone surrogates instead of
+    # ending the gate in a traceback; `_parse_record` refuses a record that carries any.
     completed = subprocess.run(
-        ["git", "-C", repo, *args], capture_output=True, text=True,
+        ["git", "-C", repo, *args], capture_output=True, encoding="utf-8", errors="surrogateescape",
     )
     return completed.returncode, completed.stdout
 
@@ -42,6 +45,26 @@ def _git(repo: str, *args: str) -> "tuple[int, str]":
 def _refuse(reason: str) -> None:
     print(f"evergreen release gate: {reason}", file=sys.stderr)
     raise SystemExit(2)
+
+
+def _parse_record(path: str, blob: str) -> object:
+    """One record decoded, refusing a repeated key anywhere in it: `json.loads` alone keeps the last
+    value, so a stated drift or an abstained judge could sit in a record that reads as clean."""
+    def unique_object(pairs: "list[tuple[str, object]]") -> dict:
+        counted = Counter(key for key, _item in pairs)
+        if len(counted) != len(pairs):
+            _refuse(f"{path} at HEAD repeats the JSON key {ascii(counted.most_common(1)[0][0])[:80]}")
+        return dict(pairs)
+
+    try:
+        blob.encode("utf-8")
+        return json.loads(blob, object_pairs_hook=unique_object)
+    except UnicodeEncodeError:
+        _refuse(f"{path} at HEAD is not UTF-8 text")
+    except RecursionError:
+        _refuse(f"{path} at HEAD is nested too deeply to parse")
+    except ValueError:
+        _refuse(f"{path} at HEAD is not valid JSON")
 
 
 def _validate_claims(path: str, record: dict) -> None:
@@ -139,10 +162,7 @@ def main() -> int:
                 f"no {kind} certification record committed at HEAD — run the {kind} pass, "
                 f"write {path} naming the commit it ran at, and commit it"
             )
-        try:
-            record = json.loads(blob)
-        except ValueError:
-            _refuse(f"{path} at HEAD is not valid JSON")
+        record = _parse_record(path, blob)
         if not isinstance(record, dict) or record.get("pass") != kind:
             _refuse(f'{path} must be a JSON object with "pass": "{kind}"')
         subject = record.get("commit")

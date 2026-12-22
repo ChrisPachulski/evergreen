@@ -8,16 +8,17 @@ the output of substitutions, aliases, or shell evaluation. A command written lit
 inside quoted arguments (commit messages, pathspecs) are single tokens and never create intent.
 Unparseable input (unbalanced quotes) degrades to coarse quote-stripped splitting, which may fail
 closed. Beyond add/commit, a `git tag` creation whose refname begins `evergreen--v` is
-classified for the release certification gate; tag deletion, listing, and verification stay
-unclassified. A literal `cd` or `git -C` names further directories the staged-index inspection
-must cover; a location the guard cannot follow (computed paths, GIT_DIR or GIT_INDEX_FILE,
-`--git-dir`) is reported as unresolved, as is nesting too deep or too wide to read, and refused.
-So is a command naming git with a substitution whose end a `case` pattern or comment obscures.
+classified for the release certification gate, and refused beside any other git invocation; tag
+deletion, listing, and verification stay unclassified. A literal `cd` or `git -C` names further
+directories the staged-index inspection must cover; a location the guard cannot follow (computed
+paths, GIT_DIR or GIT_INDEX_FILE, `--git-dir`) is reported as unresolved, as is nesting too deep or
+too wide to read, and refused. So is a command naming git with a substitution whose end a `case` pattern or comment obscures.
 
-shlex knows nothing of shell grammar beyond quoting, so three constructs must be separated from
-the argument list before a commit's options are read, or their words are misread as positional
-pathspecs: newlines (which end a command), redirection operators with their targets, and heredoc
-bodies.
+shlex knows nothing of shell grammar beyond quoting, so four constructs must be separated from
+the argument list before a command's options are read, or their words are misread as positional
+pathspecs or committishes: newlines (which end a command), redirection operators with their
+targets, heredoc bodies, and comments. It also drops the quotes, so an operator character inside
+them is marked first and never ends a command.
 
 A heredoc body is always lifted out of the introducing command's argument list, because a body is
 never an argument. Whether it is also SCANNED for intent is a separate question, and the default is
@@ -118,7 +119,7 @@ UNSAFE_SHORT = set("aiop")
 SHELL_INTERPRETERS = {"sh", "bash", "zsh", "dash", "ksh"}
 # A redirection operator and its target are shell plumbing, not arguments to the command. Both
 # glued (`>out`, `2>&1`, `<<EOF`) and separated (`> out`) forms occur; `<<<` is a here-string.
-REDIRECTION_RE = re.compile(r"^(?:\d+|&)?(?:<<-|<<<|<<|>>|>\||&>>|&>|<>|<|>)(.*)$")
+REDIRECTION_RE = re.compile(r"^(?:\d+|&)?(?:<<-|<<<|<<|>>|>\||&>>|&>|<>|<|>)(.*)$", re.DOTALL)
 # `<<WORD`, `<<'WORD'`, `<<"WORD"`, and the tab-stripping `<<-WORD`, matched at a known offset.
 HEREDOC_RE = re.compile(r"<<-?[ \t]*(?:'([^']*)'|\"([^\"]*)\"|([A-Za-z_][A-Za-z0-9_]*))")
 # Redirection operators that carry a shlex punctuation character inside them. shlex would split
@@ -183,8 +184,9 @@ COMPUTED = "\x1f"
 # a body carrying either word is refused instead of being delimited by a guess.
 AMBIGUOUS_WORD_RE = re.compile(r"#|case(?=[\s;&|()]|$)")
 # Each directory change is its own fact, however often the same operand repeats: `cd child && cd
-# child` lands in child/child, and folding the two into one set member hid the second change.
-CHANGE_SERIAL = itertools.count()
+# child` lands in child/child, and folding the two into one set member hid the second change. Each
+# git invocation is its own fact too, because a release tag must be the only one in its call.
+FACT_SERIAL = itertools.count()
 # Directories one command may run git in, past which it is refused rather than inspected: each costs
 # the hook an index read inside its timeout, and resolving every `-C` against every `cd` once let 1600
 # of each print 2.5 million lines.
@@ -193,6 +195,21 @@ MAX_TARGETS = 32
 # into one token (`);`, `()`), which is split back into its operators before any is read.
 OPERATOR_CHARACTERS = ";&|(){}"
 OPERATOR_RE = re.compile(r";;&|;;|;&|\|&|&&|\|\||[;&|(){}]")
+# shlex drops the quotes, after which a quoted `;` or `>` reads exactly like the operator. Each one
+# is swapped for a private-use character before tokenizing and swapped back once operators are read.
+MARK_QUOTED = {ord(sign): 0xE000 + place for place, sign in enumerate(OPERATOR_CHARACTERS + "<>")}
+UNMARK_QUOTED = {mark: sign for sign, mark in MARK_QUOTED.items()}
+# `$'...'` is a quoted word whose backslash escapes the shell decodes; shlex knows neither the `$`
+# nor the escapes, so `$'evergreen--v9'` read as `$evergreen--v9` and created no intent.
+ANSI_C_RE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
+ANSI_C_ESCAPE_RE = re.compile(
+    r"\\(?:([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{1,4})|U([0-9A-Fa-f]{1,8})|c(.)|(.))",
+    re.DOTALL,
+)
+ANSI_C_LETTERS = {
+    "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t",
+    "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?",
+}
 
 
 class AmbiguousSubstitution(Exception):
@@ -339,7 +356,7 @@ def _body_is_data(segment: str, captured: bool = False) -> bool:
     The default is False, and that direction is the whole point: a body scanned needlessly costs a
     false positive, while a body skipped wrongly is a hole, and an allowlist of shells could not
     know about `fish`, `sh<<EOF`, or `. /dev/stdin`. Only three shapes are provably inert — a
-    `git commit` reading its message, a script for an interpreter that is not the shell, and a
+    `git commit` or `git tag` reading its message, a script for a non-shell interpreter, and a
     payload copied into a file or `captured` by a command substitution, whose output becomes words
     rather than commands — and none of them counts on a line that also reaches a shell, `eval`, or
     `source`, which is why those are checked first.
@@ -355,7 +372,7 @@ def _body_is_data(segment: str, captured: bool = False) -> bool:
         return False
     basename = _basename(word)
     if basename == "git":
-        return git_subcommand(tokens, index) == "commit"
+        return git_subcommand(tokens, index) in ("commit", "tag")
     if basename in STDIN_INTERPRETERS:
         return True
     return basename in STDIN_WRITERS and (captured or _redirects_to_file(segment))
@@ -396,6 +413,9 @@ def _substitution_end(text: str, start: int) -> int:
             index += 1
         elif quote == '"':
             quote = None if character == '"' else quote
+        elif ansi := ANSI_C_RE.match(text, index):
+            index = ansi.end()
+            continue
         elif character in "'\"":
             quote = character
         elif (index == start or text[index - 1] in " \t\n;&|()") and AMBIGUOUS_WORD_RE.match(
@@ -423,9 +443,48 @@ def _substitution_end(text: str, start: int) -> int:
     return len(text)
 
 
+def _ansi_c_text(raw: str) -> str:
+    """The text a `$'...'` body stands for, with its backslash escapes decoded."""
+    def decoded(escape: "re.Match[str]") -> str:
+        octal, byte, short, long, control, letter = escape.groups()
+        if letter:
+            return ANSI_C_LETTERS.get(letter, "\\" + letter)
+        if control:
+            return chr(ord(control) & 0x1F)
+        code = int(octal, 8) & 0xFF if octal else int(byte or short or long, 16)
+        return chr(code if code < 0xD800 or 0xE000 <= code < 0x110000 else 0xFFFD)
+
+    return ANSI_C_ESCAPE_RE.sub(decoded, raw)
+
+
+def _unquoted_syntax(text: str, index: int, in_braces: bool) -> "tuple[str, int] | None":
+    """(replacement, end) for unquoted syntax at index that shlex does not know, else None.
+
+    A newline ends a command. A comment runs to the end of its line and holds no words, but only a
+    `#` that opens a word opens one, and never inside `${...}`; anywhere in doubt the text is kept.
+    `$'...'` and `$"..."` are quoted words. A decoded one carries the COMPUTED mark, so a directory
+    spelled that way is refused rather than followed.
+    """
+    if text[index] == "\n":
+        return " ; ", index + 1
+    if text[index] == "#":
+        opens_word = index == 0 or text[index - 1] in " \t\n;&|"
+        if in_braces or not opens_word or text[max(index - 2, 0):max(index - 1, 0)] == "\\":
+            return None
+        end = text.find("\n", index)
+        return "", len(text) if end < 0 else end
+    if text.startswith('$"', index):
+        return "", index + 1
+    ansi = ANSI_C_RE.match(text, index)
+    if ansi:
+        return shlex.quote(_ansi_c_text(ansi.group(1))) + '"' + COMPUTED + '"', ansi.end()
+    return None
+
+
 def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[str], str]":
     """(bodies, rest): the `$(...)` and backtick substitutions in text, which the shell runs, and
-    the text with each replaced by a quoted COMPUTED mark, as if its output were empty.
+    the text with each replaced by a quoted COMPUTED mark, as if its output were empty, and with
+    the rest of its unquoted syntax put in terms shlex reads (see `_unquoted_syntax`).
 
     Single quotes make both literal; double quotes do not, which is how `git commit -m "$(git add
     x)"` ran an add the guard never saw. A heredoc body with an unquoted delimiter expands both
@@ -439,6 +498,7 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[str], st
     rest = []
     last = 0
     quote = None
+    braces = 0
     index = 0
     while index < len(text):
         character = text[index]
@@ -446,6 +506,11 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[str], st
             quote = None if character == "'" else quote
         elif character == "\\":
             index += 1
+        elif text.startswith("${", index):
+            braces += 1
+            index += 1
+        elif character == "}" and braces:
+            braces -= 1
         elif character == "`":
             end = index + 1
             while end < len(text) and text[end] != "`":
@@ -459,6 +524,12 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[str], st
             bodies.append(text[index + 2:end])
             rest.append(text[last:index] + '"' + COMPUTED + '"')
             index = last = end + 1
+            continue
+        elif honor_quotes and quote is None and character in "\n#$" and (
+            syntax := _unquoted_syntax(text, index, braces > 0)
+        ):
+            rest.append(text[last:index] + syntax[0])
+            index = last = syntax[1]
             continue
         elif honor_quotes and character in "'\"" and quote in (None, character):
             quote = None if quote else character
@@ -522,15 +593,16 @@ def split_heredocs(command: str, captured: bool = False) -> "tuple[str, list[str
 
 
 def prepare(command: str, captured: bool = False) -> "tuple[str, list[str], list[str]]":
-    """Normalize joined lines, lift heredoc bodies and substitution bodies out, and make newlines
-    separate commands. Returns (command text, heredoc bodies, substitution bodies)."""
+    """Normalize joined lines, lift heredoc bodies and substitution bodies out, drop comments, and
+    make unquoted newlines separate commands. Returns (command text, heredoc bodies, substitution
+    bodies)."""
     stripped, scannable, substitutions = split_heredocs(command.replace("\\\n", ""), captured)
     bodies, stripped = _substitutions(stripped)
     substitutions += bodies
-    stripped = AMPERSAND_REDIRECT_RE.sub(r"\1", stripped)
+    stripped = AMPERSAND_REDIRECT_RE.sub(r" \1", stripped)
     stripped = FD_DUPLICATION_RE.sub(r"\1", stripped)
     stripped = FORCED_WRITE_RE.sub(">", stripped)
-    return stripped.replace("\n", " ; "), scannable, substitutions
+    return stripped, scannable, substitutions
 
 
 def _shell_body_indices(tokens: "list[str]") -> "set[int]":
@@ -565,14 +637,85 @@ def _shell_body_indices(tokens: "list[str]") -> "set[int]":
     return result
 
 
+def _lexed(command: str) -> list[str]:
+    """The words and operator runs of command; ValueError when its quoting is unbalanced."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR_CHARACTERS)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    return list(lexer)
+
+
 def shell_tokens(command: str) -> list[str]:
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|(){}")
-        lexer.whitespace_split = True
-        lexer.commenters = ""
-        return list(lexer)
+        return _lexed(command)
     except ValueError:
-        return normalize_shell_word_joins(command).split()
+        return normalize_shell_word_joins(command.replace("\n", " ; ")).split()
+
+
+def _marked_quotes(text: str) -> str:
+    """text with every operator character that is quoted, escaped, or inside `${...}` swapped for its
+    private-use mark, and each redirection glued to the word before it (`HEAD>log`) set apart."""
+    pieces = []
+    quote = None
+    braces = 0
+    # True while the current word is empty or all digits, which glued to a redirection name its
+    # file descriptor rather than an argument.
+    descriptor = True
+    index = 0
+    while index < len(text):
+        character = text[index]
+        end = index + 1
+        literal = quote is not None or braces > 0
+        if quote != "'" and character == "\\":
+            end += 1
+            literal = True
+        elif quote != "'" and text.startswith("${", index):
+            end += 1
+            braces += 1
+            literal = True
+        elif quote != "'" and character == "}" and braces:
+            braces -= 1
+        elif character in "'\"" and quote in (None, character):
+            quote = None if quote else character
+        piece = text[index:end]
+        if literal:
+            piece = piece.translate(MARK_QUOTED)
+        elif character in "<>" and not descriptor and text[index - 1] not in "<>":
+            piece = " " + piece
+        ends_word = not literal and (character.isspace() or character in OPERATOR_CHARACTERS)
+        descriptor = ends_word or (descriptor and piece in "0123456789")
+        pieces.append(piece)
+        index = end
+    return "".join(pieces)
+
+
+def _command_tokens(text: str) -> "tuple[list[str], bool]":
+    """(tokens, coarse) for prepared command text, with quoted operator characters still marked.
+
+    Coarse means the quoting is unbalanced: the words come from a plain split, quoted text included,
+    and which operators end a command is a guess."""
+    try:
+        return _split_operators(_lexed(_marked_quotes(text))), False
+    except ValueError:
+        return _split_operators(shell_tokens(text)), True
+
+
+def _without_redirections(tokens: "list[str]") -> "list[str]":
+    """tokens minus every redirection and its target, which the shell takes before the command runs.
+
+    A separated operator (`> out`) owns the next token. A quoted `>` is still marked here, and a
+    computed target (`>"$(x)"`) still carries its mark, so neither is misread."""
+    kept = []
+    target = False
+    for token in tokens:
+        redirection = None if target else REDIRECTION_RE.match(token)
+        if redirection:
+            target = not redirection.group(1)
+        elif target:
+            target = False
+        else:
+            kept.append(token)
+    return kept
 
 
 def _subcommand_index(segment: list[str], git_index: int) -> "int | None":
@@ -695,7 +838,7 @@ def _directory_change(arguments: "list[str]", word: str) -> "str | tuple[str, st
     ]
     if word == "popd" or len(operands) > 1 or (operands and not _literal_path(operands[0])):
         return "unresolved-target"
-    return "cd", os.path.expanduser(operands[0] if operands else "~"), next(CHANGE_SERIAL)
+    return "cd", os.path.expanduser(operands[0] if operands else "~"), next(FACT_SERIAL)
 
 
 def _git_location(options: "list[str]") -> set:
@@ -753,46 +896,22 @@ def _is_operator(token: str) -> bool:
     return bool(token) and not token.strip(OPERATOR_CHARACTERS)
 
 
-def _quoted_operator(text: str, tokens: "list[str]") -> bool:
-    """True when some operator token came from quoted or escaped text (`echo ";"`, `\\;`).
-
-    shlex removes the quotes, so such a token reads exactly like the operator. Counting the operator
-    characters the shell itself sees tells the two apart: any surplus among the tokens is quoted."""
-    seen = 0
-    quote = None
-    index = 0
-    while index < len(text):
-        character = text[index]
-        if quote is not None:
-            if character == quote:
-                quote = None
-            elif character == "\\" and quote == '"':
-                index += 1
-        elif character == "\\":
-            index += 1
-        elif character in "'\"":
-            quote = character
-        elif character in OPERATOR_CHARACTERS:
-            seen += 1
-        index += 1
-    return sum(len(token) for token in tokens if _is_operator(token)) != seen
-
-
 def collect_intents(
     command: str, depth: int = 0, captured: bool = False, scans: "list[int] | None" = None,
 ) -> set:
     """add/commit intents found in git-subcommand position, recursing into eval, sh -c, heredoc,
     and substitution bodies. Location facts ride along: ("cd", path, serial) per directory change,
-    ("at", directory) per directory git may run in, relative to where this text starts, and
-    "unresolved-target" for one the hook cannot follow. Past MAX_NESTING levels or MAX_SCANS bodies
-    the answer is "too-deep", which refuses the call.
+    ("at", directory) per directory an add, a commit, or a release tag may run in, relative to where
+    this text starts, ("git", serial) per git invocation, and "unresolved-target" for a directory the
+    hook cannot follow. Past MAX_NESTING levels or MAX_SCANS bodies the answer is "too-deep", which
+    refuses the call.
 
     Directories are tracked in order. `places` holds every directory the text may be in by now,
-    the root included: a cd can be skipped (`false && cd x`), fail, or run in a subshell, so it only
+    the start included: a cd can be skipped (`false && cd x`), fail, or run in a subshell, so it only
     ever adds to them. The exception is an `&&` chain a cd heads, whose later commands run only if
-    the cd did: `cd / && git -C srv/repo commit` runs in /srv/repo, never in root/srv/repo. A body
-    lifted out of the text may run wherever the text does, so its relative directories are resolved
-    against every place, and the places it may move to ("moved", through `eval` or a function it
+    the cd did: `cd / && git -C srv/repo commit` runs in /srv/repo, never in root/srv/repo. Outside
+    such a chain a git command may run in any place the whole text reaches, later ones included,
+    because a function body or a loop can run it again after a cd written below it. A body lifted out of the text may run wherever the text does, so its relative directories are resolved against every place, and the places it may move to ("moved", through `eval` or a function it
     defines) are places of this text from the start. A chain lasts only through git commands: any
     other command (`eval "cd b"`, a function) may move it."""
     scans = [MAX_SCANS] if scans is None else scans
@@ -801,18 +920,20 @@ def collect_intents(
         return {"too-deep"}
     intents = set()
     normalized, heredoc_bodies, substitutions = prepare(command, captured)
-    marked = _split_operators(shell_tokens(normalized))
+    marked, coarse = _command_tokens(normalized)
     tokens = [token.replace(COMPUTED, "") for token in marked]
+    names_release = any(RELEASE_TAG_PREFIX in token for token in tokens)
     nested = set()
     for index in _shell_body_indices(tokens):
-        nested |= collect_intents(marked[index], depth + 1, scans=scans)
+        nested |= collect_intents(marked[index].translate(UNMARK_QUOTED), depth + 1, scans=scans)
     for body in heredoc_bodies:
         nested |= collect_intents(body, depth + 1, scans=scans)
     for body in substitutions:
         nested |= collect_intents(body, depth + 1, True, scans)
-    loose = _quoted_operator(normalized, tokens)
     places = {""} | {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "moved"}
-    targets = set(places)
+    settled: "set[str]" = set()
+    # Directories still relative to whichever place the text is in when they are used.
+    floating = {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "at"}
     chained: "set[str] | None" = None
     overflow = False
     before = ";"
@@ -820,7 +941,11 @@ def collect_intents(
     for end, token in enumerate(tokens + [";"]):
         if not _is_operator(token):
             continue
-        segment, marked_segment, start = tokens[start:end], marked[start:end], end + 1
+        marked_segment = [
+            word.translate(UNMARK_QUOTED) for word in _without_redirections(marked[start:end])
+        ]
+        segment = [word.replace(COMPUTED, "") for word in marked_segment]
+        start = end + 1
         bases = places if chained is None else chained
         unresolvable, command_word = _location_facts(segment)
         changer = None
@@ -828,6 +953,9 @@ def collect_intents(
             changer = command_word[0]
         if unresolvable:
             intents.add("unresolved-target")
+        looping = command_word is not None and bool(
+            {"while", "until"}.intersection(segment[:command_word[0]])
+        )
         # Every `git` token in the segment is inspected, not only the segment head: wrappers
         # (command, env, function bodies) and even `echo git add` stay conservatively covered.
         # Basename matching keeps path-qualified /usr/bin/git covered as well.
@@ -836,12 +964,19 @@ def collect_intents(
                 found = _subcommand_index(segment, index)
                 if found is None:
                     continue
+                intents.add(("git", next(FACT_SERIAL)))
                 subcommand = segment[found]
+                tag_intent = None
                 locate = subcommand in ("commit", "add")
                 if subcommand == "commit" or subcommand in STAGING_SUBCOMMANDS:
                     intents.add(subcommand)
                 elif subcommand == "tag":
                     tag_intent = _release_tag_intent(segment, found)
+                    # No `git tag` ends at `(`, `{`, or `}` in valid shell: a process substitution or
+                    # a brace expansion cut its arguments short, so what it tags is unknown.
+                    cut_short = token in ("(", "{", "}") and not TAG_NONCREATION.intersection(segment)
+                    if names_release and (coarse or cut_short):
+                        tag_intent = "release-tag-elsewhere"
                     if tag_intent:
                         intents.add(tag_intent)
                         locate = True
@@ -850,7 +985,12 @@ def collect_intents(
                     intents.add("unresolved-target")
                 elif locate and not overflow:
                     chain = next((fact[1] for fact in location), "")
-                    targets |= {_join(base, chain) for base in bases}
+                    if chained is None or looping:
+                        floating.add(chain)
+                    else:
+                        settled |= {_join(base, chain) for base in chained}
+                if tag_intent:
+                    break  # the rest are arguments of the tag, so a message reading `git` runs nothing
         heads_chain = False
         if changer is not None:
             chained = None
@@ -861,30 +1001,29 @@ def collect_intents(
                 intents.add(change)
                 landed = {_join(base, change[1]) for base in bases}
                 places |= landed
-                targets |= landed
                 # Only a cd that opens an and-or list (or extends a chain) and is followed by `&&`
                 # decides where the chain runs: after `||` or in a pipeline it may never take effect.
-                heads_chain = token == "&&" and not loose and before not in ("||", "|", "|&") and (
+                heads_chain = token == "&&" and not coarse and before not in ("||", "|", "|&") and (
                     "!" not in segment[:changer]
                 )
                 chained = landed if heads_chain else None
-        keeps = not segment or (command_word is not None and _basename(command_word[1]) == "git")
+        keeps = not segment or (
+            command_word is not None and _basename(command_word[1]) == "git" and not looping
+        )
         if not heads_chain and not (keeps and token in ("&&", "(", "{")):
             chained = None
         before = token
-        overflow = overflow or len(places) > MAX_TARGETS or len(targets) > MAX_TARGETS
+        overflow = overflow or max(len(places), len(settled), len(floating)) > MAX_TARGETS
     for fact in nested:
-        if isinstance(fact, tuple) and fact[0] == "moved":
-            continue
-        if not (isinstance(fact, tuple) and fact[0] == "at"):
+        if not (isinstance(fact, tuple) and fact[0] in ("at", "moved")):
             intents.add(fact)
-        elif not overflow:
-            targets |= {_join(place, fact[1]) for place in places}
-            overflow = len(targets) > MAX_TARGETS
+    if not overflow:
+        settled |= {_join(place, path) for place in places for path in floating}
+        overflow = len(settled) > MAX_TARGETS
     if overflow:
         intents.add("unresolved-target")
     else:
-        intents |= {("at", target) for target in targets}
+        intents |= {("at", target) for target in settled}
         intents |= {("moved", place) for place in places if place}
     return intents
 
@@ -989,6 +1128,32 @@ def has_unsafe_commit_mode(
     return False
 
 
+def _run_directories(payload: dict, targets: "set[str]") -> "list[str] | None":
+    """Every directory the command may run git in, or None when where the shell runs is unknown.
+
+    `targets` is relative to where the shell starts: the payload's `cwd`, which an earlier call may
+    have left outside the project root. Without one the hook's own directory stands in for it, but
+    only when that is the root. An empty list is git run in the root itself.
+    """
+    if "cwd" in payload:
+        start = payload["cwd"]
+        if not isinstance(start, str) or "\n" in start or not (
+            os.path.isabs(start) and os.path.isdir(start)
+        ):
+            return None
+    else:
+        root = os.environ.get("CLAUDE_PROJECT_DIR")
+        try:
+            if root and not os.path.samefile(root, os.curdir):
+                return None
+            start = os.getcwd()
+        except OSError:
+            return None
+        if targets == {""}:
+            return []
+    return sorted({_join(start, target) for target in targets})
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -1012,25 +1177,28 @@ def main() -> int:
     has_staging = bool(intents & STAGING_SUBCOMMANDS)
     has_commit = "commit" in intents
     release = intents & {"release-tag", "release-tag-elsewhere"}
+    git_calls = sum(1 for fact in intents if isinstance(fact, tuple) and fact[0] == "git")
     changes = [fact[1] for fact in intents if isinstance(fact, tuple) and fact[0] == "cd"]
-    targets = {fact[1] for fact in intents if isinstance(fact, tuple) and fact[0] == "at"} - {""}
+    targets = {fact[1] for fact in intents if isinstance(fact, tuple) and fact[0] == "at"}
     # Several directory changes resolve only when each is absolute: a skipped or failed relative cd
     # moves every later one, so `cd a || cd b` could run in a, b, or a/b, and is refused.
-    unresolved = "unresolved-target" in intents or len(targets) > MAX_TARGETS or (
+    unresolved = "unresolved-target" in intents or (
         len(changes) > 1 and not all(os.path.isabs(path) for path in changes)
     )
+    directories = _run_directories(payload, targets)
     if "too-deep" in intents:
         print("unresolved")
-    elif release and (has_staging or has_commit):
-        # An evergreen--v* tag creation must be the only git operation in its call: the
-        # certification gate exits before the staged-index inspection, so a combined add or
-        # commit would otherwise ride past the hygiene backstop.
+    elif release and git_calls > 1:
+        # An evergreen--v* tag creation must be the only git operation in its call. The gate reads
+        # HEAD before the command runs, so a switch or pull in the same call would move it to a
+        # commit nothing certified, and a combined add or commit would ride past the hygiene
+        # backstop, because the gate exits before the staged-index inspection.
         print("release-compound")
     elif "release-tag-elsewhere" in intents:
         print("release-elsewhere")
     elif has_staging and has_commit:
         print("compound")
-    elif unresolved and (has_commit or release):
+    elif (unresolved or directories is None) and (has_commit or release):
         print("unresolved")
     elif unsafe:
         print("unsafe")
@@ -1040,9 +1208,12 @@ def main() -> int:
         # is the whole point of forcing the two into separate calls.
         print("none")
     else:
-        # Every directory the command may run git in, beyond the hook's own root, one per line:
-        # each literal `cd`, and each `-C` chain resolved from the directories in effect where it runs.
-        print("\n".join(["release-tag" if release else "git", *sorted(targets)]))
+        # Every directory the command may run git in, one per line: where the shell starts, each
+        # literal `cd`, and each `-C` chain resolved from the directories in effect where it runs. A
+        # lone `git add` finalizes nothing, so one that cannot be followed is read from the root.
+        if directories is None:
+            directories = sorted(target or "." for target in targets)
+        print("\n".join(["release-tag" if release else "git" if has_commit else "add", *directories]))
     return 0
 
 

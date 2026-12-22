@@ -693,7 +693,8 @@ git -C "$TMP" rm -q --cached .evergreen-mode; rm -f "$TMP/.evergreen-mode"
 
 # --- guard (PreToolUse commit backstop) ---
 PYTHON3="$(command -v python3)"
-guard_payload(){ "$PYTHON3" -c 'import json, sys; print(json.dumps({"tool_input": {"command": sys.argv[1]}}))' "$1"; }
+# The guard follows the shell's own directory, so payloads carry `cwd` as the host sends it.
+guard_payload(){ "$PYTHON3" -c 'import json, sys; print(json.dumps({"cwd": sys.argv[2], "tool_input": {"command": sys.argv[1]}}))' "$1" "${GUARD_CWD:-$CLAUDE_PROJECT_DIR}"; }
 guard_input(){ printf '%s' "$1" | bash "$HOOKS/evergreen-guard.sh" 2>&1; }
 guard_cmd(){ guard_input "$(guard_payload "$1")"; }
 guard(){ guard_cmd "git commit -m x"; }
@@ -762,6 +763,47 @@ has "$(guard_cmd "cd $OTHER && git commit -m x")" "secret/credential" \
   "guard: cd into another repository inspects that repository's index"
 empty "$(guard_cmd "cd $TMP && git commit -m x")" \
   "guard: cd into the clean project repository still allows the commit"
+# An earlier call may have left the shell outside the project root: the payload's cwd is where the
+# commit runs, so that repository's index is the one inspected.
+git -C "$TMP" worktree add -q --detach "$OTHER-tree"
+printf 'k\n' > "$OTHER-tree/.env"; git -C "$OTHER-tree" add -f .env
+mkdir -p "$TMP/sub" "$OTHER-plain"
+degrade(){ mkdir -p "$OTHER-nopy"; printf '#!/bin/sh\nexit 127\n' > "$OTHER-nopy/python3"; chmod +x "$OTHER-nopy/python3"
+  printf '%s' "$1" | PATH="$OTHER-nopy:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1; }
+for dir in "$OTHER" "$OTHER-tree"; do
+  for cmd in "git commit -m x" "sh -c 'git commit -m x'" "cd $TMP; git commit -m x"; do
+    has "$(GUARD_CWD="$dir" guard_cmd "$cmd")" "secret/credential" "guard: $cmd from ${dir##*/} inspects that shell's repository"
+  done
+  eq "$(GUARD_CWD="$dir" guard_rc "git commit -m x")" "2" "guard: a commit from ${dir##*/} exits 2"
+  for cmd in "cd $TMP && git commit -m x" "git -C $TMP commit -m x"; do
+    empty "$(GUARD_CWD="$dir" guard_cmd "$cmd")" "guard: $cmd from ${dir##*/} runs only in the clean repository"
+  done
+  empty "$(GUARD_CWD="$dir" EVERGREEN_GUARD=off guard_cmd "git commit -m x")" "guard: EVERGREEN_GUARD=off bypasses from ${dir##*/}"
+  has "$(degrade "$(GUARD_CWD="$dir" guard_payload "git commit -m x")")" "secret/credential" \
+    "guard: without python3 a commit from ${dir##*/} still inspects that repository"
+done
+has "$(GUARD_CWD="$TMP/sub" guard_cmd "git -C ../../${OTHER##*/} commit -m x")" "secret/credential" \
+  "guard: a relative -C resolves from the shell's directory"
+has "$(guard_cmd "f(){ git commit -m x; }; cd $OTHER; f")" "secret/credential" \
+  "guard: a function called after a cd commits where the cd led"
+has "$(guard_cmd "cd $TMP && while git commit -m x; do cd $OTHER; done")" "secret/credential" \
+  "guard: a loop that changes directory commits in both"
+empty "$(GUARD_CWD="$TMP/sub" guard_cmd "git commit -m x")" "guard: a commit from inside the clean project root is allowed"
+for dir in "$OTHER-plain" "$OTHER-absent" "relative"; do
+  has "$(GUARD_CWD="$dir" guard_cmd "git commit -m x")" "cannot tell which repository" "guard: a commit from ${dir##*/} is refused"
+  eq "$(GUARD_CWD="$dir" guard_rc "git commit -m x")" "2" "guard: a commit from ${dir##*/} exits 2"
+done
+null_payload='{"cwd": null, "tool_input": {"command": "git commit -m x"}}'
+bare_payload='{"tool_input": {"command": "git commit -m x"}}'
+has "$(guard_input "$null_payload")" "cannot tell which repository" "guard: a commit with a null cwd is refused"
+has "$(degrade "$null_payload")" "cannot tell which repository" "guard: without python3 a commit with a null cwd is refused"
+has "$(cd "$OTHER" && guard_input "$bare_payload")" "cannot tell which repository" \
+  "guard: a commit payload without cwd is refused when the hook runs outside the project root"
+has "$(cd "$OTHER" && degrade "$bare_payload")" "cannot tell which repository" \
+  "guard: without python3 a commit payload without cwd is refused outside the project root"
+empty "$(cd "$TMP" && guard_input "$bare_payload")" "guard: a commit payload without cwd run from the clean project root is allowed"
+empty "$(GUARD_CWD="$OTHER-plain" guard_cmd "git add x")" "guard: a lone add outside any repository is not refused"
+git -C "$TMP" worktree remove --force "$OTHER-tree"; rm -rf "$OTHER-plain" "$OTHER-nopy" "$TMP/sub"
 # A wrapper option's operand (`env -u NAME`) or a leading keyword is not the command word, so the
 # assignments after it still redirect the index; `env -C` moves the command like a cd.
 for cmd in "GIT_INDEX_FILE=.git/alt git commit -qm x" "cd \"\$OTHER_DIR\" && git commit -m x" \
@@ -1371,11 +1413,60 @@ has "$(guard_cmd "git tag evergreen--v9.9.9 HEAD~1")" "checked-out HEAD" \
   "release gate: tagging any other explicit commit is refused"
 has "$(guard_cmd "git add . && git tag evergreen--v9.9.9")" "own Bash call" \
   "release gate: tag creation combined with staging is refused"
+# The gate reads HEAD before the command runs, so any other git command in the call may move it.
+for cmd in "git switch other && git tag evergreen--v9.9.9" "git switch -q --detach other; git tag evergreen--v9.9.9" \
+           "git pull --ff-only && git tag evergreen--v9.9.9" "git update-ref HEAD other && git tag evergreen--v9.9.9" \
+           "git tag evergreen--v9.9.9 && git push origin evergreen--v9.9.9" "timeout 5 git pull; git tag evergreen--v9.9.9" \
+           "sh -c 'git switch other'; git tag evergreen--v9.9.9" "x=\$(git switch other); git tag evergreen--v9.9.9" \
+           $'bash -c \'true # note\ngit switch other\ngit tag evergreen--v9.9.9\''; do
+  has "$(guard_cmd "$cmd")" "own Bash call" "release gate: $cmd is refused"
+  eq "$(guard_rc "$cmd")" "2" "release gate: $cmd exits 2"
+done
+# A quoted operator character is argument text, so it never hides the committish or the tag name.
+for cmd in 'git tag -a evergreen--v9.9.9 -m ";" other' 'git tag -a evergreen--v9.9.9 -m "|" other' \
+           'git tag -a evergreen--v9.9.9 -m \; other' 'git tag -a evergreen--v9.9.9 -m "${x:-"a ; b"}" other' \
+           'git tag evergreen--v9.9.9${x} other' 'git tag {evergreen--v9.9.9,other}' \
+           'git tag -a evergreen--v9.9.9 -F <(echo notes) other' "git tag -a evergreen--v9.9.9 -m \$'a\\' # ' other" \
+           "git tag evergreen--v9.9.9 '>x'" "git tag evergreen--v9.9.9 >/dev/null other" \
+           "git tag evergreen--v9.9.9 other 2>&1"; do
+  has "$(guard_cmd "$cmd")" "checked-out HEAD" "release gate: $cmd may name another commit and is refused"
+done
+# Redirections, heredoc bodies, and comments are not arguments of the tag, whose message may name git.
+for cmd in "git tag evergreen--v9.9.9 2>&1" "git tag evergreen--v9.9.9 >/dev/null" "git tag evergreen--v9.9.9 HEAD>/dev/null" \
+           "git tag -a evergreen--v9.9.9 -m 'release 9.9.9' 2>&1" "git tag evergreen--v9.9.9 2>&1 | tail -3" \
+           $'git tag -a evergreen--v9.9.9 -F - <<\'EOF\'\nnotes: git switch, git add .\nEOF' \
+           "git tag -a evergreen--v9.9.9 -m 'release 9.9.9' # cut the release" "git tag evergreen--v9.9.9 # don't panic" \
+           'git tag -a -m "&&" evergreen--v9.9.9' "git tag -a -m git evergreen--v9.9.9" "git tag \$'evergreen--v9.9.9'" \
+           "echo cutting; git tag evergreen--v9.9.9 && echo tagged"; do
+  eq "$(guard_payload "$cmd" | "$PYTHON3" "$HOOKS/evergreen-guard-command.py")" "release-tag"$'\n'"$TMP" \
+    "release gate: $cmd reaches the gate"
+  empty "$(guard_cmd "$cmd")" "release gate: $cmd passes when HEAD is certified"
+done
 OTHER="$(mktemp -d)"
 git -C "$OTHER" init -q; git -C "$OTHER" -c user.email=t@t.t -c user.name=t commit -q --allow-empty -m init
 has "$(guard_cmd "git -C $OTHER tag evergreen--v9.9.9")" "no winnow certification record" \
   "release gate: a tag created in another repository is gated against that repository"
-rm -rf "$OTHER"
+for cmd in 'git tag $'"'evergreen--v9.9.9'" 'git tag $"evergreen--v9.9.9"' "$release_tag_cmd" "cd .; git tag evergreen--v9.9.9"; do
+  has "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "no winnow certification record" \
+    "release gate: $cmd in a shell left in another repository is gated against that repository"
+done
+for cmd in "f(){ git tag evergreen--v9.9.9; }; cd $OTHER; f" "cd $TMP && while git tag evergreen--v9.9.9; do cd $OTHER; done"; do
+  has "$(guard_cmd "$cmd")" "no winnow certification record" "release gate: $cmd is gated where the later cd leads"
+done
+for cmd in "cd $TMP && git tag evergreen--v9.9.9" "git -C $TMP tag evergreen--v9.9.9"; do
+  empty "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "release gate: a shell left elsewhere may still tag the certified repository"
+done
+mkdir -p "$OTHER-plain"
+for dir in "$OTHER-plain" "$OTHER-absent" "relative"; do
+  has "$(GUARD_CWD="$dir" guard_cmd "$release_tag_cmd")" "cannot tell which repository" \
+    "release gate: a shell directory in no known repository is refused"
+done
+bare_payload='{"tool_input": {"command": "git tag evergreen--v9.9.9"}}'
+has "$(cd "$OTHER" && guard_input "$bare_payload")" "cannot tell which repository" \
+  "release gate: a payload without cwd is refused when the hook runs outside the project root"
+empty "$(cd "$TMP" && guard_input "$bare_payload")" \
+  "release gate: a payload without cwd run from the project root is gated against it"
+rm -rf "$OTHER" "$OTHER-plain"
 # Rename detection listed only the new side of a move into the records directory.
 git -C "$TMP" mv app.py eval/certifications/app.py; git -C "$TMP" commit -qm "move code into the records"
 has "$(guard_cmd "$release_tag_cmd")" "app.py changed after certified commit" \
@@ -1422,6 +1513,25 @@ release_records "$release_subject" 3 0 0 3 ok 0 ok 1
 git -C "$TMP" add eval/certifications; git -C "$TMP" commit -qm "cultivate record with judge drift"
 has "$(guard_cmd "$release_tag_cmd")" "judge reports drift" \
   "release gate: cultivate judge drift greater than zero is refused"
+# json.loads keeps the last of two equal keys, so a record could state a drift and still read clean.
+broken_record(){ # $1=sed expression over a clean winnow record, $2=expected check, $3=label
+  release_records "$release_subject" 3 0 0 3
+  LC_ALL=C sed "$1" "$TMP/eval/certifications/winnow.json" > "$TMP/winnow.tmp"
+  mv "$TMP/winnow.tmp" "$TMP/eval/certifications/winnow.json"
+  git -C "$TMP" add eval/certifications; git -C "$TMP" commit -qm "$3"
+  has "$(guard_cmd "$release_tag_cmd")" "$2" "release gate: $3 is refused by name"
+  "$PYTHON3" "$HOOKS/evergreen-release-gate.py" --repo "$TMP" >/dev/null 2>&1
+  eq "$?" "2" "release gate: $3 exits 2"
+}
+broken_record 's/"claims":{/"claims":{"drift":3,/' "repeats the JSON key 'drift'" "a repeated claim count"
+broken_record 's/"judge":{/"judge":{"status":"abstain"},"judge":{/' "repeats the JSON key 'judge'" "a repeated judge block"
+broken_record 's/"date"/"note":{"a":1,"a":2},"date"/' "repeats the JSON key 'a'" "a repeated key in a nested note"
+broken_record "s/2026-08-07/$(printf '\351')/" "is not UTF-8" "a record that is not UTF-8"
+deep_note="$(printf '%1000000s' '' | tr ' ' '[')"
+release_records "$release_subject" 3 0 0 3
+printf '%s' "$deep_note" > "$TMP/eval/certifications/winnow.json"
+git -C "$TMP" add eval/certifications; git -C "$TMP" commit -qm "a record nested too deeply"
+has "$(guard_cmd "$release_tag_cmd")" "nested too deeply" "release gate: a record nested too deeply is refused by name"
 empty "$(EVERGREEN_GUARD=off guard_cmd "$release_tag_cmd")" \
   "release gate: EVERGREEN_GUARD=off bypasses deliberately"
 degraded_tag_out="$(printf '%s' "$(guard_payload "$release_tag_cmd")" | PATH="$NOPY:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1)"
