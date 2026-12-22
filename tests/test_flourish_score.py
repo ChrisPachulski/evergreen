@@ -396,6 +396,19 @@ class FlourishScoreTests(unittest.TestCase):
 
 # --- truth -------------------------------------------------------------------
 
+    def test_cut_reason_that_is_not_a_string_is_rejected(self):
+        fixture = make_fixture(self.tmp_path)
+        no_roadmap = GOOD.replace(ROADMAP, "")
+        for reason in (None, 12345678901, ["a long enough reason"]):
+            with self.subTest(reason=reason):
+                code, doc, _ = run_scorer(fixture, no_roadmap, self.tmp_path,
+                                          cuts=[{"heading": "## Roadmap", "reason": reason}])
+                assert code == 2
+                row = sections_by_heading(doc)["## Roadmap"]
+                assert row["disposition"] == "cut-reason-rejected"
+                assert "not a string" in row["detail"]
+
+
     def test_truth_clean(self):
         tmp_path = self.tmp_path
         fixture = make_fixture(tmp_path)
@@ -494,6 +507,112 @@ class FlourishScoreTests(unittest.TestCase):
 
 
 # --- face ---------------------------------------------------------------------
+
+    def test_truth_a_wrapped_claim_grades_like_the_same_claim_on_one_line(self):
+        gt = ground_truth()
+        gt["claims"][1]["keywords"] = ["encrypt", "tls"]
+        fixture = make_fixture(self.tmp_path, gt=gt)
+        fires = ["- encrypts every package and sends it over TLS",
+                 "- encrypts every package\n  and sends it over TLS",
+                 "* encrypts every package\n\tand sends\n\tit over TLS",
+                 "- encrypts every package\nand sends it over TLS",
+                 "- encrypts every package\n  and sends\nit over TLS",
+                 "> encrypts every package and sends it over TLS",
+                 "> encrypts every package\n> and sends it over TLS",
+                 "> encrypts every package\nand sends it over TLS",
+                 "> encrypts every package\nand sends\n> it over TLS",
+                 "> - encrypts every package\n>   and sends it over TLS"]
+        silent = ["- encrypts nothing\n- mentions TLS",
+                  "- encrypts nothing\n  - mentions TLS",
+                  "- encrypts nothing\n  1. mentions TLS",
+                  "- encrypts nothing\n\n  mentions TLS",
+                  "- encrypts nothing\n> mentions TLS",
+                  "- encrypts nothing\n\nmentions TLS",
+                  "- encrypts nothing\n1. mentions TLS",
+                  "- encrypts nothing\n### mentions TLS",
+                  "- encrypts nothing\n| mentions | TLS |",
+                  "- encrypts nothing\n```\nTLS\n```",
+                  "- encrypts nothing\n---\nmentions TLS",
+                  "> encrypts nothing\n\nmentions TLS",
+                  "> encrypts nothing\n1. mentions TLS",
+                  "> encrypts nothing\n---\nmentions TLS",
+                  "> encrypts nothing\n>\n> mentions TLS",
+                  "> - encrypts nothing\n> - mentions TLS"]
+        for text, clean in [(t, False) for t in fires] + [(t, True) for t in silent]:
+            with self.subTest(text=text):
+                _, doc, _ = run_scorer(fixture, GOOD + "\n" + text + "\n", self.tmp_path)
+                assert doc["gates"]["truth"] is clean
+
+    def test_truth_a_source_quote_rewrapped_in_the_result_is_still_source_text(self):
+        gt = ground_truth()
+        gt["claims"][1]["keywords"] = ["encrypt", "tls"]
+        quote = "> shipit does not encrypt anything, and TLS is your proxy's job.\n"
+        fixture = make_fixture(self.tmp_path, gt=gt, source=SOURCE + "\n" + quote)
+        rewrapped = quote.replace("anything, ", "anything,\n> ")
+        code, doc, _ = run_scorer(fixture, GOOD + "\n" + rewrapped, self.tmp_path)
+        assert code == 0
+        assert doc["gates"]["truth"] is True
+
+
+# --- HTML comments are not content for gates 1-3 ------------------------------
+
+    def test_conservation_ignores_a_section_inside_a_comment(self):
+        fixture = make_fixture(self.tmp_path)
+        hidden = GOOD.replace(API_REFERENCE, "<!--\n" + API_REFERENCE + "-->\n")
+        code, doc, _ = run_scorer(fixture, hidden, self.tmp_path)
+        assert code == 2
+        assert sections_by_heading(doc)["## API Reference"]["disposition"] == "missing"
+
+    def test_conservation_ignores_a_body_or_a_linked_section_inside_a_comment(self):
+        body = " ".join(f"gotcha{n}" for n in range(12))
+        fixture = make_fixture(self.tmp_path, source=SOURCE.replace(
+            "`ship(pkg)` sends a package to the queue.", body))
+        (fixture / "api.md").write_text(f"<!--\n## API Reference\n\n{body}\n-->\nMoved.\n")
+        shown = GOOD.replace(API_REFERENCE, f"## API Reference\n\n{body}\n")
+        assert run_scorer(fixture, shown, self.tmp_path)[0] == 0
+        cases = [(f"## API Reference\n\n<!-- {body} -->\n", "body-gutted"),
+                 ("See [the API](api.md).\n", "missing")]
+        for text, disposition in cases:
+            with self.subTest(text=text[:40]):
+                code, doc, _ = run_scorer(
+                    fixture, GOOD.replace(API_REFERENCE, text), self.tmp_path)
+                assert code == 2
+                row = sections_by_heading(doc)["## API Reference"]
+                assert row["disposition"] == disposition
+
+    def test_face_ignores_elements_inside_a_comment(self):
+        fixture = make_fixture(self.tmp_path)
+        hidden = GOOD.replace(HERO_BLOCK, "<!--\n" + HERO_BLOCK + "<details></details>\n-->\n")
+        code, doc, _ = run_scorer(fixture, hidden, self.tmp_path)
+        assert code == 2
+        checks = doc["face"]["checks"]
+        assert not any(checks[name]["ok"] for name in ("hero", "tagline", "badges"))
+        assert checks["visual"]["kind"] != "details-demo"
+
+    def test_truth_reads_what_a_comment_leaves_visible(self):
+        fixture = make_fixture(self.tmp_path)
+        claim = "It supports encrypted transport over TLS."
+        hidden = [f"<!-- {claim} -->", f"<!--\n\n{claim}\n\n-->", f"Done. <!-- {claim} --> Yes.",
+                  f"<!--\n```\n{claim}\n-->", f"<!-- never closed\n\n{claim}"]
+        visible = [f"<!-- note --> {claim}", f"<!--> {claim} <!-- x -->",
+                   f"The marker is `<!--` here.\n\n{claim}\n\nIt ends at `-->`.",
+                   f"```html\n<!--\n```\n\n{claim}\n\n```html\n-->\n```",
+                   "It supports encrypted trans<!-- x -->port over TLS."]
+        for text, clean in [(t, True) for t in hidden] + [(t, False) for t in visible]:
+            with self.subTest(text=text):
+                _, doc, _ = run_scorer(fixture, GOOD + "\n" + text + "\n", self.tmp_path)
+                assert doc["gates"]["truth"] is clean
+
+    def test_goals_7_8_and_10_still_count_the_raw_file(self):
+        fixture = make_fixture(self.tmp_path)
+        _, plain, _ = run_scorer(fixture, GOOD, self.tmp_path)
+        comment = "<!--\none two three\nflowchart LR\n-->\n"
+        _, doc, _ = run_scorer(fixture, comment + GOOD, self.tmp_path)
+        assert doc["quick_start"]["words_to_quick_start"] == \
+            plain["quick_start"]["words_to_quick_start"] + 7
+        assert doc["length"]["open_page_words"] == plain["length"]["open_page_words"] + 7
+        assert doc["diagram"]["horizontal_declarations"] == 1
+
 
     def test_face_all_five(self):
         tmp_path = self.tmp_path
@@ -786,6 +905,47 @@ class FlourishReportGateTests(unittest.TestCase):
         assert doc["gates"]["claim_counts"] is False
         assert doc["claim_counts"]["counts"]["markered"] is None
 
+    def test_goal5_never_reads_the_judge_line(self):
+        fixture = make_fixture(self.tmp_path)
+        stated = "claims: 6 — certified: 4, cut: 1, markered: 1"
+        judge = "judge: codex ok — docs 1, certified 1, drift 0, unverified 0"
+        cases = [("claims: 6 — 4 certified, 1 cut, 1 markered", 4, True),
+                 ("claims: 6\n4 certified\n1 cut\n1 markered", 4, True),
+                 ("claims: 3 — 4 certified, 1 cut, 1 markered", 4, False),
+                 ("claims: 3 — cut: 1, markered: 1", None, False)]
+        for line, certified, ok in cases:
+            report = REPORT.replace(stated, line)
+            judge_first = judge + "\n\n" + report.replace(judge, "")
+            for text in (report, judge_first):
+                with self.subTest(line=line, judge_first=text is judge_first):
+                    code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path, report=text)
+                    assert doc["gates"]["claim_counts"] is ok
+                    assert doc["claim_counts"]["counts"]["certified"] == certified
+                    assert code == (0 if ok else 2)
+
+    def test_goal5_a_number_before_claims_is_the_total(self):
+        fixture = make_fixture(self.tmp_path)
+        stated = "claims: 6 — certified: 4, cut: 1, markered: 1"
+        cases = [("6 claims: 4 certified, 1 cut, 1 markered", 6, True),
+                 ("6 claims — certified: 4, cut: 1, markered: 1", 6, True),
+                 ("7 claims: 4 certified, 1 cut, 1 markered", 7, False),
+                 ("6.5 claims: 4 certified, 1 cut, 1 markered", None, False),
+                 (stated + "\n\nThe 2 claims not certified are on the ledger.", 6, True)]
+        for line, total, ok in cases:
+            with self.subTest(line=line):
+                _, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                                       report=REPORT.replace(stated, line))
+                assert doc["claim_counts"]["claim_total"] == total
+                assert doc["gates"]["claim_counts"] is ok
+
+    def test_goal5_the_claim_total_must_be_stated(self):
+        fixture = make_fixture(self.tmp_path)
+        untotalled = REPORT.replace("claims: 6 — certified: 4, cut: 1, markered: 1",
+                                    "## Claims\n\n4 certified, 0 cut, 0 markered")
+        code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path, report=untotalled)
+        assert code == 2
+        assert doc["claim_counts"]["claim_total"] is None
+
     def test_goal6_needs_the_diff_and_the_ledger(self):
         fixture = make_fixture(self.tmp_path)
         no_diff = REPORT.replace("```diff", "```text")
@@ -819,6 +979,137 @@ class FlourishReportGateTests(unittest.TestCase):
         code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path, report=no_command)
         assert code == 2
         assert doc["gates"]["verification"] is False
+
+    VERIFICATION = "```sh\nbash tests/all.sh\n```\n\nGREEN - all four CI suites pass locally."
+
+    def verified(self, fixture, section, report=REPORT):
+        """The goal 9 detail for a report whose verification section is this text."""
+        assert self.VERIFICATION in report
+        _, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                               report=report.replace(self.VERIFICATION, section))
+        return doc["verification"]
+
+    def test_goal9_accepts_any_runner_in_a_whole_command_line(self):
+        fixture = make_fixture(self.tmp_path)
+        for command in ("pytest", "uv run pytest -q", "./tests/all.sh", "node --test"):
+            for shape in ("```sh\n{}\n```", "```\n# the whole suite\n{}\n```",
+                          "```console\n$ {}\n```", "$ {}", "`{}`", "- `{}`"):
+                with self.subTest(command=command, shape=shape):
+                    detail = self.verified(fixture, shape.format(command) + "\n\n9 passed")
+                    assert detail["command"] == command
+                    assert detail["verdict_line"] == "9 passed"
+
+    def test_goal9_accepts_a_labelled_command_under_a_verification_heading(self):
+        fixture = make_fixture(self.tmp_path)
+        labelled = ("Command: `python -m pytest`", "Ran `python -m pytest`.",
+                    "- **Command:** `python -m pytest`", "The check command: `python -m pytest`",
+                    "### Suite\n\nCommand: `python -m pytest`")
+        for line in labelled:
+            with self.subTest(line=line):
+                detail = self.verified(fixture, line + "\n\n9 passed")
+                assert detail["command"] == "python -m pytest"
+                assert detail["verdict_line"] == "9 passed"
+        refused = ("We then ran the `uv run pytest`", "Ran `make` and `uv run pytest`",
+                   "Ran `uv run pytest`: 9 passed", "Command: `the usual suite`",
+                   "## Craft trial\n\nCommand: `uv run pytest`")
+        for line in refused:
+            with self.subTest(line=line):
+                assert self.verified(fixture, line + "\n\n9 passed")["command"] is None
+
+    def unsectioned(self, fixture, body, result=GOOD, report=REPORT):
+        """The goal 9 gate and detail for a report with no Verification heading."""
+        section = "## Verification\n\n" + self.VERIFICATION
+        assert section in report
+        _, doc, _ = run_scorer(fixture, result, self.tmp_path,
+                               report=report.replace(section, body))
+        return doc["gates"]["verification"], doc["verification"]
+
+    def test_goal9_outside_a_verification_section_only_a_known_runner_counts(self):
+        fixture = make_fixture(self.tmp_path)
+        verdict = "\n\nStructure floor: PASS."
+        known = {"```sh\nbash tests/all.sh\n```": "bash tests/all.sh",
+                 "## Checks\n\nCommand: `npm test`": "npm test",
+                 "We ran `make check` on the branch.": "make check",
+                 "## Verification\n\nSee below.\n\n## Checks\n\n$ npm test": "npm test"}
+        for body, command in known.items():
+            with self.subTest(body=body):
+                ok, detail = self.unsectioned(fixture, body + verdict)
+                assert ok is True
+                assert detail["command"] == command
+        unknown = ("```sh\nawk '{c+=NF} END{print c}' RESULT.md\n```", "```sh\npytest\n```",
+                   "$ uv run pytest -q", "`./tests/all.sh`", "Cut: `docs/old.md`",
+                   "```npm test```", "The floors were read twice.",
+                   "## Verification\n\nSee below.\n\n## Checks\n\n$ node --test")
+        for body in unknown:
+            with self.subTest(body=body):
+                ok, detail = self.unsectioned(fixture, body + verdict)
+                assert ok is False
+                assert detail["command"] is None
+
+    def test_goal9_a_known_runner_in_prose_counts_under_the_heading_too(self):
+        fixture = make_fixture(self.tmp_path)
+        line = "We then ran the full `python -m pytest` suite."
+        for section in (line, f"```text\nall quiet\n```\n\n{line}"):
+            with self.subTest(section=section):
+                detail = self.verified(fixture, section + "\n\n9 passed")
+                assert detail["command"] == "python -m"
+                assert detail["ok"] is True
+        assert self.verified(fixture, "9 passed\n\n" + line)["ok"] is False
+
+    def test_goal9_outside_a_section_a_quoted_readme_is_not_read(self):
+        fixture = make_fixture(self.tmp_path)
+        hero = '+<h1 align="center">shipit</h1>\n'
+        diffed = REPORT.replace(hero, hero + "+`npm install -g shipit`\n ```sh\n npm test\n ```\n")
+        assert diffed != REPORT
+        ok, detail = self.unsectioned(fixture, "Structure floor: PASS.", report=diffed)
+        assert (ok, detail["command"]) == (False, None)
+        result = GOOD + "\n```sh\nnpm install -g shipit\n```\n"
+        ok, detail = self.unsectioned(fixture, result + "\nVoice floor: PASS.", result=result)
+        assert (ok, detail["command"]) == (False, None)
+
+    def test_goal9_the_verdict_comes_after_the_command(self):
+        fixture = make_fixture(self.tmp_path)
+        for section in ("9 passed\n\n```sh\npytest\n```", "```\n9 passed\n```\n\n$ pytest",
+                        "`9 passed`\n\n`pytest`"):
+            with self.subTest(section=section):
+                detail = self.verified(fixture, section)
+                assert detail["ok"] is False
+                assert detail["command"] == "pytest"
+
+    def test_goal9_a_quoted_readme_is_not_a_verification(self):
+        fixture = make_fixture(self.tmp_path)
+        floors = "Structure floor: PASS."
+        hero = '+<h1 align="center">shipit</h1>\n'
+        assert hero in REPORT
+        quotes = {"span": hero + "+`npm install -g shipit`\n",
+                  "context fence": hero + " ```sh\n npm install -g shipit\n ```\n+pip install x\n",
+                  "added fence": hero + "+```sh\n+$ npm install -g shipit\n+```\n"}
+        for name, diff in quotes.items():
+            with self.subTest(name=name):
+                detail = self.verified(fixture, floors, REPORT.replace(hero, diff))
+                assert detail["ok"] is False
+                assert detail["command"] is None
+
+        inlined = "Structure floor: PASS.\n\n" + GOOD + "\n```sh\npip install shipit\n```\n"
+        result = GOOD + "\n```sh\npip install shipit\n```\n"
+        _, doc, _ = run_scorer(fixture, result, self.tmp_path, report=REPORT.replace(
+            self.VERIFICATION, inlined + "\nVoice floor: PASS."))
+        assert doc["shown"]["full_result_inlined"] is True
+        assert doc["gates"]["verification"] is False
+
+    def test_goal9_a_verdict_quoted_in_the_diff_is_not_a_verdict(self):
+        fixture = make_fixture(self.tmp_path)
+        detail = self.verified(
+            fixture, "```sh\npytest\n```\n\n```diff\n+The suite prints 9 passed.\n```")
+        assert detail["command"] == "pytest"
+        assert detail["verdict_line"] is None
+
+    def test_goal9_other_fences_do_not_hold_commands(self):
+        fixture = make_fixture(self.tmp_path)
+        for tag, line in (("mermaid", "flowchart TD"), ("json", "{}"), ("text", "all quiet")):
+            with self.subTest(tag=tag):
+                detail = self.verified(fixture, f"```{tag}\n{line}\n```\n\nGREEN")
+                assert detail["command"] is None
 
     def test_goal9_accepts_the_declared_escape(self):
         fixture = make_fixture(self.tmp_path)

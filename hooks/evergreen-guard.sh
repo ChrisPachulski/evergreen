@@ -2,8 +2,8 @@
 # Evergreen hygiene guard — PreToolUse(Bash) backstop for the cultivate axis.
 # Before a `git commit`/`git add` runs, inspect the STAGED set and block if it carries files
 # that have no business in version control: secrets, build artifacts, or AI-slop internal docs.
-# The project root's index is inspected, plus every repository a literal `cd` or `git -C` in the
-# command leads to; a repository or index the classifier cannot follow is refused.
+# The index inspected is that of the repository the command runs in: the shell's own directory, then
+# any literal `cd` or `git -C`; a repository or index the classifier cannot follow is refused.
 # Before a `git tag evergreen--v*` creation runs, require committed winnow + cultivate
 # certification records verified clean at HEAD (hooks/evergreen-release-gate.py), fail-closed.
 # High-signal patterns only (cultivate ladder rung 2) — never the heuristic rungs, so it can't
@@ -139,8 +139,10 @@ fallback_intent() {
       'commit([^[:alnum:]_-]|$)(.*[[:space:]])?(--(all|include|only|interactive|patch|pathspec-from-file|pathspec-file-nul)([=[:space:]]|$)|-[[:alpha:]]*[aiop][[:alpha:]]*([[:space:]]|$))' \
       || fallback_commit_has_pathspec; }; then
     echo unsafe
-  elif $add || $commit; then
+  elif $commit; then
     echo git
+  elif $add; then
+    echo add
   else
     echo none
   fi
@@ -150,14 +152,15 @@ classified=""
 if command -v python3 >/dev/null 2>&1; then
   classified="$(printf '%s' "$STDIN" | python3 "$SCRIPT_DIR/evergreen-guard-command.py" 2>/dev/null)" || classified=""
 fi
-# Line one is the intent. Any further lines name directories, besides the root, that the command
-# may run git in (a literal `cd` or `git -C`); each is inspected exactly like the root.
+# Line one is the intent: `git` is a commit and `add` a lone `git add`. Any further lines name every
+# directory the command may run git in, the root only if it is one; none means the root.
 intent="${classified%%$'\n'*}"
 targets=""
+degraded=false
 [ "$intent" = "$classified" ] || targets="${classified#*$'\n'}"
 case "$intent" in
-  compound|unsafe|unresolved|git|none|release-tag|release-elsewhere|release-compound) ;;
-  *) intent="$(fallback_intent)"; targets="" ;;
+  compound|unsafe|unresolved|git|add|none|release-tag|release-elsewhere|release-compound) ;;
+  *) intent="$(fallback_intent)"; targets=""; degraded=true ;;
 esac
 
 # Any call containing both intents is deliberately rejected. Shell grammar is too broad to prove
@@ -171,7 +174,7 @@ fi
 # certify the wrong set of files, so a location the classifier cannot follow is refused, and so is
 # one it names that does not exist yet (created, copied, or moved earlier in the same command).
 refuse_unresolved() {
-  echo "evergreen guard: cannot tell which repository or index this commit or release tag uses (a cd or git -C to a computed path or one that does not exist yet, more than one relative cd, more directories than the guard inspects, GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR, --git-dir/--work-tree, or a substitution nested too deep or too ambiguous to read); run it with literal paths and the default index, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  echo "evergreen guard: cannot tell which repository or index this commit or release tag uses (a cd or git -C to a computed path or one that does not exist yet, a shell directory that is outside any repository or was not reported, more than one relative cd, more directories than the guard inspects, GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR, --git-dir/--work-tree, or a substitution nested too deep or too ambiguous to read); run it with literal paths and the default index, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
   exit 2
 }
 [ "$intent" = "unresolved" ] && refuse_unresolved
@@ -185,7 +188,7 @@ fi
 # fail-closed gate verifies committed winnow + cultivate records at HEAD; tag deletion,
 # listing, and verification were classified none and passed through above.
 if [ "$intent" = "release-compound" ]; then
-  echo "evergreen guard: create an evergreen--v* release tag in its own Bash call, separate from git add/commit, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  echo "evergreen guard: create an evergreen--v* release tag in its own Bash call, separate from every other git command (a switch or pull before it moves the HEAD that was verified; push it in a later call), or set EVERGREEN_GUARD=off to bypass deliberately." >&2
   exit 2
 fi
 
@@ -195,11 +198,13 @@ if [ "$intent" = "release-elsewhere" ]; then
 fi
 
 ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-# The root, then each target resolved from it as the shell would; a target that does not resolve
-# prints an empty line.
+# Each target resolved from the root as the shell would, or the root alone when there are none; a
+# target that does not resolve prints an empty line.
 repo_dirs() {
-  printf '%s\n' "$ROOT"
-  [ -n "$targets" ] || return 0
+  if [ -z "$targets" ]; then
+    printf '%s\n' "$ROOT"
+    return
+  fi
   printf '%s\n' "$targets" | while IFS= read -r target; do
     (cd "$ROOT" 2>/dev/null && cd "$target" 2>/dev/null && pwd) || echo
   done
@@ -207,10 +212,12 @@ repo_dirs() {
 
 if [ "$intent" = "release-tag" ]; then
   certified=false
-  if command -v python3 >/dev/null 2>&1; then
+  # The fallback knows neither the committish nor the directory, so nothing it classifies is gated.
+  if ! $degraded && command -v python3 >/dev/null 2>&1; then
     certified=true
     while IFS= read -r dir; do
-      if [ -z "$dir" ] || ! python3 "$SCRIPT_DIR/evergreen-release-gate.py" --repo "$dir"; then
+      [ -n "$dir" ] && git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || refuse_unresolved
+      if ! python3 "$SCRIPT_DIR/evergreen-release-gate.py" --repo "$dir"; then
         certified=false
         break
       fi
@@ -221,7 +228,19 @@ if [ "$intent" = "release-tag" ]; then
   exit 2
 fi
 
-[ "$intent" = "git" ] || exit 0
+case "$intent" in git|add) ;; *) exit 0 ;; esac
+
+# Without the classifier only the shell's starting directory is read: a plain absolute `cwd`, or the
+# root when the payload names none and the hook runs there. Anything else refuses a commit.
+if $degraded; then
+  if printf '%s' "$STDIN" | grep -q '"cwd"[[:space:]]*:'; then
+    targets="$(printf '%s' "$STDIN" | tr '\n' ' ' \
+      | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"(\/[^"\]*)".*/\1/p')"
+    [ -n "$targets" ] || [ "$intent" = "add" ] || refuse_unresolved
+  elif ! [ "$ROOT" -ef . ] && [ "$intent" = "git" ]; then
+    refuse_unresolved
+  fi
+fi
 
 # Escape hatch (b): .evergreen-keep declares legit paths (one glob/pattern per line, # comments).
 keep_match() {
@@ -266,14 +285,18 @@ is_slop() {
 # exists to enforce. Adds/copies/modifies/renames still get inspected.
 hits=""
 seen=""
+root_top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)"
 while IFS= read -r dir; do
   [ -n "$dir" ] || refuse_unresolved
-  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || continue
-  [ -n "$top" ] || continue
+  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || top=""
+  if [ -z "$top" ]; then
+    [ "$intent" = "git" ] && [ -n "$targets" ] && refuse_unresolved
+    continue
+  fi
   case "$seen" in *"|$top|"*) continue ;; esac
   where=""
   keep="$top/.evergreen-keep"
-  if [ "$dir" = "$ROOT" ]; then keep="$ROOT/.evergreen-keep"; elif [ -n "$seen" ]; then where=" (in $top)"; fi
+  if [ "$top" = "$root_top" ]; then keep="$ROOT/.evergreen-keep"; else where=" (in $top)"; fi
   seen="$seen|$top|"
   while IFS= read -r -d '' f; do
     keep_match "$keep" "$f" && continue

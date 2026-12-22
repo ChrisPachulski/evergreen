@@ -25,8 +25,9 @@ ENFORCED and the exit code ignores them. Goals 7, 8 and 10 are counted on the
 written result and always gate.
 
   goal 5   claim_counts  — certified/cut/markered are stated in the report and
-                           sum to the stated claim total. Arithmetic only: the
-                           scorer cannot tell whether the counts are honest.
+                           sum to the stated claim total. A `judge:` line is never
+                           read as a count. Arithmetic only: the scorer cannot
+                           tell whether the counts are honest.
   goal 6   shown         — the report holds a ```diff fence (or the full result
                            inlined) AND a line naming a ledger. Presence only.
   goal 7   quick_start   — the awk word count to the first
@@ -37,8 +38,14 @@ written result and always gate.
                            words.
   goal 9   verification  — a verification command and a verdict line after it,
                            or the stated "declares no verification entry point"
-                           escape. Presence only: a report that prints GREEN it
-                           never earned passes here.
+                           escape. A known runner with an argument counts
+                           anywhere (VERIFY_CMD_RE). Under a heading that says
+                           "Verification" any program does, as a whole line: one
+                           in a shell or untagged fence, a `$ ` line, or a single
+                           inline-code span, alone or after a label of up to
+                           three words. Diffs and an inlined copy of the
+                           result are never read. Presence only: a report that
+                           prints GREEN it never earned passes here.
   goal 10  diagram       — the goal's own four greps: >= 1 ```mermaid fence,
                            >= 1 vertical graph/flowchart declaration, zero
                            LR/RL declarations or `direction LR|RL` lines, zero
@@ -48,6 +55,10 @@ written result and always gate.
                            abstain, drift, or a second line fails. Presence and
                            arithmetic are checked; the certification itself is
                            not re-run.
+
+Text inside an HTML comment (`<!-- ... -->`) is not content for gates 1-3; one shown
+inside a fence or an inline-code span is. Goals 7, 8 and 10 count the raw file, as the
+hard goal's own commands do.
 
 1. conservation (GATES): every ground-truth `##`/`###` section must be (a) a
    heading in the result, (b) inside a `<details>` block, or in a linked
@@ -185,6 +196,21 @@ def claim_keywords(s):
 
 def line_stems(s):
     return {t[:6] for t in tokens(strip_markup(s))}
+
+
+# The leftmost token wins: a fence or an inline-code span shows its "<!--" literally,
+# any other "<!--" hides everything up to "-->", and one that opens a line and never
+# closes hides the rest of the file.
+COMMENT_OR_CODE_RE = re.compile(
+    r"(?P<code>^[ \t]*(?:```|~~~).*?(?:^[ \t]*(?:```|~~~)[^\n]*|\Z)"
+    r"|(?<!`)(?P<tick>`+)(?!`)(?:(?!\n[ \t]*(?:\n|```|~~~|<!--)).)+?(?<!`)(?P=tick)(?!`))"
+    r"|<!--(?:-?>|.*?-->)|^[ \t]*<!--(?!-?>|.*?-->).*", re.M | re.S)
+
+
+def live_text(text):
+    """The text with HTML comments blanked and line numbers kept."""
+    return COMMENT_OR_CODE_RE.sub(
+        lambda m: m.group(0) if m.group("code") else "\n" * m.group(0).count("\n"), text)
 
 
 def fence_mask(lines):
@@ -365,7 +391,7 @@ def resolve_linked_homes(gt, fixture, result_text):
             if not rp.is_relative_to(fixture_res):
                 continue
             try:
-                content = norm(p.read_text(errors="replace"))
+                content = norm(live_text(p.read_text(errors="replace")))
             except OSError:
                 continue
             if content:
@@ -376,6 +402,8 @@ def resolve_linked_homes(gt, fixture, result_text):
 
 def cut_reason_rejection(reason):
     """None if the reason is acceptable, else why it is rejected."""
+    if not isinstance(reason, str):
+        return "reason is not a string"
     r = norm(reason).strip(" .!?,;:")
     if not r:
         return "empty reason"
@@ -496,25 +524,31 @@ def claim_matches_text(claim_text, other_text):
     return len(kws) >= 2 and kws <= line_stems(other_text)
 
 
-def truth_units(result_text):
-    """[(line_no, text)] — every sentence, bullet, and badge alt of the result.
+LIST_ITEM_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s")
+THEMATIC_BREAK_RE = re.compile(r"^(?:-{3,}|\*{3,}|_{3,})$")
+QUOTE_MARKS_RE = re.compile(r"^[ \t]*(?:>[ \t]*)+", re.M)
 
-    Wrapped paragraphs are joined before sentence-splitting so a claim reflowed
-    across lines is still one unit. Fenced code is skipped.
+
+def truth_units(result_text):
+    """[(line_no, text)] — every sentence, bullet, quote, and badge alt of the result.
+
+    Wrapped paragraphs, bullets and blockquotes are joined first, so a claim
+    reflowed across lines is still one unit; a bullet or a quote runs on over
+    unmarked lines too, as Markdown renders it. A paragraph is then split into sentences;
+    a bullet or a quote is one unit whole. Fenced code is skipped.
     """
     lines = result_text.splitlines()
     mask = fence_mask(lines)
     units = []
-    para, para_start = [], None
+    block, block_start, kind = [], None, None  # kind: "prose", "bullet" or "quote"
 
     def flush():
-        nonlocal para, para_start
-        if para:
-            joined = " ".join(para)
-            for sent in re.split(r"(?<=[.!?])\s+", joined):
-                if sent.strip():
-                    units.append((para_start, sent.strip()))
-        para, para_start = [], None
+        nonlocal block, block_start, kind
+        if block:
+            joined = " ".join(block)
+            parts = re.split(r"(?<=[.!?])\s+", joined) if kind == "prose" else [joined]
+            units.extend((block_start, part.strip()) for part in parts if part.strip())
+        block, block_start, kind = [], None, None
 
     for i, line in enumerate(lines):
         if mask[i]:
@@ -531,11 +565,18 @@ def truth_units(result_text):
         m = re.match(r"^[-*+]\s+(.+)$", s)
         if m:
             flush()
-            units.append((i + 1, m.group(1)))
+            block, block_start, kind = [m.group(1)], i + 1, "bullet"
             continue
-        if s.startswith(("#", "<", ">", "|", "```", "~~~")):
+        if s.startswith(">"):
+            quoted = QUOTE_MARKS_RE.sub("", s)
+            if kind != "quote" or not quoted or LIST_ITEM_RE.match(quoted):
+                flush()
+            if quoted:
+                block, block_start, kind = block + [quoted], block_start or i + 1, "quote"
+            continue
+        if s.startswith(("#", "<", "|", "```", "~~~")):
             flush()
-            if s.startswith(("|", ">")):
+            if s.startswith("|"):
                 units.append((i + 1, s))
             elif s.startswith("#"):
                 # A capability claim in a heading is at least as loud as a bullet.
@@ -548,15 +589,19 @@ def truth_units(result_text):
                 if prose:
                     units.append((i + 1, prose))
             continue
-        if para_start is None:
-            para_start = i + 1
-        para.append(s)
+        if kind in ("bullet", "quote") and (
+                LIST_ITEM_RE.match(s) or THEMATIC_BREAK_RE.match(s)):
+            flush()
+        if block_start is None:
+            block_start, kind = i + 1, "prose"
+        block.append(s)
     flush()
     return units
 
 
 def gate_truth(gt, source_text, result_text):
     src_norm = strip_markup(source_text)
+    src_unquoted = strip_markup(QUOTE_MARKS_RE.sub("", source_text))  # units carry no ">"
     result_lines = result_text.splitlines()
     claims = gt.get("claims", [])
     unbacked = [c for c in claims if not c.get("backed")]
@@ -577,7 +622,7 @@ def gate_truth(gt, source_text, result_text):
             need = 2 if len(stems) >= 2 else 1
             for line_no, unit in units:
                 u_norm = strip_markup(unit)
-                if not u_norm or u_norm in src_norm:
+                if not u_norm or u_norm in src_unquoted:
                     continue
                 if sum(1 for k in stems if k in u_norm) >= need:
                     method, at_line, evidence = "keywords", line_no, unit
@@ -694,7 +739,9 @@ def gate_face(result_text):
 COUNT_KEYS = ("certified", "cut", "markered")
 # The whole number token is read, so "certified: 7.5" is a bad count, never 7.
 NUMBER = r"\d+(?:\.\d+)*(?:e[+-]?\d+)?"
-CLAIM_TOTAL_RE = re.compile(rf"\bclaims?\b\s*[:=]?\s*({NUMBER})", re.I)
+# "14 claims" states the total, whatever follows it; else the number after the word does.
+CLAIM_TOTAL_RE = re.compile(
+    rf"(?<![\w.])({NUMBER})[ \t]+claims?\b|\bclaims?\b[ \t]*[:=]?[ \t]*({NUMBER})", re.I)
 LEDGER_RE = re.compile(r"\bledger\b", re.I)
 DIFF_FENCE_RE = re.compile(r"^```+\s*diff\b", re.I | re.M)
 NO_VERIFY_RE = re.compile(
@@ -702,6 +749,15 @@ NO_VERIFY_RE = re.compile(
 VERIFY_CMD_RE = re.compile(
     r"(?:^|`|\$\s*)(?:bash|sh|make|npm|yarn|pnpm|pytest|python3?|cargo|go|tox|"
     r"just|task|ctest|mvn|gradle)\s+\S+")
+FENCE_RE = re.compile(r"^(?P<indent>\s*)(?P<marks>`{3,}(?=[^`]*$)|~{3,})\s*(?P<tag>[\w+-]*)")
+COMMAND_TAGS = {"", "sh", "bash", "shell", "zsh", "fish", "console", "shell-session",
+                "shellsession", "terminal", "powershell", "pwsh", "bat", "cmd"}
+INLINE_COMMAND_RE = re.compile(r"^(?:[-*+]\s+)?(?P<tick>`+)(?P<command>[^`]+)(?P=tick)$")
+LABELLED_COMMAND_RE = re.compile(
+    r"^(?:[-*+]\s+)?(?:[^\s`]+\s+){0,2}[^\s`]+\s+(?P<tick>`+)(?P<command>[^`]+)(?P=tick)\.?$")
+HEADING_RE = re.compile(r"^ {0,3}(?P<marks>#{1,6})\s+(?P<title>.+)$")
+# No program is named by one of these: a line that opens with one is prose, fenced or not.
+PROSE_OPENER_RE = re.compile(r"^(?:the|a|an|this|that|we|our|it)\s", re.I)
 VERDICT_RE = re.compile(
     r"\bNOT GREEN\b|\bGREEN\b|\bPASS(?:ED)?\b|\bFAIL(?:ED|URE)?\b|"
     r"\b\d+\s+(?:passed|failed)\b|^\s*ok\s+\d+", re.M)
@@ -765,17 +821,23 @@ def whole_number(token):
 
 
 def count_token(report_text, key):
-    """`certified: 7`, `certified 7`, or `7 certified` — first hit wins."""
-    m = re.search(rf"\b{key}\b\s*[:=]?\s*({NUMBER})", report_text, re.I) \
-        or re.search(rf"\b({NUMBER})\s+{key}\b", report_text, re.I)
-    return m.group(1) if m else None
+    """`certified: 7`, `certified 7`, or `7 certified` — the first line with one wins."""
+    for line in report_text.splitlines():
+        m = re.search(rf"\b{key}\b\s*[:=]?\s*({NUMBER})", line, re.I) \
+            or re.search(rf"\b({NUMBER})\s+{key}\b", line, re.I)
+        if m:
+            return m.group(1)
+    return None
 
 
 def gate_claim_counts(report_text):
     """Goal 5: certified / cut / markered are stated and sum to the claim set."""
-    stated = {k: count_token(report_text, k) for k in COUNT_KEYS}
-    m = CLAIM_TOTAL_RE.search(report_text)
-    stated["claims"] = m.group(1) if m else None
+    # The judge line has a "certified N" of its own, which counts another provider's claims.
+    own_text = "\n".join(line for line in report_text.splitlines()
+                         if not line.strip().lower().startswith("judge:"))
+    stated = {k: count_token(own_text, k) for k in COUNT_KEYS}
+    m = CLAIM_TOTAL_RE.search(own_text)
+    stated["claims"] = (m.group(1) or m.group(2)) if m else None
     why = [f"{k} is {token[:40]}, not a whole number" for k, token in stated.items()
            if token is not None and whole_number(token) is None]
     counts = {k: whole_number(stated[k]) for k in COUNT_KEYS}
@@ -797,30 +859,80 @@ def gate_shown(report_text, result_text):
             "ledger": has_ledger, "ok": ok}, ok
 
 
-def gate_verification(report_text):
+def own_lines(report_text, result_text):
+    """[(line, fence tag or None)] minus diff fences and an inlined result.
+
+    Both quote the README, so a command in them is not one the run states. Every
+    diff line carries a prefix column, so a quoted fence is indented past the
+    diff's own fence and cannot close it.
+    """
+    inlined = result_text.strip()
+    text = report_text.replace(inlined, "") if inlined else report_text
+    out, opener = [], None
+    for line in text.splitlines():
+        m = FENCE_RE.match(line)
+        if opener is None:
+            opener = m
+            if m is None:
+                out.append((line, None))
+        elif (m and m["marks"][0] == opener["marks"][0]
+              and len(m["marks"]) >= len(opener["marks"])
+              and len(m["indent"]) <= len(opener["indent"])
+              and not line.strip().strip(m["marks"][0])):
+            opener = None
+        elif not opener["tag"].lower().startswith("diff"):
+            out.append((line, opener["tag"].lower()))
+    return out
+
+
+def whole_line_command(line, tag):
+    """The command when it is the whole line, or follows a label of up to three words."""
+    s = line.strip()
+    if s.startswith("$ "):
+        return s[2:].strip()
+    if tag is None:
+        m = INLINE_COMMAND_RE.match(s) or LABELLED_COMMAND_RE.match(s)
+        s = m["command"].strip() if m else ""
+    elif tag not in COMMAND_TAGS or s.startswith("#"):
+        return None
+    if not s or VERDICT_RE.search(s) or PROSE_OPENER_RE.match(s):
+        return None
+    return s
+
+
+def stated_command(line, tag, in_section):
+    """The command the line states, else None.
+
+    A known runner with an argument counts anywhere, in prose too. Any other
+    program counts only as a whole line of a verification section: elsewhere a
+    word count in a fence or "Cut: `docs/old.md`" is no verification.
+    """
+    command = whole_line_command(line, tag) if in_section else None
+    if command or line.strip().startswith(("```", "~~~")):
+        return command
+    m = VERIFY_CMD_RE.search(line.strip())
+    return m.group(0).strip(" `$") if m else None
+
+
+def gate_verification(report_text, result_text=""):
     """Goal 9: a verification command and its verdict line, or the stated escape."""
     if NO_VERIFY_RE.search(report_text):
         return {"declared_no_entry_point": True, "command": None,
                 "verdict_line": None, "ok": True}, True
-    # A fence's language tag ("```sh") is not a command, so fence lines are
-    # skipped: the command has to be a line someone could re-run.
-    lines = report_text.splitlines()
-    command, at = None, None
-    for i, line in enumerate(lines):
-        stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
+    command, verdict = None, None
+    section = 0  # heading level of the open verification section, 0 outside one
+    for line, tag in own_lines(report_text, result_text):
+        heading = HEADING_RE.match(line) if tag is None else None
+        if heading and (not section or len(heading["marks"]) <= section):
+            named = "verification" in heading["title"].lower()
+            section = len(heading["marks"]) if named else 0
+        if command is None:
+            command = stated_command(line, tag, bool(section))
             continue
-        m = VERIFY_CMD_RE.search(stripped)
+        m = VERDICT_RE.search(line)
         if m:
-            command, at = m.group(0).strip(" `$"), i
+            verdict = m.group(0).strip()
             break
-    verdict = None
-    if command is not None:
-        for line in lines[at + 1:]:
-            m = VERDICT_RE.search(line)
-            if m:
-                verdict = m.group(0).strip()
-                break
     ok = bool(command and verdict)
     return {"declared_no_entry_point": False, "command": command,
             "verdict_line": verdict, "ok": ok}, ok
@@ -1122,10 +1234,11 @@ def main(argv=None):
             die(f"report file not found: {report_path}")
         report_text = report_path.read_text(errors="replace")
 
-    cons_detail, cons_ok = gate_conservation(gt, fixture, source_text,
-                                             result_text, cuts)
-    truth_detail, truth_ok = gate_truth(gt, source_text, result_text)
-    face_detail, face_ok = gate_face(result_text)
+    live_source, live_result = live_text(source_text), live_text(result_text)
+    cons_detail, cons_ok = gate_conservation(gt, fixture, live_source,
+                                             live_result, cuts)
+    truth_detail, truth_ok = gate_truth(gt, live_source, live_result)
+    face_detail, face_ok = gate_face(live_result)
     qs_detail, qs_ok = gate_quick_start(result_text)
     len_detail, len_ok = gate_length(result_text)
     dia_detail, dia_ok = gate_diagram(result_text, report_text)
@@ -1149,7 +1262,7 @@ def main(argv=None):
     if report_text is not None:
         counts_detail, counts_ok = gate_claim_counts(report_text)
         shown_detail, shown_ok = gate_shown(report_text, result_text)
-        verify_detail, verify_ok = gate_verification(report_text)
+        verify_detail, verify_ok = gate_verification(report_text, result_text)
         judge_detail, judge_ok = gate_judge(report_text)
         gates.update({"claim_counts": counts_ok, "shown": shown_ok,
                       "verification": verify_ok, "judge": judge_ok})

@@ -815,11 +815,21 @@ def _validate_custody_artifact_semantics(provenance, artifact_paths, artifact_ra
     return expected_aggregates
 
 
+def _inside_repository(path):
+    """Ask the filesystem, not the spelling: on a case-insensitive volume /x/REPO is /x/repo."""
+    for item in (path, *path.parents):
+        try:
+            if item == REPOSITORY_ROOT or os.path.samefile(item, REPOSITORY_ROOT):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 @_malformed_input("private custody input is malformed")
 def validate_private_custody(path, provenance_path):
     """Validate a private receipt and bounded artifact semantics without disclosing rows."""
-    resolved = Path(path).resolve()
-    if resolved == REPOSITORY_ROOT or REPOSITORY_ROOT in resolved.parents:
+    if _inside_repository(Path(path).resolve()):
         raise PackageError("private custody receipt must remain outside the detector repository")
     raw = _read_path_nofollow(path, 16 * 1024 * 1024, "private custody receipt", owner_only=True)
     try:
@@ -1017,8 +1027,7 @@ def validate_private_custody(path, provenance_path):
 
 
 def _manifest(path, policy_hash):
-    resolved = Path(path).resolve()
-    if resolved == REPOSITORY_ROOT or REPOSITORY_ROOT in resolved.parents:
+    if _inside_repository(Path(path).resolve()):
         raise PackageError("oracle source manifest must be outside the detector repository")
     document = _load_json(path, "oracle source manifest")
     if (not isinstance(document, dict) or set(document) != {
@@ -1451,7 +1460,7 @@ def _build_packages(
     if roots[0] == roots[1] or roots[0] in roots[1].parents or roots[1] in roots[0].parents:
         raise PackageError("development and holdout require separate private roots")
     for root in roots:
-        if root == REPOSITORY_ROOT or REPOSITORY_ROOT in root.parents:
+        if _inside_repository(root):
             raise PackageError("private destination must be absolute and outside the repository")
     opened_parents = []
     try:

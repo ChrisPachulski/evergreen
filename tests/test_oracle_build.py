@@ -896,6 +896,40 @@ class OracleBuildTests(unittest.TestCase):
         finally:
             inside.unlink()
 
+    def test_location_guards_see_the_repository_under_another_letter_case(self):
+        from eval.oracle import build
+        from eval.oracle.build import (
+            PackageError, PackageLimits, _build_packages, _manifest, validate_private_custody,
+        )
+        from eval.oracle.split import load_similarity_policy
+
+        repository = self.root / "repository"
+        respelled = self.root / "REPOSITORY"
+        repository.mkdir()
+        if not respelled.exists():
+            self.skipTest("the temporary directory is on a case-sensitive volume")
+        manifest = self.write_manifest([self.seed_entry("org/a", "family-a", "seed-a")])
+        inside = repository / "sources.json"
+        inside.write_bytes(manifest.read_bytes())
+        _policy, policy_hash = load_similarity_policy()
+        with mock.patch.object(build, "REPOSITORY_ROOT", repository):
+            with self.assertRaisesRegex(PackageError, "outside the detector repository"):
+                _manifest(respelled / inside.name, policy_hash)
+            with self.assertRaisesRegex(PackageError, "outside the detector repository"):
+                validate_private_custody(respelled / inside.name, inside)
+            for missing in ("private", "not/yet/there"):
+                with self.subTest(missing=missing):
+                    with self.assertRaisesRegex(PackageError, "outside the repository"):
+                        _build_packages(
+                            manifest, respelled / missing, self.root / "holdout",
+                            self.root / "public.json", b"k" * 32, {}, derive_seed=self.derive,
+                            references=self.references(), languages=("python",),
+                            limits=PackageLimits(1, 1, 2.0, 1.0, 1, 2),
+                        )
+            self.assertEqual(sorted(item.name for item in repository.iterdir()), [inside.name])
+            self.assertEqual(len(_manifest(manifest, policy_hash)), 1)
+            self.assertFalse(build._inside_repository(self.root / "repository-private" / "dev"))
+
     def test_public_builder_requires_separate_dev_holdout_roots_and_inventory(self):
         from eval.oracle.build import build_packages
 
