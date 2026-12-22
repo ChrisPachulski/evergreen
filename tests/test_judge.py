@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1116,6 +1117,23 @@ class BoundedCliRunTest(unittest.TestCase):
             time.sleep(0.05)
         os.kill(grandchild, 9)
         self.fail("the timed-out CLI's child process outlived the judge call")
+
+    def test_the_signal_mask_reaches_the_provider_and_the_caller_unchanged(self):
+        before = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
+        self.addCleanup(signal.pthread_sigmask, signal.SIG_SETMASK, before)
+        expected = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+        report = (
+            "import signal\n"
+            "print(sorted(map(int, signal.pthread_sigmask(signal.SIG_BLOCK, ()))))\n"
+        )
+
+        completed = _bounded_cli_run([sys.executable, "-c", report], 60, "")
+
+        self.assertEqual(json.loads(completed.stdout), sorted(map(int, expected)))
+        self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, ()), expected)
+        with self.assertRaises(FileNotFoundError):
+            _bounded_cli_run(["evergreen-no-such-provider"], 60, "")
+        self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, ()), expected)
 
 
 if __name__ == "__main__":

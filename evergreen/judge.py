@@ -25,6 +25,7 @@ MAX_JUDGE_BYTES = 256 * 1024
 MAX_INDEX_FILES = 500
 MAX_INDEX_BYTES = 32 * 1024
 DEFAULT_JUDGE_TIMEOUT = 600
+INTERRUPT_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 MAX_MAP_MATCH_WORK = 10_000
 DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rmd", ".qmd", ".rd", ".rst"})
 BASENAME_EXCLUDED_PARTS = frozenset({
@@ -772,12 +773,25 @@ def _bounded_cli_run(
     prompt_file = tempfile.TemporaryFile()
     prompt_file.write(input.encode())
     prompt_file.seek(0)
-    process = subprocess.Popen(
-        command, stdin=prompt_file, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
-        start_new_session=True,
-    )
     selector = selectors.DefaultSelector()
+    # A signal that raised between the fork and the `try` that kills the group would leave the
+    # provider running, so the interrupts wait until that `try` is entered. The child restores
+    # the mask before exec: it must not start with them blocked.
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, ())
     try:
+        signal.pthread_sigmask(signal.SIG_BLOCK, INTERRUPT_SIGNALS)
+        process = subprocess.Popen(
+            command, stdin=prompt_file, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
+            start_new_session=True,
+            preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_SETMASK, mask),
+        )
+    except BaseException:
+        selector.close()
+        prompt_file.close()
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+        raise
+    try:
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)        # a waiting signal raises here
         streams = {
             process.stdout: (bytearray(), MAX_MODEL_STDOUT_BYTES),
             process.stderr: (bytearray(), MAX_MODEL_STDERR_BYTES),
