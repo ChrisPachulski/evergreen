@@ -25,15 +25,27 @@ p="$(printf '%s' "$p" | tr '[:upper:]' '[:lower:]')"
 # the same words are quotation, and all of those quotations rewrote this file before the rules
 # existed.
 opening="${p:0:60}"
+# A word the window cuts in half is dropped, or its first letters would read as a whole word.
+case "${p:59:2}" in
+  [[:alnum:]_][[:alnum:]_]) opening="${opening%"${opening##*[![:alnum:]_]}"}" ;;
+esac
 first_line="$(printf '%s\n' "$p" | grep -m1 -v '^[[:space:]]*$')"
 # The optional `:mode` is the shipped slash command's own name (`/evergreen:mode strict`), whose
 # expanded body opens with exactly that line. No other `:<command>` suffix is accepted, so
 # `/evergreen:winnow off` asks winnow for something and never rewrites persistent state.
+# Every form ends at a word boundary, so "stop evergreening" is not "stop evergreen".
 sigil_line(){
   printf '%s' "$first_line" | grep -qE "^[[:space:]]*[/@\$]evergreen(:mode)?[: ]+$1\b" \
-    || printf '%s' "$opening" | grep -qE "[/@\$]evergreen(:mode)?[: ]+$1\b"
+    || opening_has "[/@\$]evergreen(:mode)?[: ]+$1"
 }
-opening_has(){ printf '%s' "$opening" | grep -qE "$1"; }
+# A request is negated only by a negative word BEFORE the form, on its line of the window and in its
+# sentence ("don't stop evergreen", "do not set evergreen to strict"). One after the form is the
+# reason for the request ("stop evergreen, I don't need it right now"), and the request is obeyed.
+NEGATIVE="(don'?t|do not|never|won'?t|would ?n'?t|should ?n'?t)"
+opening_has(){
+  printf '%s' "$opening" | grep -qE "($1)\b" \
+    && ! printf '%s' "$opening" | grep -qE "$NEGATIVE[^.!?]*($1)\b"
+}
 
 set_mode() {
   if printf '%s' "$1" > "$MODE_FILE" 2>/dev/null; then
@@ -57,11 +69,6 @@ exclude_mode_file() {
   [ -s "$exclude" ] && [ -n "$(tail -c 1 "$exclude" 2>/dev/null)" ] && printf '\n' >> "$exclude"
   printf '.evergreen-mode\n' >> "$exclude" 2>/dev/null || true
 }
-
-# Never flip mode on a negated request ("don't stop evergreen", "do not set evergreen to strict").
-if printf '%s' "$opening" | grep -qE "(don'?t|do not|never|won'?t|would ?n'?t|should ?n'?t)[^.!?]*evergreen|evergreen[^.!?]*(don'?t|do not|never)"; then
-  exit 0
-fi
 
 # Precedence: strict > light > off. Terse forms REQUIRE a sigil (/evergreen strict, @evergreen: light)
 # so descriptive prose that merely mentions a mode ("the evergreen strict mode is documented...")

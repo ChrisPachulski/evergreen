@@ -34,23 +34,26 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)" || exit 0
 #   - payloads carrying several "command" keys classify only the last one.
 # A commit is also unsafe here when a positional pathspec follows its options; that check reads
 # each quoted span as one word, so `-m "x" .env` still finds `.env` after the message.
-FALLBACK_CMD="$(printf '%s' "$STDIN" | tr '\n' ' ' \
-  | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p')"
-JSON_CONTINUATION='\\\n'
-JSON_NEWLINE='\n'
-JSON_TAB='\t'
-FALLBACK_CMD="${FALLBACK_CMD//"$JSON_CONTINUATION"/}"
-FALLBACK_WORDS="${FALLBACK_CMD//"$JSON_NEWLINE"/ ; }"
-FALLBACK_CMD="${FALLBACK_CMD//"$JSON_NEWLINE"/ }"
-FALLBACK_CMD="${FALLBACK_CMD//"$JSON_TAB"/ }"
-# Words for the pathspec check: a newline or control operator ends a command, and each quoted
-# span becomes the one placeholder word `Q` it stands for.
-FALLBACK_WORDS="$(printf '%s' "${FALLBACK_WORDS//"$JSON_TAB"/ }" \
-  | sed -e 's/\\"[^"]*\\"/Q/g' -e "s/'[^']*'/Q/g" -e 's/[;&|()]/ ; /g' | tr -d '\\')"
-# Shell double quotes arrive JSON-escaped as \" — remove those spans first, then single-quoted
-# spans, then join the remaining backslash-split word fragments.
-FALLBACK_TEXT="$(printf '%s' "$FALLBACK_CMD" \
-  | sed -e 's/\\"[^"]*\\"//g' -e "s/'[^']*'//g" | tr -d '\\')"
+#
+# Built on demand, only when the classifier yields no usable intent, and with sed rather than
+# ${var//}, whose cost grows far faster than the text in the bash 3.2 a stock Mac runs: a long
+# heredoc spent the whole hook timeout there, and a commit after it was never inspected.
+build_fallback_text() {
+  local continued
+  continued="$(printf '%s' "$STDIN" | tr '\n' ' ' \
+    | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' \
+    | sed -e 's/\\\\\\n//g')"
+  FALLBACK_CMD="$(printf '%s' "$continued" | sed -e 's/\\n/ /g' -e 's/\\t/ /g')"
+  # Words for the pathspec check: a newline or control operator ends a command, and each quoted
+  # span becomes the one placeholder word `Q` it stands for.
+  FALLBACK_WORDS="$(printf '%s' "$continued" \
+    | sed -e 's/\\n/ ; /g' -e 's/\\t/ /g' \
+          -e 's/\\"[^"]*\\"/Q/g' -e "s/'[^']*'/Q/g" -e 's/[;&|()]/ ; /g' | tr -d '\\')"
+  # Shell double quotes arrive JSON-escaped as \" — remove those spans first, then single-quoted
+  # spans, then join the remaining backslash-split word fragments.
+  FALLBACK_TEXT="$(printf '%s' "$FALLBACK_CMD" \
+    | sed -e 's/\\"[^"]*\\"//g' -e "s/'[^']*'//g" | tr -d '\\')"
+}
 # Option tokens after `git`, each optionally followed by one value token (e.g. -C <path>).
 GIT_OPTION_GAP='([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*'
 # Every subcommand that can write the index, mirroring STAGING_SUBCOMMANDS in the Python
@@ -97,6 +100,7 @@ fallback_commit_has_pathspec() {
 }
 
 fallback_intent() {
+  build_fallback_text
   if [ -z "$FALLBACK_CMD" ]; then
     echo none
     return
@@ -223,7 +227,9 @@ fi
 keep_match() {
   local keep="$1" f="$2" pat
   [ -r "$keep" ] || return 1
-  while IFS= read -r pat; do
+  # The last line may lack its newline, and a CRLF file leaves a carriage return on every line.
+  while IFS= read -r pat || [ -n "$pat" ]; do
+    pat="${pat%$'\r'}"
     [ -z "$pat" ] && continue
     case "$pat" in \#*) continue ;; esac
     # shellcheck disable=SC2254
@@ -247,7 +253,7 @@ is_slop() {
   esac
   case "$f" in
     .planning/*|.research/*) echo "internal planning dump"; return 0 ;;
-    node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|target/*|*/target/*|*/__pycache__/*) echo "build artifact / cache"; return 0 ;;
+    node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*|target/*|*/target/*|__pycache__/*|*/__pycache__/*) echo "build artifact / cache"; return 0 ;;
   esac
   return 1
 }

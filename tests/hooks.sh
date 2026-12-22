@@ -589,6 +589,29 @@ track "${mode_body/\$ARGUMENTS/}" >/dev/null
 track "/evergreen:winnow off" >/dev/null
 [ ! -f "$TMP/.evergreen-mode" ] && ok "tracker: another command's name is not the mode sigil" \
   || no "tracker: /evergreen:winnow wrote $(cat "$TMP/.evergreen-mode")"
+# A negative word after the form is the reason for the request, not a negation of it.
+for case_row in \
+  "stop evergreen, I don't need it right now|off" \
+  "/evergreen off - I don't want the nudges|off" \
+  "/evergreen strict, and never skip prose|strict"; do
+  rm -f "$TMP/.evergreen-mode"
+  track "${case_row%|*}" >/dev/null
+  eq "$(cat "$TMP/.evergreen-mode" 2>/dev/null)" "${case_row##*|}" \
+    "tracker: a reason after the command does not negate it: ${case_row%|*}"
+done
+rm -f "$TMP/.evergreen-mode"
+# Each form ends at a word boundary, and the window's edge must not make one: the last row's window
+# closes on the final letter of the off phrase, inside a longer word.
+for prompt in \
+  "please do not run /evergreen strict here" \
+  "please stop evergreening the docs" \
+  "set evergreen to lighter wording" \
+  "one more thing about the docs in my repo, stop evergreening them"; do
+  track "$prompt" >/dev/null
+  [ ! -f "$TMP/.evergreen-mode" ] && ok "tracker: does not flip state: $prompt" \
+    || no "tracker: wrote $(cat "$TMP/.evergreen-mode") for: $prompt"
+  rm -f "$TMP/.evergreen-mode"
+done
 
 # The flag is per-repo state, not content: consumer repositories must never see it as untracked.
 exclude_file="$TMP/.git/info/exclude"
@@ -667,6 +690,17 @@ has "$(guard_cmd "git --no-pager commit -m x")" "secret/credential" "guard: ordi
 printf '.env\n' > "$TMP/.evergreen-keep"
 empty "$(guard_cmd "git -C $TMP commit -m x")" "guard: .evergreen-keep suppresses the block"
 rm -f "$TMP/.evergreen-keep"
+# The keep file is the way out the block message names, so an editor's line endings must not close it.
+for case_row in \
+  '.env|no final newline' \
+  '.env\r\n|CRLF line endings' \
+  '# legit\r\n\r\n.env|a comment, a blank line, and an unterminated last line'; do
+  printf "${case_row%|*}" > "$TMP/.evergreen-keep"
+  empty "$(guard)" "guard: .evergreen-keep works with ${case_row##*|}"
+done
+printf '#.env\r\n\r\n' > "$TMP/.evergreen-keep"
+has "$(guard)" "secret/credential" "guard: CRLF comments and blank lines in .evergreen-keep keep nothing"
+rm -f "$TMP/.evergreen-keep"
 empty "$(EVERGREEN_GUARD=off guard)" "guard: EVERGREEN_GUARD=off bypasses"
 git -C "$TMP" rm -q --cached .env; rm -f "$TMP/.env"
 # Bare `*.env` (no leading dot) plus the OpenSSH private-key basenames beyond id_rsa/id_ed25519.
@@ -696,6 +730,12 @@ for case_row in "clé.pem|secret/credential" "dist/bündle.js|build artifact"; d
   git -C "$TMP" rm -q --cached "$name"; rm -f "$TMP/$name"
 done
 rm -rf "$TMP/dist"
+for name in __pycache__/mod.cpython-312.pyc pkg/__pycache__/mod.cpython-312.pyc; do
+  mkdir -p "$TMP/$(dirname "$name")"; printf 'k\n' > "$TMP/$name"; git -C "$TMP" add -f "$name"
+  has "$(guard)" "build artifact" "guard: staged $name -> blocked"
+  git -C "$TMP" rm -q --cached "$name"; rm -f "$TMP/$name"
+done
+rm -rf "$TMP/__pycache__" "$TMP/pkg"
 # The index inspected must be the one the commit uses, not the project root's.
 OTHER="$(mktemp -d)"
 git -C "$OTHER" init -q; printf 'k\n' > "$OTHER/.env"; git -C "$OTHER" add -f .env
@@ -1135,6 +1175,32 @@ for cmd in "git commit -m update .env" "git commit -m \"update notes\" .env"; do
 done
 empty "$(degraded $'git commit -m x\ngit log --oneline')" \
   "guard: degraded path does not read a next-line command as a pathspec"
+# A stock Mac runs the hook under bash 3.2, where building the fallback text with ${var//} took
+# longer than the hook's timeout on a long heredoc, so a commit after one was never inspected.
+if [ -x /bin/bash ]; then
+  timed_guard(){ # $1=command, $2=PATH; prints the exit code and the whole seconds it took
+    local payload taken rc TIMEFORMAT=%R
+    payload="$(guard_payload "$1")"
+    taken="$( { time printf '%s' "$payload" \
+      | PATH="$2" /bin/bash "$HOOKS/evergreen-guard.sh" >/dev/null 2>&1; } 2>&1 )"
+    rc=$?
+    printf '%s %s' "$rc" "${taken%[.,]*}"
+  }
+  long_heredoc_cmd="$("$PYTHON3" -c 'print("python3 - <<EOF\n" + "    total = add(total, row[0])  # accumulate\n" * 320 + "EOF")')"
+  for case_row in "$PATH|with python3" "$NOPY:$PATH|without python3"; do
+    label="${case_row##*|}"
+    read -r rc taken <<< "$(timed_guard "$long_heredoc_cmd" "${case_row%|*}")"
+    [ "$rc" = 0 ] && [ "$taken" -lt 5 ] \
+      && ok "guard: /bin/bash passes a 320-line heredoc inside 5 s $label" \
+      || no "guard: /bin/bash passes a 320-line heredoc inside 5 s $label (rc $rc, ${taken}s)"
+    read -r rc taken <<< "$(timed_guard "$long_heredoc_cmd"$'\ngit add . && git commit -m x' "${case_row%|*}")"
+    [ "$rc" = 2 ] && [ "$taken" -lt 5 ] \
+      && ok "guard: /bin/bash blocks a stage-and-commit after a 320-line heredoc inside 5 s $label" \
+      || no "guard: /bin/bash blocks a stage-and-commit after a 320-line heredoc inside 5 s $label (rc $rc, ${taken}s)"
+  done
+else
+  printf 'SKIP - %s\n' "guard: /bin/bash is absent, so the 320-line heredoc timing checks did not run"
+fi
 
 # Intent lives in git-subcommand position only: words inside quoted arguments (commit messages,
 # pathspecs) must never reclassify a plain add/commit as compound stage-and-commit.
