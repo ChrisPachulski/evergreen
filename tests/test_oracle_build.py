@@ -1195,6 +1195,47 @@ class OracleBuildTests(unittest.TestCase):
         self.assertTrue(rows)
         self.assertTrue(all(row["split"] == "dev" for row in rows))
 
+    def test_development_loader_rejects_wrongly_typed_split_declaration(self):
+        from eval.oracle.build import PackageError, load_development_rows
+        from eval.oracle.split import POLICY_SHA256
+
+        public = self.root / "public-typed.json"
+        public.write_text(json.dumps({
+            "schema_version": 2, "similarity_policy_sha256": POLICY_SHA256,
+            "reference_corpus_sha256": "e" * 64, "subject_commit": "0" * 40,
+            "subject_tree": "1" * 40, "rows": [],
+            "datasets": [
+                {"sha256": digest * 64, "path_sha256": "b" * 64, "split": split, "rows": 0}
+                for digest, split in (("a", ["dev"]), ("c", "holdout"))
+            ],
+        }))
+        with self.assertRaisesRegex(PackageError, "public split manifest is invalid"):
+            load_development_rows(public, self.root / "unopened.jsonl")
+
+    def test_every_subcommand_reports_malformed_input_without_a_traceback(self):
+        malformed = self.root / "malformed.json"
+        malformed.write_text("[" * 200_000 + "]" * 200_000)
+        malformed.chmod(0o600)
+        path = str(malformed)
+        for arguments, message in (
+            (("development", "--manifest", path, "--package", path),
+             "oracle development package invalid: "),
+            (("validate-provenance", "--manifest", path), "oracle provenance invalid: "),
+            (("validate-custody", "--manifest", path, "--provenance", path),
+             "oracle custody invalid: "),
+            (("verify-source-checkout", "--manifest", path, "--source-id", "x",
+              "--repository", str(self.root)), "oracle source checkout invalid: "),
+        ):
+            completed = subprocess.run(
+                [sys.executable, "-m", "eval.oracle.build", *arguments],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            with self.subTest(command=arguments[0]):
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                self.assertTrue(completed.stderr.startswith(message), completed.stderr)
+                self.assertNotIn("Traceback", completed.stderr)
+                self.assertEqual(completed.stdout, "")
+
     def test_checked_in_source_provenance_is_closed_nonleaking_and_honestly_incomplete(self):
         from eval.oracle.build import PackageError, validate_provenance
 
@@ -1392,6 +1433,103 @@ class OracleBuildTests(unittest.TestCase):
         path.write_text(json.dumps(document))
         with self.assertRaisesRegex(PackageError, "lineage"):
             validate_provenance(path)
+
+    @staticmethod
+    def reseal_source(source):
+        unsigned = {key: value for key, value in source.items()
+                    if key != "source_identity_sha256"}
+        source["source_identity_sha256"] = hashlib.sha256(json.dumps(
+            unsigned, ensure_ascii=False, allow_nan=False, sort_keys=True,
+            separators=(",", ":"),
+        ).encode()).hexdigest()
+
+    def test_provenance_accepts_an_origin_in_one_canonical_spelling_only(self):
+        from eval.oracle.build import PackageError, validate_provenance
+
+        path, document = self.ready_provenance()
+        first, alias = document["sources"][:2]
+        origin = first["origin"]
+        for spelling in (
+            "HTTPS" + origin[5:], origin.replace("example.invalid", "EXAMPLE.invalid"),
+            origin + "\t", " " + origin, origin + "/", origin + "?", origin + "#",
+            origin.replace("/example/", "/ex" + chr(228) + "mple/"),
+            origin.replace("/example/", "/ex ample/"),
+            origin.replace(".invalid/", ".invalid:443/"), origin.replace(".invalid/", ".invalid:/"),
+            origin.replace(".invalid/", ".invalid./"), origin.replace("/example/", "//example/"),
+            origin.replace("/example/", "/./example/"), origin.replace("/example/", "/x/../example/"),
+            origin.replace("/example/", "/%65xample/"),
+        ):
+            alias["origin"] = spelling
+            self.reseal_source(alias)
+            path.write_text(json.dumps(document))
+            with self.subTest(spelling=spelling), \
+                    self.assertRaisesRegex(PackageError, "source identity is invalid"):
+                validate_provenance(path)
+
+    def test_provenance_rejects_wrongly_typed_fields_as_package_errors(self):
+        from eval.oracle.build import PackageError, validate_provenance
+
+        path, document = self.ready_provenance()
+        pristine = json.dumps(document)
+        boolean_recipe = json.dumps({
+            "schema_version": True, "kind": "evergreen-public-extraction-recipe",
+            "language": "python",
+            "steps": [{"argv": ["git", "show", "--no-ext-diff", "COMMIT:PATH"]}],
+        }).encode()
+        (self.root / "python/extract-boolean.json").write_bytes(boolean_recipe)
+        for name, keys, value, message in (
+            ("float requirement", ("requirements", "minimum_projects_per_language"), 20.0,
+             "contract is invalid"),
+            ("list license", ("sources", 0, "license", "spdx"), ["MIT"], "license identity"),
+            ("integer blob path", ("sources", 0, "source_blobs", 0, "input_path"), 5,
+             "blob inventory is invalid"),
+            ("list aggregate counts", ("aggregates", 0, "oracle_kind_counts"), [],
+             "aggregate is invalid"),
+            ("null aggregate projects", ("aggregates", 0, "oracle_kind_projects"), None,
+             "aggregate is invalid"),
+            ("unbalanced origin", ("sources", 0, "origin"), "https://[example.invalid/x.git",
+             "source identity is invalid"),
+            ("NUL recipe path", ("sources", 0, "extraction", "recipe_path"),
+             "python/a\0.json", "recipe path is invalid"),
+            ("boolean recipe version", ("sources", 0, "extraction"), {
+                "recipe_path": "python/extract-boolean.json",
+                "recipe_sha256": hashlib.sha256(boolean_recipe).hexdigest(),
+            }, "extraction recipe is invalid"),
+        ):
+            changed = json.loads(pristine)
+            target = changed
+            for key in keys[:-1]:
+                target = target[key]
+            target[keys[-1]] = value
+            if keys[0] == "sources":
+                self.reseal_source(changed["sources"][0])
+            path.write_text(json.dumps(changed))
+            with self.subTest(name=name), self.assertRaisesRegex(PackageError, message):
+                validate_provenance(path)
+
+    def test_deeply_nested_json_is_a_package_error_at_every_entry_point(self):
+        from eval.oracle.build import (
+            PackageError, load_development_rows, validate_private_custody, validate_provenance,
+            verify_public_source_checkout,
+        )
+
+        checked_in = (ROOT / "eval/oracle/sources/provenance.json").read_text()
+        self.assertEqual(checked_in.count('"sources": []'), 1)
+        path = self.root / "nested.json"
+        # The shallower document can parse and then exhaust the recursive answer scan instead.
+        for depth in (5_000, 200_000):
+            path.write_text(checked_in.replace(
+                '"sources": []', '"sources": ' + "[" * depth + "]" * depth,
+            ))
+            path.chmod(0o600)
+            for call in (
+                lambda: validate_provenance(path, require_ready=False),
+                lambda: validate_private_custody(path, path),
+                lambda: verify_public_source_checkout(path, "python-source-0", self.root),
+                lambda: load_development_rows(path, self.root / "unopened.jsonl"),
+            ):
+                with self.subTest(depth=depth), self.assertRaises(PackageError):
+                    call()
 
     def test_provenance_allows_multiple_blob_inventories_for_one_pinned_project(self):
         from eval.oracle.build import PackageError, _source_aggregates, validate_provenance
@@ -1664,6 +1802,62 @@ class OracleBuildTests(unittest.TestCase):
         raw["seed-manifest"] = changed
         with self.assertRaisesRegex(PackageError, "public inventory"):
             _validate_custody_artifact_semantics(provenance, artifacts, raw)
+
+    def test_external_custody_requires_exactly_one_seed_per_public_blob(self):
+        from eval.oracle import oracle
+        from eval.oracle.build import PackageError, _validate_custody_artifact_semantics
+
+        _provenance_path, _custody_path, provenance, custody = self.ready_custody()
+        artifacts = {item["role"]: self.root / item["relative_path"]
+                     for item in custody["artifacts"]}
+        raw = {role: path.read_bytes() for role, path in artifacts.items()}
+        manifest = json.loads(raw["seed-manifest"])
+        kept, dropped = manifest["seeds"][:2]
+        self.assertEqual(kept["lineage_id"], dropped["lineage_id"])
+        self.assertEqual(kept["seed"]["oracle"]["kind"], dropped["seed"]["oracle"]["kind"])
+        self.assertNotEqual(kept["seed"]["source"]["path"], dropped["seed"]["source"]["path"])
+        duplicate = json.loads(json.dumps(kept["seed"]))
+        duplicate["group_id"] = dropped["seed"]["group_id"]
+        duplicate["seed_sha256"] = oracle.seed_sha256(duplicate)
+        dropped["seed"] = duplicate
+        raw["seed-manifest"] = json.dumps(
+            manifest, ensure_ascii=False, allow_nan=False, sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        artifacts["seed-manifest"].write_bytes(raw["seed-manifest"])
+        with self.assertRaisesRegex(
+                PackageError, "seed manifest does not match public inventory"):
+            _validate_custody_artifact_semantics(provenance, artifacts, raw)
+
+    def test_external_custody_rejects_wrongly_typed_fields_as_package_errors(self):
+        from eval.oracle.build import PackageError, validate_private_custody
+
+        provenance_path, custody_path, provenance, custody = self.ready_custody()
+        pristine = json.dumps(custody)
+        claims = custody["split_aggregates"][0]["languages"][0]["seed_claims"]
+        for name, keys, value, message in (
+            ("list role", ("artifacts", 0, "role"), ["seed-manifest"], "artifact commitment"),
+            ("NUL path", ("artifacts", 0, "relative_path"), "artifacts/a\0.bin", "artifact path"),
+            ("list language", ("toolchain_receipts", 0, "language"), ["python"],
+             "toolchain receipt"),
+            ("list image", ("toolchain_receipts", 0, "sandbox_image"), ["x"],
+             "toolchain receipt"),
+            ("float claims", ("split_aggregates", 0, "languages", 0, "seed_claims"),
+             float(claims), "split capacity"),
+        ):
+            changed = json.loads(pristine)
+            target = changed
+            for key in keys[:-1]:
+                target = target[key]
+            target[keys[-1]] = value
+            custody_path.write_text(json.dumps(changed))
+            custody_path.chmod(0o600)
+            provenance["custody_commitments"]["manifest_sha256"] = hashlib.sha256(
+                custody_path.read_bytes()
+            ).hexdigest()
+            provenance_path.write_text(json.dumps(provenance))
+            with self.subTest(name=name), self.assertRaisesRegex(PackageError, message):
+                validate_private_custody(custody_path, provenance_path)
 
     def test_external_custody_requires_exact_split_key_and_distinct_artifact_paths(self):
         from eval.oracle.build import PackageError, validate_private_custody
