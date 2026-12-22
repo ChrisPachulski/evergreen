@@ -1340,7 +1340,8 @@ empty "$(degraded $'git commit -m x\ngit log --oneline')" \
 if [ -x /bin/bash ]; then
   timed_guard(){ # $1=command, $2=PATH, $3=%U for CPU time; prints the exit code and the whole seconds it took
     local payload taken rc TIMEFORMAT="${3:-%R}"
-    payload="$(guard_payload "$1")"
+    # The command goes in on stdin: Linux refuses a single program argument over 128 KB.
+    payload="$(printf '%s' "$1" | "$PYTHON3" -c 'import json, sys; print(json.dumps({"cwd": sys.argv[1], "tool_input": {"command": sys.stdin.read()}}))' "${GUARD_CWD:-$CLAUDE_PROJECT_DIR}")"
     taken="$( { time printf '%s' "$payload" \
       | PATH="$2" /bin/bash "$HOOKS/evergreen-guard.sh" >/dev/null 2>&1; } 2>&1 )"
     rc=$?
