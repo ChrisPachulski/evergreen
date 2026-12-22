@@ -517,6 +517,7 @@ part's size and SHA-256 and the whole file's. The manifest still names every art
 original path, size, and SHA-256. `publication.py verify`, `report.py`, and `run_bench.py --rescore`
 read that path as the reassembled file and refuse it unless every part and the whole match;
 `cat <artifact>.part-* | shasum -a 256` reproduces the manifest hash without Python.
+`cli/evergreen receipt` accepts the parts by existence, without reassembling or hashing them.
 `python3 eval/bench/publication.py split <file>` wrote the parts, and `publication.py export` stores
 any artifact over 240 KiB the same way.
 

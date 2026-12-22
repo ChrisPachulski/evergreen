@@ -21,7 +21,9 @@ SCHEMA_VERSION = 1
 MAX_FILES = 4096
 DIFF_HEADER_ALLOWANCE = 16_384
 DEFAULT_TIMEOUT_SECONDS = 15
+BINARY_SNIFF_BYTES = 8000  # git's own heuristic: a NUL byte in this prefix means binary
 HUNK_RE = re.compile(r"(?ms)^@@ .*?(?=^@@ |\Z)")
+HUNK_HEADER_RE = re.compile(r"@@ -[0-9]+(?:,([0-9]+))? \+[0-9]+(?:,([0-9]+))? @@")
 SEED_RES = (
     re.compile(r"--[A-Za-z0-9][A-Za-z0-9_-]*"),
     re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b"),
@@ -161,6 +163,19 @@ def _changed_files(
     ), truncated
 
 
+def _pathspecs(file: dict) -> list[str]:
+    paths = [os.fsdecode(file["_path"])]
+    if "_old_path" in file:
+        paths.insert(0, os.fsdecode(file["_old_path"]))
+    return [f":(literal){path}" for path in paths]
+
+
+def _attributes_from(base: str) -> list[str]:
+    # Git before 2.43 ignores attr.tree and reads the head's own .gitattributes, so the content
+    # rules in _unhidden_patch remain the floor.
+    return ["-c", f"attr.tree={base}"]
+
+
 def _patch(
     repo: Path,
     base: str,
@@ -169,22 +184,22 @@ def _patch(
     limit: int,
     errors: list[str],
     deadline: float,
+    *options: str,
 ) -> tuple[str, bool]:
-    paths = [os.fsdecode(file["_path"])]
-    if "_old_path" in file:
-        paths.insert(0, os.fsdecode(file["_old_path"]))
     output, returncode, truncated, failure = _git_limited(
         repo,
         deadline,
         limit,
+        *_attributes_from(base),
         "diff",
         "--unified=3",
         "--no-ext-diff",
         "--no-color",
+        *options,
         base,
         head,
         "--",
-        *(f":(literal){path}" for path in paths),
+        *_pathspecs(file),
     )
     if returncode and not truncated:
         display = file["_path"].decode("utf-8", errors="replace")
@@ -193,14 +208,112 @@ def _patch(
     return output.decode("utf-8", errors="replace"), truncated
 
 
-def _seeds(hunks: list[str]) -> set[str]:
-    seeds = set()
-    for hunk in hunks:
-        changed = "\n".join(
+def _changes_attributes(files: list[dict]) -> bool:
+    # A case-insensitive disk lets git honour any spelling of the name.
+    return any(
+        os.fsdecode(path).rsplit("/", 1)[-1].casefold() == ".gitattributes"
+        for file in files
+        for path in (file["_path"], file.get("_old_path", b""))
+    )
+
+
+def _unhidden_patch(
+    repo: Path,
+    base: str,
+    head: str,
+    file: dict,
+    limit: int,
+    errors: list[str],
+    deadline: float,
+    attrs_changed: bool,
+) -> tuple[str, bool] | None:
+    """Re-read as text a file git calls binary because of the head; None keeps the first patch."""
+    if file["status"] in {"A", "D"} and not attrs_changed:
+        return None
+    display = file["_path"].decode("utf-8", errors="replace")
+    output, returncode, truncated, failure = _git_limited(
+        repo,
+        deadline,
+        DIFF_HEADER_ALLOWANCE,
+        *_attributes_from(base),
+        "diff",
+        "--numstat",
+        "-z",
+        "--no-ext-diff",
+        base,
+        head,
+        "--",
+        *_pathspecs(file),
+    )
+    if returncode or truncated:
+        errors.append(f"binary check failed for {display}: {failure or 'git diff --numstat failed'}")
+        return None
+    # The "Binary files differ" message is translated; numstat's "-\t-\t" is not.
+    if not any(field.startswith(b"-\t-\t") for field in output.split(b"\0")):
+        return None
+
+    sides = []
+    if file["status"] != "A":
+        sides.append((base, file.get("_old_path", file["_path"])))
+    if file["status"] != "D":
+        sides.append((head, file["_path"]))
+    is_text = []
+    for commit, path in sides:
+        prefix, returncode, truncated, failure = _git_limited(
+            repo,
+            deadline,
+            BINARY_SNIFF_BYTES,
+            "cat-file",
+            "blob",
+            f"{commit}:{os.fsdecode(path)}",
+        )
+        if returncode and not truncated:
+            errors.append(f"binary check failed for {display}: {failure or 'git cat-file failed'}")
+            return None
+        is_text.append(b"\0" not in prefix)
+    gained_nul = is_text == [True, False]
+    # The head chose the path of a moved or retyped file, so base attributes cannot vouch for it.
+    head_chose_rule = attrs_changed or file["status"] in {"R", "C", "T"}
+    if not gained_nul and not (head_chose_rule and all(is_text)):
+        return None
+
+    failures: list[str] = []
+    patch, truncated = _patch(repo, base, head, file, limit, failures, deadline, "--text")
+    errors.extend(f"text diff failed for {display}: {failure}" for failure in failures)
+    return patch, truncated
+
+
+def _changed_lines(hunk: str) -> list[str]:
+    """Return a hunk's removed and added lines without the file headers of a later section."""
+    header = HUNK_HEADER_RE.match(hunk)
+    if header is None:
+        return [
             line[1:]
             for line in hunk.splitlines()
             if line[:1] in {"+", "-"} and not line.startswith(("+++", "---"))
-        )
+        ]
+    # The header's counts, not a line's first characters, tell "-" + "--flag" from a "---" header.
+    old, new = (1 if count is None else int(count) for count in header.groups())
+    changed = []
+    for line in hunk.split("\n")[1:]:
+        if old <= 0 and new <= 0:
+            break
+        marker = line[:1]
+        if marker == "\\":  # "\ No newline at end of file" is on neither side
+            continue
+        if marker != "+":
+            old -= 1
+        if marker != "-":
+            new -= 1
+        if marker in {"+", "-"}:
+            changed.append(line[1:])
+    return changed
+
+
+def _seeds(hunks: list[str]) -> set[str]:
+    seeds = set()
+    for hunk in hunks:
+        changed = "\n".join(_changed_lines(hunk))
         for pattern in SEED_RES:
             seeds.update(pattern.findall(changed))
     return seeds
@@ -251,6 +364,7 @@ def build_manifest(
     seed_candidates: set[str] = set()
     remaining = max(0, max_bytes)
     exhausted = False
+    attrs_changed = _changes_attributes(files)
     for file in files:
         if exhausted:
             manifest["truncated"] = True
@@ -265,6 +379,21 @@ def build_manifest(
             deadline,
         )
         hunks = HUNK_RE.findall(patch)
+        # A type change has two sections; one can be binary while the other carries a hunk.
+        if patch and not capture_truncated and (not hunks or file["status"] == "T"):
+            unhidden = _unhidden_patch(
+                repo,
+                base_sha,
+                head_sha,
+                file,
+                remaining + DIFF_HEADER_ALLOWANCE,
+                errors,
+                deadline,
+                attrs_changed,
+            )
+            if unhidden is not None:
+                patch, capture_truncated = unhidden
+                hunks = HUNK_RE.findall(patch)
         if capture_truncated and hunks:
             hunks.pop()  # the final captured hunk may be partial
         manifest["truncated"] = manifest["truncated"] or capture_truncated

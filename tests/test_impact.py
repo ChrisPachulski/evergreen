@@ -205,6 +205,60 @@ class ImpactTests(unittest.TestCase):
         self.assertTrue(any("source contract scan truncated" in item
                             for item in report.warnings))
 
+    def test_files_past_the_per_file_bound_are_named_in_a_warning(self):
+        from evergreen import impact as module
+
+        (self.repo / "app.py").write_text("class Client:\n    pass\n")
+        (self.repo / "exact.py").write_bytes(b"class Exact:\n    pass\n".ljust(64))
+        (self.repo / "gen.py").write_bytes(b"class Generated:\n    pass\n".ljust(65))
+        (self.repo / "BIG.md").write_bytes(b"`Client` in `app.py`\n".ljust(65))
+        (self.repo / "SMALL.md").write_text("`Client` `Exact` `Generated`\n")
+        (self.repo / "LINK.md").symlink_to("BIG.md")
+        (self.repo / "GONE.md").write_text("gone\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
+        (self.repo / "GONE.md").unlink()
+
+        with mock.patch.object(module, "MAX_FILE_BYTES", 64):
+            report = module.impact(
+                self.repo, ["app.py", "exact.py", "gen.py", "missing.py"], []
+            )
+
+        self.assertEqual(report.warnings, (
+            "living doc too large to search: BIG.md (maximum 64 bytes)",
+            "source file too large to scan: gen.py (maximum 64 bytes)",
+        ))
+        by_path = {item.path: item.reasons for item in report.candidates}
+        self.assertEqual(by_path["SMALL.md"], (
+            "living doc mentions contract symbol Client",
+            "living doc mentions contract symbol Exact",
+        ))
+        self.assertNotIn("BIG.md", by_path)
+
+    def test_r_files_past_the_per_file_bound_are_named_in_a_warning(self):
+        from evergreen import impact as module
+        from evergreen import till as till_module
+
+        (self.repo / "R").mkdir()
+        (self.repo / "man").mkdir()
+        (self.repo / "R/config.R").write_text("load_cfg <- function(path) path\n")
+        (self.repo / "NAMESPACE").write_bytes(b"export(load_cfg)\n".ljust(65))
+        (self.repo / "man/load_cfg.Rd").write_bytes(b"\\alias{load_cfg}\n".ljust(65))
+        (self.repo / "man/small.Rd").write_text("\\link{load_cfg}\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
+
+        with mock.patch.object(module, "MAX_FILE_BYTES", 64):
+            report = module.impact(self.repo, ["R/config.R"], [])
+            inventory = till_module.till(self.repo)
+
+        namespace = "R namespace too large to read: NAMESPACE (maximum 64 bytes)"
+        self.assertEqual(report.warnings, (
+            namespace, "roxygen file too large to search: man/load_cfg.Rd (maximum 64 bytes)",
+        ))
+        self.assertEqual([item.path for item in report.candidates], ["man/small.Rd", "R/config.R"])
+        self.assertIn(namespace, inventory.warnings)
+
     def test_contract_symbol_scan_returns_truncation_metadata(self):
         from evergreen import impact as module
 
@@ -1098,6 +1152,147 @@ class DeclarationScanTests(unittest.TestCase):
         from evergreen.impact import _public_declarations
 
         return _public_declarations(source, suffix)
+
+    def declared(self, source, suffix):
+        """Every (kind, name) the scan emits, in source order and with duplicates kept."""
+        from evergreen.impact import _masked_literals, _reachable_declarations
+
+        masked = _masked_literals(source, suffix)
+        return [(kind, name) for _line, _depth, kind, name in
+                _reachable_declarations(masked, suffix)]
+
+    def assert_declares(self, suffix, cases):
+        for source, expected in cases:
+            with self.subTest(source=source):
+                self.assertEqual(self.declared(source, suffix), expected)
+
+    def test_rust_stacked_modifiers_keep_the_keyword_and_the_name(self):
+        self.assert_declares(".rs", [
+            (b"pub const fn new() -> Self {}\n", [("fn", "new")]),
+            (b"pub unsafe fn raw() {}\n", [("fn", "raw")]),
+            (b"pub const unsafe fn both() {}\n", [("fn", "both")]),
+            (b"pub extern \"C\" fn ffi() {}\n", [("fn", "ffi")]),
+            (b"pub unsafe extern \"C\" fn ffi2() {}\n", [("fn", "ffi2")]),
+            (b"pub async unsafe fn job() {}\n", [("fn", "job")]),
+            (b"pub const fn wrap<T>(value: T) -> T { value }\n", [("fn", "wrap")]),
+            (b"pub unsafe trait Marker {}\n", [("trait", "Marker")]),
+            (b"impl Config {\n    pub const fn new() -> Self {}\n}\n", [("fn", "new")]),
+            # The modifiers never stand in for the marker.
+            (b"const fn hidden() {}\nunsafe fn raw() {}\npub(crate) const fn inner() {}\n", []),
+        ])
+
+    def test_rust_const_and_static_items_are_not_read_as_modifiers(self):
+        self.assert_declares(".rs", [
+            (b"pub const MAX: u32 = 1;\n", [("const", "MAX")]),
+            (b"pub static GLOBAL: u8 = 0;\n", [("static", "GLOBAL")]),
+            (b"pub static mut COUNTER: u8 = 0;\n", []),
+        ])
+
+    def test_typescript_stacked_modifiers_and_generators_keep_the_keyword_and_the_name(self):
+        cases = [
+            (b"export const enum Level {\n  Low,\n}\n", [("enum", "Level")]),
+            (b"export const enum Level\n{\n  Low,\n}\n", [("enum", "Level")]),
+            (b"export declare const enum Flags { A }\n", [("enum", "Flags")]),
+            (b"export abstract class Eta {\n  abstract go(): void;\n}\n",
+             [("class", "Eta"), ("method", "go")]),
+            (b"export default abstract class Base {}\n", [("class", "Base")]),
+            (b"export function* gen() {}\n", [("function", "gen")]),
+            (b"export function *gen() {}\n", [("function", "gen")]),
+            (b"export async function* agen() {}\n", [("function", "agen")]),
+        ]
+        self.assert_declares(".ts", cases)
+        self.assert_declares(".js", cases[5:])
+
+    def test_names_that_spell_another_languages_keyword_stay_names(self):
+        self.assert_declares(".js", [
+            (b"export const fn = () => {}\n", [("const", "fn")]),
+            (b"export const type = 1\n", [("const", "type")]),
+            (b"export class func extends Base {}\n", [("class", "func")]),
+        ])
+        # Go names the type after the name, so `enum` here is an unexported constant.
+        self.assert_declares(".go", [(b"const enum Color = 1\n", [])])
+
+    def test_a_bare_static_member_outside_rust_yields_no_phantom(self):
+        source = b"export class Box {\n  static count = 0;\n  static size: number;\n}\n"
+
+        self.assert_declares(".ts", [(source, [("class", "Box")])])
+        self.assert_declares(".js", [(source, [("class", "Box")])])
+
+    def test_swift_stacked_modifiers_keep_the_keyword_and_the_name(self):
+        source = (
+            b"public final class Store {\n"
+            b"    public static func shared() -> Store { Store() }\n"
+            b"    public class func make() -> Store { Store() }\n"
+            b"    public class var standard: Store { Store() }\n"
+            b"    public static let instance = Store()\n"
+            b"    public override func run() {}\n"
+            b"    public mutating func bump() {}\n"
+            b"    private static func hidden() {}\n"
+            b"}\n"
+            b"public indirect enum Tree {\n"
+            b"}\n"
+            b"private final class Vault {\n"
+            b"    public static func open() {}\n"
+            b"}\n"
+        )
+
+        self.assert_declares(".swift", [(source, [
+            ("class", "Store"), ("func", "shared"), ("func", "make"), ("var", "standard"),
+            ("let", "instance"), ("func", "run"), ("func", "bump"), ("enum", "Tree"),
+        ])])
+
+    def test_script_locals_inside_an_iife_or_a_callback_are_not_public(self):
+        iife = (
+            b"class Widget {\n"
+            b"  draw() {}\n"
+            b"}\n"
+            b"(function () {\n"
+            b"  var counter = 0;\n"
+            b"  function handleClick() {}\n"
+            b"  class Local {\n"
+            b"    leak() {}\n"
+            b"  }\n"
+            b"})();\n"
+            b"function publicHelper() {\n"
+            b"  const local = 1;\n"
+            b"}\n"
+        )
+        callback = (
+            b"document.addEventListener('DOMContentLoaded', () => {\n"
+            b"  const button = 1;\n"
+            b"  function onSave() {}\n"
+            b"});\n"
+            b"var topLevel = 1;\n"
+        )
+
+        self.assert_declares(".js", [
+            (iife, [("class", "Widget"), ("method", "draw"), ("function", "publicHelper")]),
+            (callback, [("var", "topLevel")]),
+        ])
+
+    def test_a_column_zero_script_declaration_stays_public_whatever_the_brace_depth(self):
+        # Regex literals are not masked, so this one leaves the brace depth at one for good.
+        skewed = b"var re = /\\{/g;\nfunction after() {}\n"
+        # Accepted limit: without indentation nothing tells these locals from the case above.
+        unindented = b"(function () {\nvar counter = 0;\nfunction handleClick() {}\n})();\n"
+
+        self.assert_declares(".js", [
+            (skewed, [("var", "re"), ("function", "after")]),
+            (unindented, [("var", "counter"), ("function", "handleClick")]),
+        ])
+
+    def test_brace_depth_hides_nothing_outside_javascript_scripts(self):
+        ambient = b"declare namespace Api {\n  function call(): void;\n}\n"
+
+        self.assert_declares(".ts", [(ambient, [("function", "call")])])
+        self.assert_declares(
+            ".rs", [(b"impl Config {\n    pub fn new() {}\n}\n", [("fn", "new")])]
+        )
+        self.assert_declares(
+            ".cjs",
+            [(b"{\n  function api() {}\n  module.exports = { api };\n}\n",
+              [("function", "api")])],
+        )
 
     def test_triple_quotes_inside_ordinary_strings_do_not_open_a_mask(self):
         # A '''-bearing single-line string once paired with a later one and blanked every

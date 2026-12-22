@@ -22,6 +22,15 @@ PROMPT="$(
   printf '\n'
   cat "$ROOT/eval/cultivate/prompt.md"
 )"
+# The judged run executes in a disposable repository that holds only the fixture: it has no
+# cli/evergreen of its own, and the plugin-root variable commands/cultivate.md spells the judge
+# with is only set inside an installed plugin. So the task names the absolute entry point, as
+# eval/run.sh and eval/seed/run.sh do.
+PROMPT="$PROMPT
+
+## Judge entry point
+
+Run the judge as \`python3 $ROOT/cli/evergreen judge\`; \`--repo .\` is this disposable repository."
 
 (
   cd "$REPO"

@@ -119,14 +119,32 @@ FENCE_RE = re.compile(rb"(?m)^[ \t]{0,3}(`{3,}|~{3,})[^\r\n]*\r?$")
 # pair with the next one anywhere in the file and read every word between them as code.
 INLINE_CODE_RE = re.compile(rb"(`+)([^\r\n]+?)\1")
 
+# Modifiers that may stand between the visibility marker and the declaration keyword, in any
+# order and number; reading only one took the next for the keyword and the real keyword for the
+# name. `const`, `static` and `class` are keywords too: `static` falls back to one when no
+# keyword follows, while the other two must see the whole declaration ahead, because
+# `const fn = () => {}` and `class func extends Base` are legal JavaScript names. An `extern "C"`
+# reaches this pattern with its ABI string already blanked.
+DECLARATION_MODIFIERS = (
+    rb"(?:(?:declare|async|unsafe|extern|abstract|final|indirect|static|override|mutating"
+    rb"|const(?=[ \t]+(?:(?:async|unsafe|extern)[ \t]+)*fn[ \t]+"
+    rb"(?:r#)?[A-Za-z_][A-Za-z0-9_]*[ \t]*[<(])"
+    rb"|const(?=[ \t]+enum[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*(?:\{|\r?$))"
+    rb"|class(?=[ \t]+(?:override[ \t]+)?(?:func[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*[<(]"
+    rb"|var[ \t]))"
+    rb")[ \t]+)*"
+)
 DECLARATION_RE = re.compile(
     rb"(?m)^([ \t]*)((?:export[ \t]+(?:default[ \t]+)?)?"
     rb"(?:(?:public|open|internal|private|fileprivate)[ \t]+"
-    rb"|pub(?:\([^\r\n)]*\))?[ \t]+)?)(?:declare[ \t]+)?(?:async[ \t]+)?"
-    # `static` is Rust-only (kept per-suffix below): elsewhere it is a member modifier whose
-    # following word would be captured as a phantom name. The mut lookahead pins the same trap.
+    rb"|pub(?:\([^\r\n)]*\))?[ \t]+)?)" + DECLARATION_MODIFIERS +
+    # As the keyword itself, `static` is Rust-only (kept per-suffix below): elsewhere it is a
+    # member modifier whose following word would be captured as a phantom name. The mut lookahead
+    # pins the same trap.
     rb"(class|struct|enum|protocol|interface|trait|actor|type|def|func|fn|function|const|let|var"
-    rb"|static(?![ \t]+mut(?![A-Za-z0-9_])))[ \t]+"
+    rb"|static(?![ \t]+mut(?![A-Za-z0-9_])))"
+    # A generator's star may touch the keyword, the name, both or neither.
+    rb"(?:(?<=function)[ \t]*\*[ \t]*|[ \t]+)"
     rb"(?:\(([^\r\n)]*)\)[ \t]*)?"
     # A binding whose value is require()/import() is an import alias, not a declaration. The
     # word-boundary lookahead pins the captured name at full length: without it the engine
@@ -143,9 +161,8 @@ TS_MEMBER_RE = re.compile(
     rb"((?:(?:public|protected|private|static|readonly|abstract|override|async|get|set)[ \t]+)*)"
     rb"([A-Za-z_$][A-Za-z0-9_$]*)[ \t]*\("
 )
-# Java stacks modifiers (`public final class`, `public abstract static class`) where the shared
-# grammar allows one, so Java types get their own pattern. DECLARATION_RE stays unwidened: its
-# `static` exclusion is what keeps a TS/Swift member modifier from reading as a phantom name.
+# Java mixes visibility and other modifiers in any order (`static public class`) where the shared
+# grammar wants visibility first, so Java types get their own pattern.
 # Annotations ride among the modifiers (`@Override public`, `public @Nullable String`): a missed
 # signature leaves its body's statements looking like members of the enclosing type.
 # ponytail: `@interface` annotation types are not inventoried, and an annotation argument holding
@@ -177,6 +194,7 @@ TS_MEMBER_STOPWORDS = frozenset((
     b"yield", b"in", b"of", b"case", b"super", b"this", b"import", b"require",
 ))
 TS_FAMILY_SUFFIXES = frozenset((".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"))
+JS_SUFFIXES = TS_FAMILY_SUFFIXES - {".ts", ".tsx"}
 # ESM import/export syntax is what gives one of these files a module boundary at all; a file
 # without it is a script whose top-level names are globally reachable. CommonJS files draw the
 # same boundary with `module.exports` / `exports.name` assignments instead.
@@ -731,6 +749,15 @@ def _bounded_regular_bytes(path, limit):
         return None
 
 
+def _exceeds_file_limit(path):
+    """True for a regular file past MAX_FILE_BYTES: a bound that was hit, not a missing file."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_size > MAX_FILE_BYTES
+
+
 PRIVATE_MARKERS = frozenset((b"private", b"fileprivate"))
 
 
@@ -894,6 +921,9 @@ def _reachable_declarations(payload, suffix):
     if suffix in TS_FAMILY_SUFFIXES:
         exported, aliases, cjs = _es_exports(payload)
         module = cjs or ES_MODULE_MARKER_RE.search(payload) is not None
+    # TypeScript stays out: a file with no module marker can be an ambient declaration file whose
+    # `declare namespace X { ... }` braces hold real public declarations.
+    script = suffix in JS_SUFFIXES and not module
     if suffix in TS_FAMILY_SUFFIXES or suffix in UPPERCASE_EXPORT_SUFFIXES or java:
         # Members carry no keyword in TS/JS classes, Go interfaces, or Java classes. Java
         # methods need their own pattern; TS_MEMBER_RE still reads Java constructors.
@@ -964,6 +994,12 @@ def _reachable_declarations(payload, suffix):
                 public = False
         elif scopes and not (scopes[-1][1] and scopes[-1][2]):
             public = False
+        elif script and brace_depth > 0 and indent:
+            # Accepted loss: a `var` in a top-level block is hoisted to global scope, yet unlisted.
+            # Column 0 stays public whatever the depth says: a lone brace in a regex literal
+            # (`/\{/`) skews it, so only indented declarations can be lost to that. The price is
+            # that an IIFE whose body is not indented keeps its locals listed.
+            public = False
         # A Java member sits directly in its type's braces; one level deeper is an initializer
         # block, a lambda, or a method body whose signature the patterns missed.
         if java and scopes and brace_depth != scopes[-1][3] + 1:
@@ -978,7 +1014,12 @@ def _reachable_declarations(payload, suffix):
             yield line, depth, keyword.decode("ascii"), name.decode("ascii")
 
 
-def _r_namespace_exports(repo: Path, rel_path: str, cache: "dict[str, frozenset[str] | None]") -> "frozenset[str] | None":
+def _r_namespace_exports(
+    repo: Path,
+    rel_path: str,
+    cache: "dict[str, frozenset[str] | None]",
+    warnings: "_WarningCollector | None" = None,
+) -> "frozenset[str] | None":
     """Exported symbol set for an R package file under `<pkg>/R/*.R`, or None when unfiltered.
 
     Returns `None` when the file is not inside an `R/` directory with a sibling `NAMESPACE`
@@ -993,6 +1034,8 @@ def _r_namespace_exports(repo: Path, rel_path: str, cache: "dict[str, frozenset[
         return cache[ns_rel]
     ns_bytes = _bounded_regular_bytes(repo / ns_rel, MAX_FILE_BYTES)
     if ns_bytes is None:
+        if warnings is not None and _exceeds_file_limit(repo / ns_rel):
+            warnings.add(f"R namespace too large to read: {ns_rel} (maximum {MAX_FILE_BYTES} bytes)")
         cache[ns_rel] = None
         return None
     # Strip `#` comments before reading directives so `# export(ghost)` never exports `ghost`.
@@ -1063,6 +1106,7 @@ def _r_filter_declarations(
     payload: bytes,
     declarations: "list[tuple[int, int, str, str]]",
     ns_cache: "dict[str, frozenset[str] | None]",
+    warnings: "_WarningCollector | None" = None,
 ) -> "tuple[list[tuple[int, int, str, str]], list[str]]":
     """Filter R declarations by NAMESPACE (when present) or roxygen2 `@export` / `@keywords internal`.
 
@@ -1070,7 +1114,7 @@ def _r_filter_declarations(
     runtime exports, and any declaration carrying `#' @export` that is missing from `NAMESPACE`
     is returned in the second element as roxygen/NAMESPACE drift.
     """
-    ns_exports = _r_namespace_exports(repo, rel_path, ns_cache)
+    ns_exports = _r_namespace_exports(repo, rel_path, ns_cache, warnings)
     roxygen_by_line, has_any_export_tag = _r_roxygen_blocks(payload)
     kept: list[tuple[int, int, str, str]] = []
     ns_drift: list[str] = []
@@ -1096,6 +1140,7 @@ def _roxygen_related_candidates(
     scan_paths: "list[str]",
     symbols: "list[str]",
     remaining_bytes: int,
+    warnings: "_WarningCollector",
 ) -> "list[tuple[str, int, str]]":
     """Find tracked `man/*.Rd` files and sibling `R/*.R` roxygen blocks naming changed R symbols."""
     if not symbols or remaining_bytes <= 0:
@@ -1130,6 +1175,10 @@ def _roxygen_related_candidates(
             continue
         raw = _bounded_regular_bytes(repo / checked, min(MAX_FILE_BYTES, remaining_bytes - used))
         if raw is None:
+            if _exceeds_file_limit(repo / checked):
+                warnings.add(
+                    f"roxygen file too large to search: {checked} (maximum {MAX_FILE_BYTES} bytes)"
+                )
             continue
         used += len(raw)
         if suffix == ".rd":
@@ -1155,7 +1204,7 @@ def _public_declarations(payload, suffix):
     return {name for _line, _depth, _kind, name in _reachable_declarations(masked, suffix)}
 
 
-def _contract_symbols(repo, paths):
+def _contract_symbols(repo, paths, warnings=None):
     symbols = set()
     scanned_bytes = 0
     work = 0
@@ -1179,6 +1228,10 @@ def _contract_symbols(repo, paths):
         payload = _bounded_regular_bytes(repo / path, min(MAX_FILE_BYTES, remaining))
         work += 1
         if payload is None:
+            if warnings is not None and _exceeds_file_limit(repo / path):
+                warnings.add(
+                    f"source file too large to scan: {path} (maximum {MAX_FILE_BYTES} bytes)"
+                )
             continue
         if time.monotonic() >= deadline:
             truncated = True
@@ -1188,7 +1241,9 @@ def _contract_symbols(repo, paths):
         if suffix == ".r":
             masked = _masked_literals(payload, suffix)
             decls = list(_reachable_declarations(masked, suffix))
-            kept, _drift = _r_filter_declarations(repo, path, payload, decls, r_ns_cache)
+            kept, _drift = _r_filter_declarations(
+                repo, path, payload, decls, r_ns_cache, warnings
+            )
             found = {name for _line, _depth, _kind, name in kept}
         else:
             found = _public_declarations(payload, suffix)
@@ -1410,7 +1465,7 @@ def impact(repo: Path, paths: list[str], evidence: list[Evidence]) -> ImpactRepo
             "living doc search failed (git unavailable, not a git repository, or a git "
             "error) — treating as zero living docs"
         )
-    symbols, source_scan_truncated = _contract_symbols(repo, scan_paths)
+    symbols, source_scan_truncated = _contract_symbols(repo, scan_paths, warnings)
     if source_scan_truncated:
         warnings.add(
             "source contract scan truncated "
@@ -1444,6 +1499,10 @@ def impact(repo: Path, paths: list[str], evidence: list[Evidence]) -> ImpactRepo
             break
         payload = _bounded_regular_bytes(repo / doc, min(MAX_FILE_BYTES, remaining))
         if payload is None:
+            if _exceeds_file_limit(repo / doc):
+                warnings.add(
+                    f"living doc too large to search: {doc} (maximum {MAX_FILE_BYTES} bytes)"
+                )
             continue
         search_bytes += len(payload)
         scanned_docs += 1
@@ -1493,7 +1552,7 @@ def impact(repo: Path, paths: list[str], evidence: list[Evidence]) -> ImpactRepo
         add(doc, SYMBOL_RANK_TIERS[index], symbol_reasons[symbol])
 
     for roxygen_doc, roxygen_rank, roxygen_reason in _roxygen_related_candidates(
-        repo, scan_paths, scan_symbols, MAX_DOC_SEARCH_BYTES - search_bytes,
+        repo, scan_paths, scan_symbols, MAX_DOC_SEARCH_BYTES - search_bytes, warnings,
     ):
         add(roxygen_doc, roxygen_rank, roxygen_reason)
 

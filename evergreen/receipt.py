@@ -19,6 +19,9 @@ from urllib.parse import urlsplit, urlunsplit
 GIT_TIMEOUT_SECONDS = 5
 MAX_GIT_OUTPUT_BYTES = 1_048_576
 MAX_MANIFEST_BYTES = 1_048_576
+MAX_PARTS = 99
+MAX_PARTS_MANIFEST_BYTES = 65_536
+PARTS_KIND = "evergreen-file-parts"
 PUBLICATION_KIND = "evergreen-benchmark-decision-publication"
 RECEIPT_ATTEMPTS = 2
 
@@ -249,7 +252,7 @@ def _repository_name(root, origin):
     path = None
     if origin and "://" in origin:
         try:
-            parsed = urlsplit(origin)
+            parsed = urlsplit(origin.replace("://[redacted]@", "://", 1))
         except ValueError:
             return root.name
         if parsed.scheme in _REMOTE_SCHEMES:
@@ -652,7 +655,7 @@ def _benchmark_identity(root, benchmark_manifest, head):
         artifact_languages.append(
             _nonempty_text(artifact.get("language"), "benchmark artifact language")
         )
-        _safe_repo_file(root, _manifest_path(artifact, "path"))
+        _safe_artifact(root, _manifest_path(artifact, "path"))
         dataset = artifact.get("dataset")
         if not isinstance(dataset, dict):
             raise ReceiptError("benchmark artifact dataset is invalid")
@@ -696,6 +699,36 @@ def _benchmark_identity(root, benchmark_manifest, head):
         "report": report_name,
         "resolver": resolver,
     }
+
+
+def _safe_artifact(root, artifact_name):
+    if os.path.lexists(root / artifact_name):
+        _safe_repo_file(root, artifact_name)
+        return
+    raw = _read_repo_file(
+        root, f"{artifact_name}.parts.json", max_bytes=MAX_PARTS_MANIFEST_BYTES
+    )
+    try:
+        document = json.loads(
+            raw.decode("utf-8"), parse_constant=_reject_json_constant
+        )
+    except (RecursionError, ValueError):
+        raise ReceiptError("benchmark parts manifest is not valid JSON") from None
+    if (
+        not isinstance(document, dict)
+        or document.get("kind") != PARTS_KIND
+        or type(document.get("schema_version")) is not int
+        or document["schema_version"] != 1
+        or document.get("name") != PurePosixPath(artifact_name).name
+        or not isinstance(document.get("parts"), list)
+        or not 1 <= len(document["parts"]) <= MAX_PARTS
+    ):
+        raise ReceiptError("benchmark parts manifest is invalid")
+    for index, part in enumerate(document["parts"], 1):
+        suffix = f".part-{index:02d}"
+        if not isinstance(part, dict) or part.get("name") != document["name"] + suffix:
+            raise ReceiptError("benchmark parts manifest is invalid")
+        _safe_repo_file(root, artifact_name + suffix)
 
 
 def _head_regular_blob(root, head, path):

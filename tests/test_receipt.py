@@ -322,6 +322,8 @@ class ReceiptTests(unittest.TestCase):
             "ssh://example.invalid/owner/project.git",
             "git://example.invalid/owner/project.git",
             "example.invalid:owner/project.git",
+            "ssh://git@example.invalid:2222/owner/project.git",
+            "https://user:secret@example.invalid/owner/project.git",
         )
         for directory_name in ("repo", "evidence-receipts"):
             if self.repo.name != directory_name:
@@ -334,6 +336,26 @@ class ReceiptTests(unittest.TestCase):
                     repository = build_receipt(self.repo)["repository"]
                     self.assertEqual(repository["name"], "project")
                     self.assertEqual(repository["root"], str(self.repo.resolve()))
+
+    def test_origin_that_supplies_the_project_name_stays_redacted(self):
+        remotes = (
+            (
+                "ssh://git@example.invalid:2222/owner/project.git",
+                "ssh://[redacted]@example.invalid:2222/owner/project.git",
+            ),
+            (
+                "https://user:secret@example.invalid/owner/project.git",
+                "https://[redacted]@example.invalid/owner/project.git",
+            ),
+        )
+        for remote, redacted in remotes:
+            with self.subTest(remote=remote):
+                self.git("remote", "set-url", "origin", remote)
+                repository = build_receipt(self.repo)["repository"]
+                self.assertEqual(repository["name"], "project")
+                self.assertEqual(repository["origin"], redacted)
+                for private in ("git@", "user", "secret"):
+                    self.assertNotIn(private, repository["origin"])
 
     def test_file_and_filesystem_origins_supply_canonical_project_name(self):
         remotes = (
@@ -893,6 +915,78 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(ReceiptError, "regular file"):
             build_receipt(self.repo, Path("bench/manifest.json"))
 
+    def test_artifact_stored_as_parts_is_accepted(self):
+        manifest = self.benchmark_manifest()
+        self.store_artifact_as_parts(manifest)
+        self.write_benchmark_manifest(manifest)
+
+        benchmark = build_receipt(
+            self.repo, Path("bench/manifest.json")
+        )["benchmark"]
+
+        self.assertEqual(benchmark["artifact_count"], 5)
+        self.assertEqual(benchmark["evidence_state"], "declared_publication")
+
+    def test_parts_manifest_naming_a_missing_part_is_refused(self):
+        manifest = self.benchmark_manifest()
+        parts_path, _parts = self.store_artifact_as_parts(manifest)
+        (parts_path.parent / "typescript.json.part-02").unlink()
+        self.write_benchmark_manifest(manifest)
+
+        with self.assertRaisesRegex(ReceiptError, "regular file"):
+            build_receipt(self.repo, Path("bench/manifest.json"))
+
+    def test_malformed_parts_manifest_is_refused(self):
+        manifest = self.benchmark_manifest()
+        parts_path, parts = self.store_artifact_as_parts(manifest)
+        self.write_benchmark_manifest(manifest)
+        entries = parts["parts"]
+        cases = (
+            ("wrong kind", {**parts, "kind": "other"}),
+            ("boolean schema", {**parts, "schema_version": True}),
+            ("wrong artifact name", {**parts, "name": "other.json"}),
+            ("no parts", {**parts, "parts": []}),
+            ("too many parts", {**parts, "parts": entries * 50}),
+            ("part is not an object", {**parts, "parts": ["typescript.json.part-01"]}),
+            ("wrong part name", {
+                **parts, "parts": [{**entries[0], "name": "../typescript.json"}],
+            }),
+            ("parts out of order", {**parts, "parts": entries[::-1]}),
+            ("not an object", []),
+        )
+        for name, document in cases:
+            with self.subTest(name=name):
+                parts_path.write_text(json.dumps(document))
+                with self.assertRaisesRegex(ReceiptError, "parts manifest is invalid"):
+                    build_receipt(self.repo, Path("bench/manifest.json"))
+
+        parts_path.write_text("{")
+        with self.assertRaisesRegex(ReceiptError, "parts manifest is not valid JSON"):
+            build_receipt(self.repo, Path("bench/manifest.json"))
+
+        parts_path.write_text(json.dumps(parts) + " " * 65_536)
+        with self.assertRaisesRegex(ReceiptError, "too large"):
+            build_receipt(self.repo, Path("bench/manifest.json"))
+
+    def test_parts_manifest_is_consulted_only_when_the_artifact_path_is_absent(self):
+        manifest = self.benchmark_manifest()
+        parts_path, _parts = self.store_artifact_as_parts(manifest)
+        parts_path.with_name("typescript.json.part-01").unlink()
+        self.write_benchmark_manifest(manifest)
+        artifact = self.repo / manifest["artifacts"][0]["path"]
+
+        artifact.write_text("{}\n")
+        benchmark = build_receipt(
+            self.repo, Path("bench/manifest.json")
+        )["benchmark"]
+        self.assertEqual(benchmark["artifact_count"], 5)
+
+        parts_path.with_name("typescript.json.part-01").write_text("{}\n")
+        artifact.unlink()
+        artifact.symlink_to("absent.json")
+        with self.assertRaisesRegex(ReceiptError, "regular file"):
+            build_receipt(self.repo, Path("bench/manifest.json"))
+
     def test_missing_tracked_report_is_still_refused(self):
         manifest = self.benchmark_manifest()
         (self.repo / manifest["report"]["path"]).unlink()
@@ -1286,6 +1380,26 @@ class ReceiptTests(unittest.TestCase):
             "artifacts": artifacts,
             "report": {"path": "bench/report.md", "sha256": "3" * 64},
         }
+
+    def store_artifact_as_parts(self, manifest):
+        artifact = self.repo / manifest["artifacts"][0]["path"]
+        artifact.unlink()
+        entries = []
+        for index in (1, 2):
+            part = artifact.with_name(f"{artifact.name}.part-{index:02d}")
+            part.write_text("{}\n")
+            entries.append({"bytes": 3, "name": part.name, "sha256": "c" * 64})
+        parts = {
+            "bytes": 6,
+            "kind": "evergreen-file-parts",
+            "name": artifact.name,
+            "parts": entries,
+            "schema_version": 1,
+            "sha256": "c" * 64,
+        }
+        parts_path = artifact.with_name(f"{artifact.name}.parts.json")
+        parts_path.write_text(json.dumps(parts))
+        return parts_path, parts
 
     def write_benchmark_manifest(self, manifest):
         path = self.repo / "bench" / "manifest.json"

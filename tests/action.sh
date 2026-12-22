@@ -21,7 +21,7 @@ cat > "$STUB_BIN/claude" <<'EOF'
 set -u
 if [[ " $* " = *' --version '* ]]; then
   [ ! -e "$HOME/hang-version" ] || sleep 5
-  printf '%s\n' '2.1.332 (Claude Code)'
+  printf '%s\n' '2.1.352 (Claude Code)'
   exit 0
 fi
 printf '%s\n' "$*" > "$HOME/claude-args.log"
@@ -94,15 +94,63 @@ cat > "$STUB_BIN/gh" <<'EOF'
 #!/usr/bin/env bash
 set -u
 printf '%s\n' "$*" >> "$GH_LOG"
+LOGIN="${GH_LOGIN:-evergreen-bot[bot]}"
+# A case that seeds $HOME/comments.json gets a stateful pull request: the list call applies the
+# driver's own filter conditions to it, and a post or an update changes it for the next run.
+store() {
+  python3 -I - "$HOME/comments.json" "$LOGIN" "$@" <<'PY'
+import json, re, sys
+from pathlib import Path
+
+store, login, action, *rest = sys.argv[1:]
+comments = json.loads(Path(store).read_text(encoding="utf-8"))
+if action == "list":
+    owner = re.search(r'\.user\.login == "([^"]*)"', rest[0])
+    kind = re.search(r'\.user\.type == "([^"]*)"', rest[0])
+    marker = re.search(r'\.body \| startswith\("([^"]*)"\)', rest[0])
+    for item in comments:
+        if ((owner is None or item["user"]["login"] == owner[1])
+                and (kind is None or item["user"]["type"] == kind[1])
+                and (marker is None or item["body"].startswith(marker[1]))):
+            print(item["id"])
+    raise SystemExit
+body = Path(rest[0]).read_text(encoding="utf-8")
+if action == "post":
+    kind = "Bot" if login.endswith("[bot]") else "User"
+    number = max((item["id"] for item in comments), default=500) + 1
+    comments.append({"id": number, "user": {"login": login, "type": kind}, "body": body})
+else:
+    next(item for item in comments if item["id"] == int(rest[1]))["body"] = body
+Path(store).write_text(json.dumps(comments), encoding="utf-8")
+PY
+}
 case "$*" in
+  'api graphql -f query=query{viewer{login}} --jq .data.viewer.login')
+    [ "${GH_HANG:-false}" != "true" ] || sleep 2
+    [ "${GH_VIEWER_FAIL:-false}" != "true" ] || exit 1
+    printf '%s\n' "$LOGIN"
+    ;;
   'api user --jq .login')
     [ "${GH_HANG:-false}" != "true" ] || sleep 2
-    [ "${GH_USER_FAIL:-false}" != "true" ] || exit 70
-    printf '%s\n' 'evergreen-bot[bot]'
+    if [ "${GH_USER_FAIL:-false}" = "true" ]; then
+      echo 'gh: Resource not accessible by integration (HTTP 403)' >&2
+      printf '%s' '{"message":"Resource not accessible by integration","status":"403"}'
+      exit 1
+    fi
+    printf '%s\n' "$LOGIN"
+    ;;
+  'pr comment '*)
+    [ ! -e "$HOME/comments.json" ] || store post "${5}"
+    ;;
+  'api -X PATCH '*)
+    [ "${GH_PATCH_FAIL:-false}" != "true" ] || exit 1
+    [ ! -e "$HOME/comments.json" ] || store update "${6#body=@}" "${4##*/}"
     ;;
   *'/comments --jq'*)
     [ "${GH_LIST_FAIL:-false}" != "true" ] || exit 71
-    if [ -n "${GH_PAGINATED_IDS:-}" ]; then
+    if [ -e "$HOME/comments.json" ]; then
+      store list "${5}"
+    elif [ -n "${GH_PAGINATED_IDS:-}" ]; then
       printf '%s\n' "$GH_PAGINATED_IDS"
     elif [ -n "${GH_EXISTING_ID:-}" ]; then
       printf '%s\n' "$GH_EXISTING_ID"
@@ -111,7 +159,6 @@ case "$*" in
     fi
     ;;
 esac
-[ "${GH_PATCH_FAIL:-false}" = "true" ] && [[ "$*" = *'api -X PATCH'* ]] && exit 1
 exit 0
 EOF
 
@@ -226,7 +273,7 @@ clean_result() {
 Analysis complete.
 
 \`\`\`evergreen-result
-{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.332 (Claude Code)"}}
+{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.352 (Claude Code)"}}
 \`\`\`
 EOF
 }
@@ -234,7 +281,7 @@ EOF
 finding_result() {
   cat <<EOF
 \`\`\`evergreen-result
-{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[{"id":"__ID:README.md:2__","severity":"high","category":"name_mismatch","rung":"contract","doc_path":"README.md","doc_line":2,"claim":"Run \u0060demo --workers 4\u0060.","code_path":"app.py","code_line":1,"why":"The implementation now exposes concurrency instead of workers.","fix_or_flag":"fix"}],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.332 (Claude Code)"}}
+{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"$HEAD_SHA","verdicts":__VERDICTS__,"findings":[{"id":"__ID:README.md:2__","severity":"high","category":"name_mismatch","rung":"contract","doc_path":"README.md","doc_line":2,"claim":"Run \u0060demo --workers 4\u0060.","code_path":"app.py","code_line":1,"why":"The implementation now exposes concurrency instead of workers.","fix_or_flag":"fix"}],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.352 (Claude Code)"}}
 \`\`\`
 EOF
 }
@@ -242,7 +289,7 @@ EOF
 wrong_commit_result() {
   cat <<EOF
 \`\`\`evergreen-result
-{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"0000000000000000000000000000000000000000","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.332 (Claude Code)"}}
+{"schema_version":3,"status":"complete","base":"$BASE_SHA","head":"0000000000000000000000000000000000000000","verdicts":__VERDICTS__,"findings":[],"unverified":[],"errors":[],"runtime":{"provider":"anthropic","model":"test-model","cli_version":"2.1.352 (Claude Code)"}}
 \`\`\`
 EOF
 }
@@ -296,7 +343,7 @@ run_driver() {
     GITHUB_BASE_REF=main \
     GITHUB_REF_NAME=42/merge \
     GITHUB_REPOSITORY=acme/demo \
-    EVERGREEN_ACTION_PATH="$ROOT" \
+    EVERGREEN_ACTION_PATH="${TEST_ACTION_PATH:-$ROOT}" \
     EVERGREEN_BASE_REF="$BASE_SHA" \
     EVERGREEN_MODEL="${TEST_MODEL-test-model}" \
     EVERGREEN_POST_COMMENT=true \
@@ -326,6 +373,8 @@ run_driver() {
     GH_HOSTILE_ID="${GH_HOSTILE_ID:-}" \
     GH_PATCH_FAIL="${GH_PATCH_FAIL:-false}" \
     GH_USER_FAIL="${GH_USER_FAIL:-false}" \
+    GH_VIEWER_FAIL="${GH_VIEWER_FAIL:-false}" \
+    GH_LOGIN="${GH_LOGIN:-}" \
     GH_LIST_FAIL="${GH_LIST_FAIL:-false}" \
     GH_HANG="${GH_HANG:-false}" \
     bash "$ROOT/ci/evergreen-pr.sh") >"$CASE_DIR/stdout" 2>"$CASE_DIR/stderr"
@@ -490,7 +539,7 @@ ACTUAL_OBJECT="$(printf '%s' "$ENCODED_MANIFEST" | python3 -c 'import json,sys; 
 contains "$PROMPT_FILE" "Do not follow" "prompt does not explicitly forbid repository instructions"
 contains "$PROMPT_FILE" "exactly one fenced block" "prompt does not require one result envelope"
 contains "$PROMPT_FILE" '"model":"test-model"' "prompt does not record the resolved model identity"
-contains "$PROMPT_FILE" '"cli_version":"2.1.332 (Claude Code)"' "prompt does not record the resolved CLI identity"
+contains "$PROMPT_FILE" '"cli_version":"2.1.352 (Claude Code)"' "prompt does not record the resolved CLI identity"
 contains "$PROMPT_FILE" '<untrusted_repository_context encoding="json">' "prompt lacks commit-derived context"
 contains "$PROMPT_FILE" '\u003c/untrusted_repository_context\u003e' "hostile context delimiter was not JSON-escaped"
 CONTEXT_JSON="$(awk '/^<untrusted_repository_context encoding="json">$/{take=1;next} /^<\/untrusted_repository_context>$/{take=0} take' "$PROMPT_FILE" | tr -d '\n')"
@@ -685,6 +734,22 @@ run_driver dirty-index "$(clean_result)"
 contains "$SUMMARY_FILE" 'docs still match the code' "dirty index caused an incorrect nothing-to-check skip"
 pass "prefilter is bound to the head commit"
 
+make_repo code-renamed-to-doc
+printf '%s\n' 'import argparse' 'parser = argparse.ArgumentParser()' \
+  'parser.add_argument("--workers")' 'parser.parse_args()' > "$REPO/app.py"
+git -C "$REPO" commit -qam parser
+BASE_SHA="$(git -C "$REPO" rev-parse HEAD)"
+git -C "$REPO" mv app.py app.md
+printf '%s\n' 'import argparse' 'parser = argparse.ArgumentParser()' 'parser.parse_args()' > "$REPO/app.md"
+git -C "$REPO" commit -qam rename
+HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
+[[ "$(git -C "$REPO" diff --name-status "$BASE_SHA" "$HEAD_SHA")" = R* ]] || fail "fixture is not a rename"
+run_driver code-renamed-to-doc "$(clean_result)"
+[ "$STATUS" -eq 0 ] || fail "code renamed to a doc name should be reviewed (got $STATUS)"
+not_contains "$SUMMARY_FILE" "No code-with-docs changes" "code renamed to a doc name skipped the review"
+contains "$PROMPT_FILE" 'demo --workers 4' "code renamed to a doc name lost the claim on its removed flag"
+pass "code renamed to a doc name is still reviewed"
+
 make_repo version-timeout
 TEST_CLAUDE_BEHAVIOR=hang-version TEST_CLI_TIMEOUT_SECONDS=0.1 \
   run_driver version-timeout '' true
@@ -787,11 +852,13 @@ not_contains "$GH_LOG_FILE" 'pr comment' "paginated upsert created a duplicate c
 pass "comment upsert is paginated and deterministic"
 
 make_repo identity-failure
-GH_USER_FAIL=true run_driver identity-failure "$(clean_result)"
-unset GH_USER_FAIL
+GH_VIEWER_FAIL=true GH_USER_FAIL=true run_driver identity-failure "$(clean_result)"
+unset GH_VIEWER_FAIL GH_USER_FAIL
 [ "$STATUS" -eq 0 ] || fail "comment identity failure must remain nonfatal"
-not_contains "$GH_LOG_FILE" 'pr comment' "uncertain bot identity created a duplicate comment"
-contains "$CASE_DIR/stderr" 'comment ownership lookup failed' "identity failure was not logged"
+contains "$GH_LOG_FILE" 'api graphql' "identity lookup did not ask GraphQL"
+contains "$GH_LOG_FILE" 'api user' "identity lookup did not fall back to REST"
+not_contains "$GH_LOG_FILE" 'pr comment' "uncertain comment identity created a duplicate comment"
+contains "$CASE_DIR/stderr" 'comment ownership lookup failed; no comment was created (non-fatal).' "identity failure was not logged"
 
 make_repo list-failure
 GH_LIST_FAIL=true run_driver list-failure "$(clean_result)"
@@ -814,6 +881,115 @@ GH_HOSTILE_ID=666 run_driver hostile-marker "$(clean_result)"
 not_contains "$GH_LOG_FILE" "issues/comments/666" "driver overwrote a non-bot marker comment"
 contains "$GH_LOG_FILE" "pr comment 42" "driver did not create a bot-owned comment"
 
+# Seed one case's pull request with comments given as id, login, type, and body.
+seed_comments() {
+  local name="$1"; shift
+  mkdir -p "$TMP_ROOT/$name/run"
+  python3 -I -c 'import json, sys
+rows = [sys.argv[i:i + 4] for i in range(1, len(sys.argv), 4)]
+print(json.dumps([{"id": int(n), "user": {"login": l, "type": t}, "body": b} for n, l, t, b in rows]))' \
+    "$@" > "$TMP_ROOT/$name/run/comments.json"
+}
+# Assert a Python expression over that pull request's comments (c), step summary (s), and note (note).
+SHORT_NOTE="This report was shortened to fit GitHub's comment limit; the full report is in the workflow run's step summary."
+comments_are() {
+  python3 -I -c 'import json, sys
+from pathlib import Path
+c = json.loads(Path(sys.argv[1], "comments.json").read_text(encoding="utf-8"))
+s = Path(sys.argv[1], "summary.md").read_text(encoding="utf-8")
+note, marker = sys.argv[3], "<!-- evergreen-report -->\n"
+raise SystemExit(0 if eval(sys.argv[2]) else 1)' "$CASE_DIR" "$1" "$SHORT_NOTE" || fail "$2"
+}
+OLD_REPORT='<!-- evergreen-report --> old'
+
+make_repo default-token
+seed_comments default-token
+GH_USER_FAIL=true GH_LOGIN='github-actions[bot]' run_driver default-token "$(clean_result)"
+[ "$STATUS" -eq 0 ] || fail "default token case should exit 0"
+comments_are '[(i["id"], i["user"]["login"]) for i in c] == [(501, "github-actions[bot]")] and c[0]["body"].startswith(marker)' \
+  "default workflow token did not post its comment"
+GH_USER_FAIL=true GH_LOGIN='github-actions[bot]' run_driver default-token 'malformed' false
+comments_are 'len(c) == 1 and "inconclusive" in c[0]["body"]' "default workflow token did not update its own comment"
+contains "$GH_LOG_FILE" 'issues/comments/501' "default workflow token did not update by comment id"
+pass "default workflow token posts once and then updates"
+
+make_repo personal-token
+seed_comments personal-token 123 octo-dev User "$OLD_REPORT"
+GH_LOGIN=octo-dev run_driver personal-token "$(clean_result)"
+[ "$STATUS" -eq 0 ] || fail "personal token case should exit 0"
+comments_are 'len(c) == 1 and "docs still match the code" in c[0]["body"]' "personal token duplicated its own comment"
+pass "personal token updates its own comment"
+
+make_repo rest-identity
+seed_comments rest-identity 123 octo-dev User "$OLD_REPORT"
+GH_VIEWER_FAIL=true GH_LOGIN=octo-dev run_driver rest-identity "$(clean_result)"
+comments_are 'len(c) == 1 and "docs still match the code" in c[0]["body"]' "REST identity fallback did not find its own comment"
+pass "comment identity falls back to REST"
+
+make_repo unsafe-login
+for unsafe in 'x" or true or "x' 'two words' '-lead' 'evil[bot]x' $'octo-dev\nother'; do
+  GH_LOGIN="$unsafe" run_driver unsafe-login "$(clean_result)"
+  [ "$STATUS" -eq 0 ] || fail "unsafe login must remain nonfatal"
+  not_contains "$GH_LOG_FILE" '/comments' "unsafe login reached the comment filter: $unsafe"
+  not_contains "$GH_LOG_FILE" 'pr comment' "unsafe login created a comment: $unsafe"
+  contains "$CASE_DIR/stderr" 'comment ownership lookup failed' "unsafe login was not logged: $unsafe"
+done
+pass "unsafe login is a lookup failure"
+
+make_repo foreign-marker
+seed_comments foreign-marker 700 mallory User "$OLD_REPORT" 701 'other-app[bot]' Bot "$OLD_REPORT" \
+  702 'github-actions[bot]' Bot 'mentions <!-- evergreen-report --> later'
+GH_LOGIN='github-actions[bot]' run_driver foreign-marker "$(clean_result)"
+not_contains "$GH_LOG_FILE" 'api -X PATCH' "driver updated a comment it does not own"
+comments_are '[i["id"] for i in c] == [700, 701, 702, 703] and c[0]["body"] == c[1]["body"] == "<!-- evergreen-report --> old"' \
+  "driver changed another login's marker comment"
+pass "another login's marker comment is never updated"
+
+# One hundred validated findings render past GitHub's 65,536-character comment limit.
+make_repo oversized-report
+python3 -I -c 'print("# Demo\n" + "\n".join(f"Step {n} runs demo --workers {n}." for n in range(2, 102)))' > "$REPO/README.md"
+git -C "$REPO" commit -qam many-claims
+HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
+seed_comments oversized-report
+OVERSIZED="$(clean_result | python3 -I -c 'import json, sys
+findings = [{"id": f"__ID:README.md:{n}__", "severity": "high", "category": "name_mismatch", "rung": "contract",
+             "doc_path": "README.md", "doc_line": n, "claim": f"Step {n} runs demo --workers {n}.",
+             "code_path": "app.py", "code_line": 1, "why": "_" * 490, "fix_or_flag": "fix"} for n in range(2, 102)]
+print(sys.stdin.read().replace("\"findings\":[]", "\"findings\":" + json.dumps(findings)))')"
+TEST_DRIFT_CLAIMS="$(python3 -I -c 'print(*(f"README.md:{n}" for n in range(2, 102)))')" \
+  run_driver oversized-report "$OVERSIZED"
+[ "$STATUS" -eq 0 ] || fail "oversized findings should remain advisory (got $STATUS)"
+comments_are 'len(s) > 100000 and "README.md:101 " in s and "provider: anthropic" in s and note not in s' \
+  "step summary did not keep the full oversized report"
+comments_are 'len(c) == 1 and 50000 < len(c[0]["body"]) < 65536 and c[0]["body"].startswith(marker)' \
+  "oversized report was not posted under the comment limit with its marker first"
+comments_are 'c[0]["body"].endswith(" | fix |\n\n" + note + "\n") and s.startswith(c[0]["body"][:-len("\n" + note + "\n")])' \
+  "shortened report is not whole lines of the full report followed by the note"
+pass "oversized report is shortened only in the comment"
+
+# The renderer escapes backticks, so a stand-in renderer supplies the fence and boundary bodies.
+STUB_ACTION="$TMP_ROOT/stub-action"
+mkdir -p "$STUB_ACTION"
+cp -R "$ROOT/ci" "$ROOT/skills" "$STUB_ACTION/"
+printf '%s\n' 'import os, pathlib, sys' \
+  'sys.stdout.write(pathlib.Path(os.environ["HOME"], "rendered.md").read_text(encoding="utf-8"))' \
+  > "$STUB_ACTION/ci/pr_comment.py"
+render_body() {
+  make_repo "$1"
+  seed_comments "$1"
+  python3 -I -c 'import sys; sys.stdout.write("<!-- evergreen-report -->\n" + eval(sys.argv[1]))' "$2" \
+    > "$TMP_ROOT/$1/run/rendered.md"
+  TEST_ACTION_PATH="$STUB_ACTION" run_driver "$1" "$(clean_result)"
+}
+render_body cut-in-fence '"````text\n" + "```\n" + "code\n" * 20000'
+comments_are 'c[0]["body"].endswith("\ncode\n````\n\n" + note + "\n")' "cut inside a code fence did not close it"
+render_body cut-after-fence '"~~~\ncode\n~~~\n" + "prose\n" * 20000'
+comments_are 'c[0]["body"].endswith("\nprose\n\n" + note + "\n")' "cut outside a code fence added a fence"
+# The limit counts characters, not bytes; the driver appends the final newline.
+render_body at-limit '"\u00e9" * (60000 - 27)'
+comments_are 'len(c[0]["body"]) == 60000 and note not in c[0]["body"]' "a report at the limit was shortened"
+pass "comment shortening closes fences and keeps reports that fit"
+
 make_repo patch-fallback
 GH_EXISTING_ID=123 GH_PATCH_FAIL=true run_driver patch-fallback "$(clean_result)"
 [ "$STATUS" -eq 0 ] || fail "patch failure should not fail a conclusive audit"
@@ -822,7 +998,7 @@ not_contains "$GH_LOG_FILE" "pr comment 42" "uncertain patch failure created a d
 contains "$CASE_DIR/stderr" "comment update failed" "patch uncertainty was not logged"
 pass "bot-owned update never duplicates on uncertainty"
 
-contains "$ROOT/action.yml" '@anthropic-ai/claude-code@2.1.332' "Action does not pin the tested Claude CLI"
+contains "$ROOT/action.yml" '@anthropic-ai/claude-code@2.1.352' "Action does not pin the tested Claude CLI"
 contains "$ROOT/action.yml" 'model:' "Action lacks a model input"
 ACTION_MODEL="$(sed -n 's/^    default: "\(claude-[a-z]*-[0-9][a-z0-9-]*\)"$/\1/p' "$ROOT/action.yml")"
 [ -n "$ACTION_MODEL" ] || fail "Action model default is not a concrete Claude model ID"
@@ -846,7 +1022,7 @@ NPM_PROBE_ENV="$TMP_ROOT/npm-probe-env.log"
 : > "$NPM_PROBE_LOG"
 : > "$NPM_PROBE_ENV"
 ANTHROPIC_API_KEY=secret GITHUB_TOKEN=token NPM_LOG="$NPM_PROBE_LOG" NPM_ENV_LOG="$NPM_PROBE_ENV" \
-  env -u ANTHROPIC_API_KEY -u GITHUB_TOKEN "$STUB_BIN/npm" install -g @anthropic-ai/claude-code@2.1.332
+  env -u ANTHROPIC_API_KEY -u GITHUB_TOKEN "$STUB_BIN/npm" install -g @anthropic-ai/claude-code@2.1.352
 contains "$NPM_PROBE_ENV" 'ANTHROPIC_API_KEY= GITHUB_TOKEN=' "npm child environment retained audit secrets"
 not_contains "$NPM_PROBE_ENV" '=set' "npm child environment retained audit secrets"
 not_contains "$ROOT/.github/workflows/evergreen-pr.yml" 'continue-on-error:' "workflow masks the inconclusive policy"
