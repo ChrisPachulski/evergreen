@@ -388,7 +388,9 @@ def till(repo: Path, scope: tuple[str, ...] = ()) -> TillReport:
         totals.update(tokens)
         decls = list(_reachable_declarations(masked, suffix))
         if suffix == ".r":
-            decls, ns_drift = _r_filter_declarations(repo, path, content, decls, r_ns_cache)
+            decls, ns_drift = _r_filter_declarations(
+                repo, path, content, decls, r_ns_cache, collector
+            )
             if ns_drift:
                 collector.add(
                     f"roxygen @export out of sync with NAMESPACE in {path}: "
