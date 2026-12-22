@@ -391,7 +391,7 @@ a change under that directory, such as committing the records, is the only net c
 ritual is therefore: commit the release work, run the winnow
 and cultivate passes at that commit, write each record naming it, commit the records, then tag. Tag
 deletion, listing, and verification pass through unclassified; a creation naming an explicit
-committish other than `HEAD`, a creation combined with any other git command in one call (a later `git push` of the tag included),
+committish other than `HEAD`, any `git tag` creation whose arguments hold an unquoted brace expansion (`{a,b}`), a creation combined with any other git command in one call (a later `git push` of the tag included),
 a creation whose directory the hook cannot follow to a repository, a record that repeats a JSON key, and a run
 where python3 cannot verify the records are each refused rather than guessed at, while
 `EVERGREEN_GUARD=off` remains the deliberate operator bypass. The gate verifies record shape, arithmetic,

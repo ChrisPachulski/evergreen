@@ -183,14 +183,16 @@ def _spelled_as_listed(repo: Path, candidate: str) -> bool:
     A case-insensitive volume opens `LOCAL/notes.txt` for `local/notes.txt`, and every volume
     opens `local//notes.txt`, but Git's ignore answer and the credential patterns are compared by
     spelling, so any other spelling of a withheld file would pass both. Only the normalized form
-    whose every component its parent directory lists verbatim counts as naming the file.
+    whose every component its parent directory lists verbatim counts as naming the file. Names are
+    compared composed, because Git on macOS lists composed a name the disk may hold decomposed.
     """
     if normalized_relative_path(candidate) is None:
         return False
     parent = Path(repo)
     for part in candidate.split("/"):
         try:
-            if part not in os.listdir(parent):
+            names = {unicodedata.normalize("NFC", name) for name in os.listdir(parent)}
+            if unicodedata.normalize("NFC", part) not in names:
                 return False
         except OSError:
             return False

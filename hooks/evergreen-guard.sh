@@ -174,7 +174,7 @@ fi
 # certify the wrong set of files, so a location the classifier cannot follow is refused, and so is
 # one it names that does not exist yet (created, copied, or moved earlier in the same command).
 refuse_unresolved() {
-  echo "evergreen guard: cannot tell which repository or index this commit or release tag uses (a cd or git -C to a computed path or one that does not exist yet, a shell directory that is outside any repository or was not reported, more than one relative cd, more directories than the guard inspects, GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR, --git-dir/--work-tree, or a substitution nested too deep or too ambiguous to read); run it with literal paths and the default index, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  echo "evergreen guard: cannot tell which repository or index this commit or release tag uses (a cd or git -C to a computed path or one that does not exist yet, a shell directory that is outside any repository or was not reported, more than one relative cd, more directories than the guard inspects, GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR, --git-dir/--work-tree, or a substitution, heredoc delimiter, or arithmetic nested too deep or too ambiguous to read); run it with literal paths and the default index, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
   exit 2
 }
 [ "$intent" = "unresolved" ] && refuse_unresolved
@@ -193,7 +193,7 @@ if [ "$intent" = "release-compound" ]; then
 fi
 
 if [ "$intent" = "release-elsewhere" ]; then
-  echo "evergreen guard: an evergreen--v* release tag certifies the checked-out HEAD only; check out the certified commit and tag it without an explicit committish, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  echo "evergreen guard: an evergreen--v* release tag certifies the checked-out HEAD only; check out the certified commit and tag it without an explicit committish, spelling out any tag name a brace expansion would build, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
   exit 2
 fi
 
