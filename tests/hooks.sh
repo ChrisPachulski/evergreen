@@ -783,16 +783,16 @@ for dir in "$OTHER" "$OTHER-tree"; do
     "guard: without python3 a commit from ${dir##*/} still inspects that repository"
 done
 # Only a cd or pushd the shell itself runs leaves the starting directory: env, nice, and nohup run a
-# child that exits 0 and moves nothing, `command -v` prints, `pushd -n` edits the stack, and after
-# another command's words `{` and `cd` are arguments.
+# child that exits 0 and moves nothing (`command cd` too in zsh, which finds /usr/bin/cd), `command -v`
+# prints, `pushd -n` edits the stack, and after another command's words `{` and `cd` are arguments.
 for prefix in "env cd" "env -i cd" "nice cd" "nice -n 5 cd" "nohup cd" "time cd" "command -v cd" "command -V cd" \
-              "command env cd" "/usr/bin/command cd" "pushd -n" "command pushd -n" "git status { cd"; do
+              "command cd" "command -p cd" "command -- cd" "command pushd" "command builtin cd" "command env cd" "/usr/bin/command cd" "pushd -n" "command pushd -n" "git status { cd"; do
   cmd="$prefix $TMP && git commit -m x"
   has "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "secret/credential" \
     "guard: $prefix leaves the starting repository inspected"
   eq "$(GUARD_CWD="$OTHER" guard_rc "$cmd")" "2" "guard: $prefix before a commit there exits 2"
 done
-for prefix in "cd" "cd -P" "pushd" "command cd" "builtin cd" "command builtin cd" "X=1 cd" "{ cd" "if cd"; do
+for prefix in "cd" "cd -P" "pushd" "builtin cd" "X=1 cd" "{ cd" "if cd"; do
   empty "$(GUARD_CWD="$OTHER" guard_cmd "$prefix $TMP >/dev/null && git commit -m x")" \
     "guard: $prefix moves the shell, so only its target is inspected"
 done
@@ -1254,6 +1254,52 @@ for cmd in "git commit -m x # note" "git commit -m x # don't push yet" $'# it\'s
 done
 # Text dropped as a comment is still scanned as a body of its own, so a wrong guess only adds intent.
 has "$(guard_cmd "git commit -m x # then git add .")" "separate" "guard: a comment that names git is scanned"
+# A `<<` whose operand no heredoc could read is a shift inside arithmetic, and refuses nothing there.
+for cmd in 'BITS=4; echo $(( 1 << ${BITS} )); git status --short' 'echo $(( 1 << $(nproc) )); git log -1' \
+           '(( flags |= 1 << ${bit} )); git status' $'(( 1 << ${a}\n)); (( 2 << ${b} ))\ngit commit -m x' \
+           'mask[1 << ${n}]=1; git status' ': $[1 << ${n}]; git status' 'x=$( (( 1 << ${n} )) && echo y ); git commit -m x' \
+           $'ssh host <<\'EOF\'\n(( x = 1 << ${n} ))\ngit status\nEOF' '(( flags |= 1 << ${bit} ))'; do
+  empty "$(guard_cmd "$cmd")" "guard: the shift in $cmd refuses nothing"
+  eq "$(guard_rc "$cmd")" "0" "guard: $cmd exits 0"
+done
+for cmd in '(( 1 << ${n} )); git commit -am x' $'(( 1 << ${n} ))\ngit commit -am x' 'echo $(( 1 << $(git commit -am x) ))' \
+           '(( 1 << ${n:-$(git commit -am x)} ))' 'x=$( (( 1 << ${n} )); git commit -am x )' \
+           $'x=$( (( 1<<EOF ))\ngit commit -am x\nEOF\n)' $'bash <<\'EOF\'\n(( x = 1 << ${n} ))\ngit commit -am x\nEOF'; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit beside the shift in $cmd is seen"
+done
+# After a command's words `a[` is an argument, so the `<<` in it is a heredoc, refused when unread.
+for cmd in $'cat a[ <<$\'E\' ]\nit\'s\nE\ngit commit -am x # \'' $'cat a[ <<$\'E\' ]=x\nit\'s\nE\ngit commit -am x # \''; do
+  has "$(guard_cmd "$cmd")" "cannot tell which repository" "guard: the unread heredoc in $cmd is refused"
+done
+# An arithmetic is matched however long it is, and what follows a `((` nothing closes is still read.
+rows_cmd(){ # $1=what closes the tuple
+  "$PYTHON3" -c 'import sys; print("uv run python - <<\x27PY\x27\nROWS = ((\n" + "".join(f"    (\x27svc{i}\x27, \x27team{i}\x27, {i}, \x27https://example.com/{i}\x27),\n" for i in range(60)) + sys.argv[1] + "\n# see .github/services.yml\nprint(len(ROWS))\nPY")' "$1"
+}
+for case_row in "a long tuple in a script|))" "a tuple nothing closes|"; do
+  label="${case_row%%|*}"; cmd="$(rows_cmd "${case_row#*|}")"
+  empty "$(guard_cmd "$cmd")" "guard: $label passes through"
+  empty "$(guard_cmd "$cmd"$'\ngit commit -m x')" "guard: a plain commit after $label is allowed"
+  has "$(guard_cmd "$cmd"$'\ngit commit -am x')" "separately staged plain commit" "guard: an unsafe commit after $label is seen"
+done
+wide="$(printf '%3000s' '')"
+for case_row in "a # in a long arithmetic|(( 0 $wide # )) ; git commit -am x" "a << in a long arithmetic|(( cat > 1 <<EOF $wide ))"$'\ngit commit -am x\nEOF' \
+                "two long subshells|((echo a $wide # x"$'\n) ) ; git commit -am x'; do
+  has "$(guard_cmd "${case_row#*|}")" "separately staged plain commit" "guard: the commit after ${case_row%%|*} is seen"
+done
+# Text the classifier cannot read refuses only a command that names git as a word bash could run.
+unread=$'x=$(: # )\n:); '
+wide_script="$("$PYTHON3" -c 'print("echo $(date)\n" * 250)')"$'\n'
+for word in 'cat .github/ci.yml' 'echo digit' 'echo legitimate' 'git-lfs env' 'ls repo.git' 'ls .git/hooks'; do
+  empty "$(guard_cmd "$unread$word")" "guard: $word beside unread text names no git"
+  empty "$(guard_cmd "$wide_script$word")" "guard: $word beside more substitutions than are read names no git"
+done
+for word in 'git commit -m x' '/usr/bin/git commit -m x' '"git" commit -m x' "g''it commit -m x" '\git commit -m x' \
+            '$(which git) commit -m x' "\$'\\x67it' commit -m x" '$none"g"it commit -m x' 'g=git; $g commit -m x' \
+            "bash -c 'git commit -m x'" "printf 'x\\ngit commit -m x\\n' | bash"; do
+  has "$(guard_cmd "$unread$word")" "cannot tell which repository" "guard: $word beside unread text is refused"
+done
+has "$(guard_cmd "$wide_script"'git commit -m x')" "cannot tell which repository" \
+  "guard: a commit beside more substitutions than are read is refused"
 # Redirection operators carrying shlex punctuation must not strand later arguments.
 for case_row in \
   "git commit 2>&1 -a -m x|file-descriptor duplication" \
@@ -1292,8 +1338,8 @@ empty "$(degraded $'git commit -m x\ngit log --oneline')" \
 # A stock Mac runs the hook under bash 3.2, where building the fallback text with ${var//} took
 # longer than the hook's timeout on a long heredoc, so a commit after one was never inspected.
 if [ -x /bin/bash ]; then
-  timed_guard(){ # $1=command, $2=PATH; prints the exit code and the whole seconds it took
-    local payload taken rc TIMEFORMAT=%R
+  timed_guard(){ # $1=command, $2=PATH, $3=%U for CPU time; prints the exit code and the whole seconds it took
+    local payload taken rc TIMEFORMAT="${3:-%R}"
     payload="$(guard_payload "$1")"
     taken="$( { time printf '%s' "$payload" \
       | PATH="$2" /bin/bash "$HOOKS/evergreen-guard.sh" >/dev/null 2>&1; } 2>&1 )"
@@ -1312,6 +1358,12 @@ if [ -x /bin/bash ]; then
       && ok "guard: /bin/bash blocks a stage-and-commit after a 320-line heredoc inside 5 s $label" \
       || no "guard: /bin/bash blocks a stage-and-commit after a 320-line heredoc inside 5 s $label (rc $rc, ${taken}s)"
   done
+  # Each `<<` in a scanned body once walked the rest of the text for a delimiter no line holds.
+  shifts_cmd="$("$PYTHON3" -c 'print("docker exec -i build tee /src/main.cpp <<EOF\n" + "".join(f"  std::cout << \"value {i}: \" << v[{i}] << std::endl; \\\n" for i in range(2560)) + "\nEOF")')"
+  read -r rc taken <<< "$(timed_guard "$shifts_cmd"$'\ngit commit -am x' "$PATH" %U)"
+  [ "$rc" = 2 ] && [ "$taken" -lt 5 ] \
+    && ok "guard: /bin/bash blocks an unsafe commit after 2560 lines of shifts inside 5 s of CPU" \
+    || no "guard: /bin/bash blocks an unsafe commit after 2560 lines of shifts inside 5 s of CPU (rc $rc, ${taken}s)"
 else
   printf 'SKIP - %s\n' "guard: /bin/bash is absent, so the 320-line heredoc timing checks did not run"
 fi
@@ -1525,16 +1577,38 @@ for cmd in 'git tag $'"'evergreen--v9.9.9'" 'git tag $"evergreen--v9.9.9"' "$rel
   has "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "no winnow certification record" \
     "release gate: $cmd in a shell left in another repository is gated against that repository"
 done
-for prefix in "env cd" "nice cd" "nohup cd" "command -v cd" "pushd -n"; do
+for prefix in "env cd" "nice cd" "nohup cd" "command cd" "command -p cd" "command -v cd" "pushd -n"; do
   has "$(GUARD_CWD="$OTHER" guard_cmd "$prefix $TMP && git tag evergreen--v9.9.9")" "no winnow certification record" \
     "release gate: $prefix into the certified repository leaves the starting one gated"
 done
 for cmd in "f(){ git tag evergreen--v9.9.9; }; cd $OTHER; f" "cd $TMP && while git tag evergreen--v9.9.9; do cd $OTHER; done"; do
   has "$(guard_cmd "$cmd")" "no winnow certification record" "release gate: $cmd is gated where the later cd leads"
 done
-for cmd in "cd $TMP && git tag evergreen--v9.9.9" "git -C $TMP tag evergreen--v9.9.9"; do
+for cmd in "cd $TMP && git tag evergreen--v9.9.9" "builtin cd $TMP && git tag evergreen--v9.9.9" "git -C $TMP tag evergreen--v9.9.9"; do
   empty "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "release gate: a shell left elsewhere may still tag the certified repository"
 done
+# A function or an alias named like a builtin the cd relies on may leave the shell where it started.
+printf 'k\n' > "$OTHER/.env"; git -C "$OTHER" add -f .env
+for define in 'cd() { :; };' 'function pushd { :; };' 'alias cd=true;' 'function cd() { :; };' 'command() { :; };' 'builtin () (:);' \
+              'f() { cd() { :; }; }; f;' "eval 'cd() { :; }';" $'. /dev/stdin <<\'EOF\'\ncd() { :; }\nEOF\n' 'f cd() { :; };'; do
+  has "$(GUARD_CWD="$OTHER" guard_cmd "$define cd $TMP && git commit -m x")" "secret/credential" \
+    "guard: after $define the starting repository is still inspected"
+  has "$(GUARD_CWD="$OTHER" guard_cmd "$define cd $TMP && git tag evergreen--v9.9.9")" "no winnow certification record" \
+    "release gate: after $define the starting repository is still gated"
+done
+for define in "" "f() { :; };" "alias ll='ls -l';" "cd=1;" "echo alias cd=true;" $'# cd() { :; }\n' $'cat > /tmp/x <<\'EOF\'\ncd() { :; }\nEOF\n'; do
+  empty "$(GUARD_CWD="$OTHER" guard_cmd "$define cd $TMP && git commit -m x")" \
+    "guard: a followed cd after '$define' leaves the starting repository out"
+done
+empty "$(GUARD_CWD="$OTHER" guard_cmd "cd $TMP && git commit -m 'cd() { :; }' # redefine cd() later")" \
+  "guard: a message and a comment that name cd() define nothing"
+git -C "$OTHER" rm -q --cached .env; rm -f "$OTHER/.env"
+for define in 'cd() { :; };' 'function pushd { :; };' 'alias cd=true;'; do
+  empty "$(GUARD_CWD="$OTHER" guard_cmd "$define cd $TMP && git commit -m x")" \
+    "guard: after $define a commit is allowed when both repositories are clean"
+done
+empty "$(GUARD_CWD="$OTHER" guard_cmd "command cd $TMP && git commit -m x")" \
+  "guard: command cd before a commit is allowed when both repositories are clean"
 mkdir -p "$OTHER-plain"
 for dir in "$OTHER-plain" "$OTHER-absent" "relative"; do
   has "$(GUARD_CWD="$dir" guard_cmd "$release_tag_cmd")" "cannot tell which repository" \

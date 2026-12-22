@@ -12,8 +12,8 @@ classified for the release certification gate, and refused beside any other git 
 deletion, listing, and verification stay unclassified. A literal `cd` or `git -C` names further
 directories the staged-index inspection must cover; a location the guard cannot follow (computed
 paths, GIT_DIR or GIT_INDEX_FILE, `--git-dir`) is reported as unresolved, as is nesting too deep or
-too wide to read, and refused. So is a command naming git with a substitution whose end a `case`
-pattern or comment obscures, or a heredoc delimiter or arithmetic this file does not read.
+too wide to read, a substitution whose end a `case` pattern or comment obscures, or a heredoc
+delimiter this file does not read. Such a command is refused only when it names git as a word.
 
 shlex knows nothing of shell grammar beyond quoting, so four constructs must be separated from
 the argument list before a command's options are read, or their words are misread as positional
@@ -128,14 +128,30 @@ WORD_ENDS = " \t\n;&|()<>"
 DOUBLE_QUOTED_RE = re.compile(r'"((?:[^"\\]|\\.)*)"', re.DOTALL)
 # A heredoc delimiter is taken literally, but one holding any of these is not read at all.
 UNREAD_DELIMITER = ("$(", "${", "$'", '$"', "`")
+# The longest heredoc delimiter looked up in an index of the text's lines before they are walked.
+MAX_DELIMITER = 200
 # Inside `((...))`, `$[...]`, and an assignment's `name[...]` a `<<` is a shift and a `#` opens no
-# comment. The end of such a region is looked for this far, past which the command is ambiguous.
+# comment.
 SUBSCRIPT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\[")
-REGION_HAZARD_RE = re.compile(r"<<|[\s;&|()<>\[]#")
+REGION_COMMENT_RE = re.compile(r"[\s;&|()<>\[]#")
+REGION_HAZARD_RE = re.compile("<<|" + REGION_COMMENT_RE.pattern)
 REGION_OPENER_RE = re.compile(r"(?<![$\\])\((?=\()|(?<!\\)\$(?=\[)|(?<=[A-Za-z0-9_])(?=\[)")
-MAX_REGION = 2000
+# An opener bash can only read as arithmetic: `((`, `$[`, or a `name[` that begins a command, never
+# one that is an argument (`cat a[ <<EOF ]`).
+ARITHMETIC_OPENER_RE = re.compile(
+    r"(?<![$\\])\((?=\()|(?<!\\)\$(?=\[)"
+    r"|(?:\A|(?<![\\<>])[;&|\n])[ \t]*(?P<subscript>[A-Za-z_][A-Za-z0-9_]*\[)"
+)
+SHIFT_RE = re.compile(r"<<<|<<-?(?:[ \t]|\\\n)*")
+# Characters one walk may look ahead for the ends of such regions, about a second's work. Past it the
+# command is ambiguous, or many unclosed openers would outrun the hook's timeout, which allows.
+MAX_LOOKAHEAD = 1_500_000
 # A comment naming none of these can add no intent, so it costs none of the MAX_SCANS bodies.
 COMMENT_INTENT_RE = re.compile(r"git|GIT_|cd|pushd|popd|\$'")
+# `git` as a word, or as the last component of a path, that bash could run; `.github`, `digit`, and
+# `git-lfs` are other words. `$x` is empty when unset, so it may be glued to the word (`$x"git"`).
+GIT_WORD_RE = re.compile(r"(?<![\w.@-])git(?![\w./:@-])")
+PARAMETER_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])")
 # Redirection operators that carry a shlex punctuation character inside them. shlex would split
 # the command at that character, stranding every later argument in a segment with no `commit` in
 # it, so `git commit 2>&1 -a` read as safe. Each is rewritten to an equivalent plain redirection
@@ -189,6 +205,13 @@ GIT_LOCATION_ENV = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DI
 GIT_LOCATION_OPTIONS = {"--git-dir", "--work-tree"}
 DIRECTORY_CHANGERS = {"cd", "pushd", "popd"}
 DECLARATION_WORDS = {"export", "declare", "typeset", "local", "readonly"}
+# The builtins a followed `cd` relies on. A function or an alias with one of these names, or an entry
+# the shells keep for one (`BASH_ALIASES[cd]=`, zsh's `functions[cd]=`), may leave the shell where it was.
+MOVING_BUILTINS = DIRECTORY_CHANGERS | {"command", "builtin"}
+MOVER_NAMES = "|".join(sorted(MOVING_BUILTINS))
+MOVER_ALIAS_RE = re.compile(rf"(?:{MOVER_NAMES})=")
+MOVER_ENTRY_RE = re.compile(rf"(?:BASH_ALIASES|aliases|galiases|functions)\[(?:{MOVER_NAMES})\]\+?=")
+MOVER_GLUED_RE = re.compile(rf"(?:{MOVER_NAMES})\(\)")
 # A substitution leaves this mark where it stood. Every keyword comparison strips it, so a word
 # glued to a substitution still reads as itself, but a `cd` or `-C` operand that carries it was
 # computed, and the literal prefix around it names a directory the command may never run in.
@@ -275,6 +298,33 @@ def _heredoc_word(text: str, index: int) -> "tuple[str, bool, int] | None":
     return ("".join(pieces), quoted, index) if index > start else None
 
 
+def _continues(line: str) -> bool:
+    """True when line ends in a backslash that is not itself escaped."""
+    return (len(line) - len(line.rstrip("\\"))) % 2 == 1
+
+
+@functools.lru_cache(maxsize=16)
+def _last_lines(text: str, expands: bool) -> "dict[str, int]":
+    """Where the last copy of each line begins, its leading tabs dropped, joined as `_heredoc_body`
+    joins it from there. A line longer than MAX_DELIMITER is left out."""
+    last: "dict[str, int]" = {}
+    pieces = text.split("\n")
+    start = len(text) + 1
+    line: "str | None" = None
+    for number in range(len(pieces) - 1, -1, -1):
+        piece = pieces[number]
+        start -= len(piece) + 1
+        if not (expands and number + 1 < len(pieces) and _continues(piece)):
+            line = piece
+        elif line is not None:
+            line = piece[:-1] + line
+        if line is not None and len(line.lstrip("\t")) > MAX_DELIMITER:
+            line = None
+        if line is not None:
+            last.setdefault(line.lstrip("\t"), start)
+    return last
+
+
 def _heredoc_body(
     text: str, index: int, delimiter: str, strip_tabs: bool, expands: bool,
 ) -> "tuple[str, int] | None":
@@ -283,6 +333,9 @@ def _heredoc_body(
     An unquoted delimiter's body (`expands`) joins backslash-newlines before its lines are compared;
     a quoted one's lines stand as written, so `x \\` above `EOF` does not absorb the delimiter.
     """
+    wanted = delimiter.lstrip("\t")
+    if len(wanted) <= MAX_DELIMITER and _last_lines(text, expands).get(wanted, -1) < index:
+        return None
     body = []
     line = ""
     while index < len(text):
@@ -290,7 +343,7 @@ def _heredoc_body(
         end = len(text) if end < 0 else end
         piece = text[index:end]
         index = end + 1
-        if expands and end < len(text) and (len(piece) - len(piece.rstrip("\\"))) % 2:
+        if expands and end < len(text) and _continues(piece):
             line += piece[:-1]
             continue
         line += piece
@@ -425,39 +478,53 @@ def _matched_end(text: str, start: int, opener: str, closer: str) -> "int | None
     return None
 
 
-def _region_end(text: str, start: int, opener: str, closer: str) -> "int | None":
-    """`_matched_end` within MAX_REGION of start. A region cut off there is ambiguous."""
-    end = _matched_end(text[start:start + MAX_REGION], 0, opener, closer)
-    if end is None and start + MAX_REGION < len(text):
-        raise AmbiguousSubstitution
-    return None if end is None else start + end
+def _region(text: str, index: int, opens_word: bool) -> "tuple[int, int | None, int] | None":
+    """(start, end, reached) for the arithmetic or subscript opening at index, None if none opens.
 
-
-def _arithmetic_end(text: str, index: int) -> "int | None":
-    """Index of the last `)` of the `((...))` opening at index, or None when it is not one.
-
-    Bash decides the same way: a `((` whose inner parenthesis is not closed by `))` is a subshell.
-    """
-    if not text.startswith("((", index):
-        return None
-    inner = _region_end(text, index + 2, "(", ")")
-    return inner + 1 if inner is not None and text.startswith("))", inner) else None
-
-
-def _region(text: str, index: int, opens_word: bool) -> "tuple[int, int] | None":
-    """(start, end) of the text inside the arithmetic or subscript opening at index, else None.
-
-    Whether bash reads `((` or `name[` this way also depends on the command position, which is not
-    tracked, so a caller treats a region holding a `#` or `<<` as readable both ways."""
+    `end` is None when the opener is not closed as one: bash reads a `((` whose inner parenthesis is
+    not closed by `))` as a subshell, and a `name[` nothing closes as a word. `reached` is how far the
+    search looked, the end of the text when nothing closes it. Whether bash reads `((` or `name[`
+    this way also depends on the command position, which is not tracked, so a caller treats a region
+    holding a `#` or `<<` as readable both ways."""
     if text.startswith("((", index):
-        end = _arithmetic_end(text, index)
-        return None if end is None else (index + 2, end)
+        inner = _matched_end(text, index + 2, "(", ")")
+        if inner is None:
+            return index + 2, None, len(text)
+        return index + 2, inner + 1 if text.startswith("))", inner) else None, inner + 1
     subscript = SUBSCRIPT_RE.match(text, index) if opens_word else None
     if subscript or text.startswith("$[", index):
         start = subscript.end() if subscript else index + 2
-        end = _region_end(text, start, "[", "]")
-        return None if end is None else (start, end)
+        end = _matched_end(text, start, "[", "]")
+        return start, end, len(text) if end is None else end
     return None
+
+
+def _looked(before: int, region: "tuple[int, int | None, int]") -> int:
+    """The characters one walk has looked ahead, this region's added."""
+    total = before + region[2] - region[0]
+    if total > MAX_LOOKAHEAD:
+        raise AmbiguousSubstitution
+    return total
+
+
+def _arithmetic_end(text: str, index: int) -> "int | None":
+    """Index of the last `)` of the `((...))` opening at index, or None when it is not one."""
+    region = _region(text, index, False) if text.startswith("((", index) else None
+    return region[1] if region else None
+
+
+def _without_unread_shifts(arithmetic: str) -> str:
+    """arithmetic with each `<<` whose operand no heredoc reader could read (`1 << ${x}`) spelled as a
+    redirection from a literal `<`, which hides none of the words after it."""
+    def spelled(shift: "re.Match[str]") -> str:
+        try:
+            if shift.group() != "<<<":
+                _heredoc_word(arithmetic, shift.end())
+        except AmbiguousSubstitution:
+            return "<\\<"
+        return shift.group()
+
+    return SHIFT_RE.sub(spelled, arithmetic)
 
 
 def _backtick_end(text: str, start: int) -> int:
@@ -475,11 +542,13 @@ def _substitution_end(text: str, start: int) -> int:
     in a message read through `"$(cat <<'EOF' ... EOF)"` does not end the body early. An unclosed
     body runs to end of input, which can only scan more text, never less. An unquoted word that
     opens a `case` or a comment raises AmbiguousSubstitution: its `)` may or may not end the body.
-    So does a `<<` that may be a shift. `$((...))` is matched as arithmetic, which holds neither.
+    So does a subscript holding a `<<`, or an arithmetic holding a `#`, that may not be one.
+    `$((...))` is matched as arithmetic, which holds neither.
     """
     arithmetic = _arithmetic_end(text, start - 1)
     if arithmetic is not None:
         return arithmetic
+    looked = 0
     depth = 1
     quote = None
     pending: "list[tuple[str, bool, bool]]" = []
@@ -522,10 +591,14 @@ def _substitution_end(text: str, start: int) -> int:
             index += 1
         elif text.startswith("$((", index) and (end := _arithmetic_end(text, index + 1)) is not None:
             index = end
-        elif may_doubt and (region := _region(text, index, opens_word)) and (
-            REGION_HAZARD_RE.search(text, region[0] - 1, region[1])
-        ):
-            raise AmbiguousSubstitution
+        elif may_doubt and (region := _region(text, index, opens_word)):
+            looked = _looked(looked, region)
+            if region[1] is not None and REGION_HAZARD_RE.search(text, region[0] - 1, region[1]):
+                if character not in "($" or REGION_COMMENT_RE.search(text, region[0] - 1, region[1]):
+                    raise AmbiguousSubstitution
+                index = region[1]
+            elif character == "(":
+                depth += 1
         elif character == "(":
             depth += 1
         elif character == ")":
@@ -605,7 +678,10 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[st
             continue
         elif text.startswith("$(", index):
             end = _substitution_end(text, index + 2)
-            bodies.append((text[index + 2:end], quote is not None or not honor_quotes))
+            body = text[index + 2:end]
+            if _arithmetic_end(text, index + 1) == end:
+                body = _without_unread_shifts(body)
+            bodies.append((body, quote is not None or not honor_quotes))
             rest.append(text[last:index] + '"' + COMPUTED + '"')
             index = last = end + 1
             continue
@@ -625,6 +701,36 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[st
 def _apart(opener: "re.Match[str]") -> str:
     """A region's opener spelled so that it opens a subshell or nothing, never a region."""
     return "( " if opener.group() == "(" else opener.group() + "\\"
+
+
+def _plain_reading(command: str, index: int, start: int) -> str:
+    """command from start, inside the region opening at index, spelled so that nothing in it is read
+    as arithmetic. A `<<` that only arithmetic can hold is no heredoc even so."""
+    pieces = []
+    looked = 0
+    last = start
+    # The separator before a `name[` decides whether it begins a command.
+    begins = max(command.rfind(separator, 0, index) for separator in ";&|\n")
+    opener = ARITHMETIC_OPENER_RE.search(command, max(begins, 0))
+    while opener and looked <= MAX_LOOKAHEAD:
+        subscript = opener.group("subscript")
+        region = _region(command, opener.start("subscript") if subscript else opener.start(), True)
+        looked += region[2] - region[0]
+        resume = opener.end()
+        if region[1] is not None and (
+            not subscript or command.startswith(("]=", "]+="), region[1])
+        ) and region[0] >= last:
+            pieces += [command[last:region[0]], _without_unread_shifts(command[region[0]:region[1]])]
+            resume = last = region[1]
+        opener = ARITHMETIC_OPENER_RE.search(command, resume)
+    return REGION_OPENER_RE.sub(_apart, "".join(pieces) + command[last:])
+
+
+def _arithmetic_reading(text: str) -> str:
+    """text spelled so that every `#` and `<<` in it is read as arithmetic would, as neither a comment
+    nor a heredoc."""
+    shifted = re.sub(r"<<<?-?[ \t]*", lambda _shift: "<\\<", REGION_OPENER_RE.sub(_apart, text))
+    return shifted.replace("#", "\\#")
 
 
 def _comment_bodies(comment: str) -> "list[str]":
@@ -653,6 +759,7 @@ def read_script(
     opposite — silently deleting a later `git add` or `git commit` from the text being classified. A
     comment is scanned as a body of its own. Text that holds a `#` or `<<` where bash may be reading
     arithmetic or a subscript is read as one, and from there on is also a body read as if it were not.
+    After a `((` that nothing closes it is the other way round.
 
     Bodies are scanned by default. A body is skipped only when `_body_is_data` can name why the
     command that reads it makes it inert, exactly as words inside `-m '...'` are inert. Anything
@@ -674,6 +781,8 @@ def read_script(
     cuts = [0]
     may_doubt = "#" in command or "<<" in command
     doubted = False
+    unclosed = False
+    looked = 0
     inert_until = 0
     quote = None
     braces = 0
@@ -750,10 +859,18 @@ def read_script(
             if not joins and not command.startswith("&>", index):
                 cuts.append(len(kept) + 1)
         elif may_doubt and (region := _region(command, index, opens_word)):
-            inert_until = region[1]
-            if not doubted and REGION_HAZARD_RE.search(command, region[0] - 1, region[1]):
-                doubted = True
-                scannable.append(REGION_OPENER_RE.sub(_apart, command[region[0]:]))
+            looked = _looked(looked, region)
+            start, stop, reached = region
+            if stop is not None:
+                inert_until = stop
+                if not doubted and REGION_HAZARD_RE.search(command, start - 1, stop):
+                    doubted = True
+                    scannable.append(_plain_reading(command, index, start))
+            elif character == "(" and reached == len(command) and not unclosed and (
+                REGION_HAZARD_RE.search(command, start - 1)
+            ):
+                unclosed = True
+                scannable.append(_arithmetic_reading(command[start:]))
         kept.append(command[index:end])
         opens_word = quote is None and character in WORD_ENDS
         index = end
@@ -1042,17 +1159,39 @@ def _directory_change(arguments: "list[str]", word: str) -> "str | tuple[str, st
 def _moves_the_shell(segment: "list[str]", changer: int) -> bool:
     """True when the `cd` or `pushd` at changer runs in the shell itself and changes its directory.
 
-    `env cd x` and `nice cd x` run a child that exits 0 and moves nothing, `command -v cd x` only
-    prints, and `pushd -n x` only edits the stack. `command` and `builtin` alone run the builtin."""
-    options: "list[tuple[str, str]]" = []
-    _command_word(segment, options)
+    `env cd x` and `nice cd x` run a child that exits 0 and moves nothing, as `command cd x` does in
+    zsh, which finds /usr/bin/cd. `command -v cd x` only prints, and `pushd -n x` only edits the stack.
+    `builtin` alone runs the builtin in every shell."""
     wrappers = {word for word in segment[:changer] if _basename(word) in COMMAND_WRAPPERS}
     stack_only = segment[changer] == "pushd" and any(
         argument.startswith("-") and "n" in argument for argument in segment[changer + 1:]
     )
-    return wrappers <= {"command", "builtin"} and not stack_only and not (
-        {("command", "v"), ("command", "V")}.intersection(options)
-    )
+    return wrappers <= {"builtin"} and not stack_only
+
+
+def _redefines_a_mover(
+    segment: "list[str]", command_word: "tuple[int, str] | None", tokens: "list[str]", end: int, coarse: bool,
+) -> bool:
+    """True when the command ending at tokens[end] gives one of MOVING_BUILTINS another meaning.
+
+    `cd ()` defines wherever a command may begin. After other words (zsh's `f cd () {`) it does only
+    when a body follows, or prose naming `cd()` in a scanned comment would count. A coarse split
+    leaves `cd()` in one word."""
+    if coarse and any(MOVER_GLUED_RE.match(word) for word in segment):
+        return True
+    word = command_word[1] if command_word else ""
+    if word == "function":
+        return bool(MOVING_BUILTINS.intersection(segment[command_word[0] + 1:]))
+    if word == "alias":
+        return any(MOVER_ALIAS_RE.match(argument) for argument in segment[command_word[0] + 1:])
+    if MOVER_ENTRY_RE.match(word):
+        return True
+    names = [name for name in segment if name not in CONTROL_KEYWORDS]
+    if tokens[end:end + 2] != ["(", ")"] or not MOVING_BUILTINS.intersection(names):
+        return False
+    after = range(end + 2, len(tokens))
+    body = next((tokens[place] for place in after if tokens[place] != ";"), "")
+    return bool(body) and len(names) == 1 or (body in ("{", "(") and not names[0].startswith("#"))
 
 
 def _git_location(options: "list[str]") -> set:
@@ -1112,13 +1251,14 @@ def _is_operator(token: str) -> bool:
 
 def collect_intents(
     command: str, depth: int = 0, captured: bool = False, scans: "list[int] | None" = None,
+    redefined: bool = False,
 ) -> set:
     """add/commit intents found in git-subcommand position, recursing into eval, sh -c, heredoc,
     and substitution bodies. Location facts ride along: ("cd", path, serial) per directory change,
     ("at", directory) per directory an add, a commit, or a release tag may run in, relative to where
     this text starts, ("git", serial) per git invocation, and "unresolved-target" for a directory the
-    hook cannot follow. Past MAX_NESTING levels or MAX_SCANS bodies the answer is "too-deep", which
-    refuses the call.
+    hook cannot follow. "redefines-mover" reports a function or alias named like a builtin a `cd` needs.
+    Past MAX_NESTING levels or MAX_SCANS bodies the answer is "too-deep", which refuses the call.
 
     Directories are tracked in order. `places` holds every directory the text may be in by now,
     the start included: a cd can be skipped (`false && cd x`), fail, or run in a subshell, so it only
@@ -1127,7 +1267,8 @@ def collect_intents(
     commit` runs in /srv/repo, never in root/srv/repo. Outside such a chain a git command may run in any place the whole text reaches, later ones included,
     because a function body or a loop can run it again after a cd written below it. A body lifted out of the text may run wherever the text does, so its relative directories are resolved against every place, and the places it may move to ("moved", through `eval` or a function it
     defines) are places of this text from the start. A chain lasts only through git commands: any
-    other command (`eval "cd b"`, a function) may move it."""
+    other command (`eval "cd b"`, a function) may move it. With `redefined` (a `cd` in this call may
+    not be the builtin) no cd heads a chain, so the start always stays among the places."""
     scans = [MAX_SCANS] if scans is None else scans
     scans[0] -= 1
     if depth > MAX_NESTING or scans[0] < 0:
@@ -1139,11 +1280,13 @@ def collect_intents(
     names_release = any(RELEASE_TAG_PREFIX in token for token in tokens)
     nested = set()
     for index in _shell_body_indices(tokens):
-        nested |= collect_intents(marked[index].translate(UNMARK_QUOTED), depth + 1, scans=scans)
+        nested |= collect_intents(
+            marked[index].translate(UNMARK_QUOTED), depth + 1, scans=scans, redefined=redefined,
+        )
     for body in heredoc_bodies:
-        nested |= collect_intents(body, depth + 1, scans=scans)
+        nested |= collect_intents(body, depth + 1, scans=scans, redefined=redefined)
     for body, quoted in substitutions:
-        nested |= collect_intents(body, depth + 1, quoted, scans)
+        nested |= collect_intents(body, depth + 1, quoted, scans, redefined)
     places = {""} | {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "moved"}
     settled: "set[str]" = set()
     # Directories still relative to whichever place the text is in when they are used.
@@ -1169,6 +1312,9 @@ def collect_intents(
             changer = command_word[0]
         if unresolvable:
             intents.add("unresolved-target")
+        if _redefines_a_mover(segment, command_word, tokens, end, coarse):
+            intents.add("redefines-mover")
+            changer = None  # `cd ()` names a function and moves nothing
         looping = command_word is not None and bool(
             {"while", "until"}.intersection(segment[:command_word[0]])
         )
@@ -1221,7 +1367,7 @@ def collect_intents(
                 places |= landed
                 # Only a cd that opens an and-or list (or extends a chain) and is followed by `&&`
                 # decides where the chain runs: after `||` or in a pipeline it may never take effect.
-                heads_chain = token == "&&" and not coarse and before not in ("||", "|", "|&") and (
+                heads_chain = not redefined and token == "&&" and not coarse and before not in ("||", "|", "|&") and (
                     "!" not in segment[:changer] and _moves_the_shell(segment, changer)
                     and not in_arguments
                 )
@@ -1351,6 +1497,23 @@ def has_unsafe_commit_mode(
     return False
 
 
+def _names_git(command: str) -> bool:
+    """True when command holds the word `git` where bash could run it, however it is quoted.
+
+    A quote or backslash may join the word or stand beside it, so the text is read both ways."""
+    decoded = ANSI_C_RE.sub(lambda word: _ansi_c_text(word.group(1)), command)
+    spellings = (
+        spelling
+        for text in (command, decoded, PARAMETER_RE.sub(" ", decoded))
+        for spelling in (
+            normalize_shell_word_joins(text),
+            re.sub(r"[\\'\"]", "", text),
+            re.sub(r"\\.|['\"]", " ", text, flags=re.DOTALL),
+        )
+    )
+    return any(GIT_WORD_RE.search(spelling) for spelling in spellings)
+
+
 def _run_directories(payload: dict, targets: "set[str]") -> "list[str] | None":
     """Every directory the command may run git in, or None when where the shell runs is unknown.
 
@@ -1389,13 +1552,11 @@ def main() -> int:
 
     try:
         intents = collect_intents(command)
+        if "redefines-mover" in intents:
+            intents = collect_intents(command, redefined=True)
         unsafe = "commit" in intents and has_unsafe_commit_mode(command)
-    except RecursionError:
+    except (RecursionError, AmbiguousSubstitution):
         intents, unsafe = {"too-deep"}, True
-    except AmbiguousSubstitution:
-        # Its body could hide anything, but only a command that names git anywhere is refused.
-        named = "git" in normalize_shell_word_joins(command)
-        intents, unsafe = ({"too-deep"} if named else set()), named
     has_add = "add" in intents
     has_staging = bool(intents & STAGING_SUBCOMMANDS)
     has_commit = "commit" in intents
@@ -1410,7 +1571,8 @@ def main() -> int:
     )
     directories = _run_directories(payload, targets)
     if "too-deep" in intents:
-        print("unresolved")
+        # What was not read could hide anything, but only a command that names git is refused.
+        print("unresolved" if git_calls or _names_git(command) else "none")
     elif release and git_calls > 1:
         # An evergreen--v* tag creation must be the only git operation in its call. The gate reads
         # HEAD before the command runs, so a switch or pull in the same call would move it to a
