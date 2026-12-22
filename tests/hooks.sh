@@ -782,6 +782,22 @@ for dir in "$OTHER" "$OTHER-tree"; do
   has "$(degrade "$(GUARD_CWD="$dir" guard_payload "git commit -m x")")" "secret/credential" \
     "guard: without python3 a commit from ${dir##*/} still inspects that repository"
 done
+# Only a cd or pushd the shell itself runs leaves the starting directory: env, nice, and nohup run a
+# child that exits 0 and moves nothing, `command -v` prints, `pushd -n` edits the stack, and after
+# another command's words `{` and `cd` are arguments.
+for prefix in "env cd" "env -i cd" "nice cd" "nice -n 5 cd" "nohup cd" "time cd" "command -v cd" "command -V cd" \
+              "command env cd" "/usr/bin/command cd" "pushd -n" "command pushd -n" "git status { cd"; do
+  cmd="$prefix $TMP && git commit -m x"
+  has "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "secret/credential" \
+    "guard: $prefix leaves the starting repository inspected"
+  eq "$(GUARD_CWD="$OTHER" guard_rc "$cmd")" "2" "guard: $prefix before a commit there exits 2"
+done
+for prefix in "cd" "cd -P" "pushd" "command cd" "builtin cd" "command builtin cd" "X=1 cd" "{ cd" "if cd"; do
+  empty "$(GUARD_CWD="$OTHER" guard_cmd "$prefix $TMP >/dev/null && git commit -m x")" \
+    "guard: $prefix moves the shell, so only its target is inspected"
+done
+has "$(guard_cmd "pushd && git commit -m x")" "cannot tell which repository" \
+  "guard: a bare pushd goes where the directory stack says and is refused"
 has "$(GUARD_CWD="$TMP/sub" guard_cmd "git -C ../../${OTHER##*/} commit -m x")" "secret/credential" \
   "guard: a relative -C resolves from the shell's directory"
 has "$(guard_cmd "f(){ git commit -m x; }; cd $OTHER; f")" "secret/credential" \
@@ -1075,6 +1091,8 @@ for case_row in \
   "eval 'git commit --all -m x'|eval wrapper" \
   "git commit -am 'add stuff'|unsafe -a with intent words in message" \
   "git commit -m update --untracked-files -a|-a after a bare --untracked-files" \
+  "MSG=wip; git commit -q -m \${MSG} -a|-a after an unquoted \${...} message" \
+  "git commit -m \${MSG} .env|pathspec after an unquoted \${...} message" \
   "fd=1; git commit >&\"\$fd\" -am update|-am after a variable file-descriptor duplication"; do
   cmd="${case_row%|*}"
   label="${case_row##*|}"
@@ -1084,6 +1102,9 @@ for case_row in \
 done
 empty "$(guard_cmd "git commit -m 'message mentions --all and .env'")" \
   "guard: unsafe-looking words inside commit message are not options"
+for cmd in 'git commit -m ${MSG}' 'git commit -m "${MSG:-wip}"' '(git commit -m ${MSG}) && echo done'; do
+  empty "$(guard_cmd "$cmd")" "guard: an expanded message alone is safe in $cmd"
+done
 empty "$(guard_cmd "git commit --author 'Only Person' -m x")" \
   "guard: safe option values are not pathspecs"
 empty "$(guard_cmd "git commit -qm x")" \
@@ -1199,6 +1220,40 @@ has "$(guard_cmd "$glued_operator_cmd")" "separately staged plain commit" \
 glued_write_cmd=$'cat > /tmp/example.sh<<\'EOF\'\ngit add .\ngit commit -m saved\nEOF'
 empty "$(guard_cmd "$glued_write_cmd")" \
   "guard: a heredoc glued to its redirection target is a file write, not intent"
+# A heredoc delimiter is the whole word bash reads, quoted or not. Cut short, it let a later line end
+# the body, and the commands between the two read as data; an empty one must not own the next word.
+for case_row in 'EOF.1|EOF.1|a dotted delimiter' 'EOF-2|EOF-2|a hyphenated delimiter' 'E"O"F|EOF|a partly quoted delimiter' \
+                '\EOF|EOF|a backslash-quoted delimiter' "'E F'|E F|a delimiter holding a space" "''||an empty delimiter"; do
+  word="${case_row%%|*}"; rest="${case_row#*|}"; last="${rest%%|*}"; label="${case_row##*|}"
+  has "$(guard_cmd "cat > /tmp/x <<$word"$'\nnotes\n'"$last"$'\ngit commit -am x\nEOF\nE\n')" \
+    "separately staged plain commit" "guard: the command after a body under $label is seen"
+  empty "$(guard_cmd "git commit -F - <<$word"$'\nnotes: git add . and git commit -a\n'"$last"$'\n')" \
+    "guard: a message body under $label stays prose"
+done
+has "$(guard_cmd $'git commit -F - <<\'\' -a\nx\n')" "separately staged plain commit" \
+  "guard: an empty heredoc delimiter does not own the option after it"
+has "$(guard_cmd $'cat > /tmp/x <<\'EOF\'\nx \\\nEOF\ngit commit -am x\nEOF')" "separately staged plain commit" \
+  "guard: a quoted heredoc body does not join its last line to the delimiter"
+has "$(guard_cmd $'cat <<$(x)\ngit commit -m x\n')" "cannot tell which repository" \
+  "guard: a computed heredoc delimiter beside a commit is refused"
+empty "$(guard_cmd $'cat <<$(x)\nls\n')" "guard: a computed heredoc delimiter without git passes through"
+# A comment ends at its newline whatever precedes it, and bash opens none inside arithmetic or a
+# subscript, where `<<` is a shift: what follows runs, so it must be seen.
+for cmd in $': # note \\\ngit commit -qam sneaky' $'#\\\ngit commit -am x' $'(# note \\\ngit commit -am x)' \
+           $'echo a\\\\\ngit commit -am x' $'bash -c \': # note \\\ngit commit -am x\'' $'echo ${x#y} # z \\\ngit commit -am x' \
+           '(( 0 # )) ; git commit -am x' 'a[ # ]=1 ; git commit -am x' ': $[ 1 # ] ; git commit -am x' \
+           $'(( 1<<EOF ))\ngit commit -am x\nEOF' $'a[1<<EOF]=1\ngit commit -am x\nEOF' $': $((1<<EOF\n))\ngit commit -am x\nEOF' \
+           $'((echo a # )) ; git commit -am x\n) )' $'echo a[ # ]\'\ngit commit -am x\n: \''; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit in $cmd is seen"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+for cmd in "git commit -m x # note" "git commit -m x # don't push yet" $'# it\'s ready\ngit commit -m x' \
+           $'git commit -m x \\\n  -m body # note' $'echo $((1 << 2)) $((16#ff)) # shift\ngit commit -m x' \
+           $'(( n << 2 )) && git commit -m x' $'git commit -m x # see a\\\nls'; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd is still a plain commit"
+done
+# Text dropped as a comment is still scanned as a body of its own, so a wrong guess only adds intent.
+has "$(guard_cmd "git commit -m x # then git add .")" "separate" "guard: a comment that names git is scanned"
 # Redirection operators carrying shlex punctuation must not strand later arguments.
 for case_row in \
   "git commit 2>&1 -a -m x|file-descriptor duplication" \
@@ -1366,6 +1421,26 @@ for cmd in "git tag --mess x v1.0.0" "git tag --form x" "git tag --list --sort=r
            "git tag --delete evergreen--v9.9.9"; do
   empty "$(guard_cmd "$cmd")" "release gate: $cmd creates no release tag and passes through"
 done
+# A comment, a shift, or a heredoc delimiter read wrongly once hid the tag command after it.
+for cmd in $': # note \\\ngit tag evergreen--v9.9.9' $'true && : # note \\\ngit tag evergreen--v9.9.9' \
+           $'cat > /dev/null <<EOF.1\nx\nEOF.1\ngit tag evergreen--v9.9.9\nEOF'; do
+  has "$(guard_cmd "$cmd")" "no winnow certification record" "release gate: the tag in $cmd is gated"
+done
+for cmd in '(( 0 # )) ; git tag evergreen--v9.9.9' $'git tag harmless$((1<<EOF))\ngit tag evergreen--v9.9.9\nEOF' \
+           $'git tag -a harmless2 -F - <<EOF.1\nnotes\nEOF.1\ngit tag evergreen--v9.9.9\nEOF'; do
+  has "$(guard_cmd "$cmd")" "own Bash call" "release gate: the tag in $cmd is seen and refused"
+  eq "$(guard_rc "$cmd")" "2" "release gate: $cmd exits 2"
+done
+# A brace expansion builds words the classifier does not compute, any of them a release tag's name.
+for cmd in 'git tag -m {x-,evergreen-}-v9.9.8' 'git tag -m x evergreen{-,}-v9.9.8' 'git tag evergreen-{-v9,x}-d' \
+           'git tag -m -d {x-,evergreen-}-v9' 'git tag -{m,a}x evergreen--v9.9.8' 'git tag -m x evergreen--v{8..9}' 'git tag v{1,2}'; do
+  has "$(guard_cmd "$cmd")" "checked-out HEAD" "release gate: the brace expansion in $cmd is refused"
+  eq "$(guard_rc "$cmd")" "2" "release gate: $cmd exits 2"
+done
+for cmd in 'git tag -d v{1,2}' 'git tag --list v{1,2}' 'git tag --points-at HEAD v{1,2}' "git tag -l 'v{1,2}*'" \
+           'git tag -m "a {x,y}" v1' 'git tag v1\{a,b\}' 'git tag v1 && echo {a,b}' 'git tag v1-${x}'; do
+  empty "$(guard_cmd "$cmd")" "release gate: $cmd builds no tag name and passes through"
+done
 empty "$(guard_cmd "git commit -m 'notes on evergreen--v9.9.9'")" \
   "release gate: quoted mention in a commit message is not a tag creation"
 release_subject="$(git -C "$TMP" rev-parse HEAD)"
@@ -1449,6 +1524,10 @@ has "$(guard_cmd "git -C $OTHER tag evergreen--v9.9.9")" "no winnow certificatio
 for cmd in 'git tag $'"'evergreen--v9.9.9'" 'git tag $"evergreen--v9.9.9"' "$release_tag_cmd" "cd .; git tag evergreen--v9.9.9"; do
   has "$(GUARD_CWD="$OTHER" guard_cmd "$cmd")" "no winnow certification record" \
     "release gate: $cmd in a shell left in another repository is gated against that repository"
+done
+for prefix in "env cd" "nice cd" "nohup cd" "command -v cd" "pushd -n"; do
+  has "$(GUARD_CWD="$OTHER" guard_cmd "$prefix $TMP && git tag evergreen--v9.9.9")" "no winnow certification record" \
+    "release gate: $prefix into the certified repository leaves the starting one gated"
 done
 for cmd in "f(){ git tag evergreen--v9.9.9; }; cd $OTHER; f" "cd $TMP && while git tag evergreen--v9.9.9; do cd $OTHER; done"; do
   has "$(guard_cmd "$cmd")" "no winnow certification record" "release gate: $cmd is gated where the later cd leads"

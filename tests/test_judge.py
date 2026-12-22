@@ -658,6 +658,24 @@ class IntakeSafetyTest(unittest.TestCase):
             with self.subTest(spelling=spelling):
                 self.assertFalse(_spelled_as_listed(self.repo, spelling))
 
+    def test_a_tracked_file_is_found_in_either_unicode_form(self: unittest.TestCase) -> None:
+        # The disk may hold a name decomposed that Git lists composed; both name the one file.
+        composed = "Caf\N{LATIN SMALL LETTER E WITH ACUTE}"
+        decomposed = "Cafe\N{COMBINING ACUTE ACCENT}"
+        (self.repo / decomposed).mkdir()
+        (self.repo / decomposed / (decomposed + ".py")).write_text("x = 1\n", encoding="utf-8")
+
+        for folder in (composed, decomposed):
+            for name in (composed, decomposed):
+                if (self.repo / folder).is_dir():                # a normalization-sensitive disk has one
+                    self.assertTrue(_spelled_as_listed(self.repo, f"{folder}/{name}.py"))
+        for spelling in (f"{decomposed.lower()}/{decomposed}.py", f"{decomposed}/{decomposed.upper()}.py"):
+            self.assertFalse(_spelled_as_listed(self.repo, spelling))
+        if (self.repo / composed / (composed + ".py")).exists():
+            row = {"symbol": "s", "kind": "function", "path": f"{composed}/{composed}.py", "line": 1}
+            batches, _warnings, dropped = inventory_batches(self.repo, [row])
+            self.assertEqual((len(batches), dropped), (1, []))
+
     def test_an_ignored_name_matches_git_in_either_unicode_form(self: unittest.TestCase) -> None:
         # Git on macOS composes the names it prints, while the disk keeps what was written.
         composed = "caf\N{LATIN SMALL LETTER E WITH ACUTE}.py"
