@@ -52,9 +52,23 @@ GIT_VALUE_GLOBALS = {
 # `git tag` forms that never certify anything: deletion, listing, and verification pass
 # through. For `git tag`, `-v` means verify, not verbose.
 TAG_NONCREATION = {"-d", "--delete", "-l", "--list", "-v", "--verify"}
-# Tag-creation options that consume the following token as their value when not written
-# `--option=value`, so the value is never read as the refname or committish.
-TAG_VALUE_OPTIONS = {"-m", "--message", "-F", "--file", "-u", "--local-user", "--cleanup", "--trailer"}
+# Options that make `git tag` list even without `-l`. Each takes its commit as `--option=value` or
+# as the next token.
+TAG_LISTING = {"--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
+# `-n` takes its count attached or not at all. A negative count does not list: `-n-1 NAME` creates.
+TAG_LISTING_LINES_RE = re.compile(r"-n[0-9]*")
+# The only other options a listing may carry. Any option outside these sets may cancel the listing
+# (`--points-at=HEAD --no-points-at NAME` creates), so beside one the command is read as a creation.
+TAG_LISTING_COMPANIONS = {
+    "-i", "--ignore-case", "--sort", "--format", "--column", "--no-column", "--color",
+}
+# `git tag` options that consume the following token as their value when not written
+# `--option=value`, so the value is never read as the refname or committish. Git accepts
+# `--sort` and `--format` on a creation too.
+TAG_VALUE_OPTIONS = {
+    "-m", "--message", "-F", "--file", "-u", "--local-user", "--cleanup", "--trailer",
+    "--sort", "--format",
+}
 RELEASE_TAG_PREFIX = "evergreen--v"
 # Subcommands that can WRITE THE INDEX, and therefore decide what a commit in the same call
 # finalizes. `add` is only the most common of them: `git mv secrets.txt .env && git commit`,
@@ -577,19 +591,36 @@ def _release_tag_intent(segment: list[str], tag_index: int) -> "str | None":
     tags the checked-out HEAD (no explicit committish, or the literal `HEAD`), and
     `release-tag-elsewhere` when it names any other explicit committish — the certification
     gate verifies records against HEAD only, so tagging elsewhere is refused, not guessed at.
-    Deletion, listing, and verification forms return None and pass through.
+    Deletion, listing, and verification forms return None and pass through; a listing without
+    `-l` counts as one only when every option in it is known to belong to a listing.
     """
     positionals: list[str] = []
     consume = False
+    options_ended = False
+    listing = False
+    only_listing_options = True
     for token in segment[tag_index + 1:]:
         if consume:
             consume = False
             continue
         if token in TAG_NONCREATION:
             return None
+        if options_ended:
+            positionals.append(token)
+            continue
         if token == "--":
+            options_ended = True
             continue
         option, equals, _value = token.partition("=")
+        if TAG_LISTING_LINES_RE.fullmatch(token):
+            listing = True
+            continue
+        if option in TAG_LISTING:
+            listing = True
+            consume = not equals
+            continue
+        if token.startswith("-") and token != "-" and option not in TAG_LISTING_COMPANIONS:
+            only_listing_options = False
         if option in TAG_VALUE_OPTIONS:
             consume = not equals
             continue
@@ -604,6 +635,8 @@ def _release_tag_intent(segment: list[str], tag_index: int) -> "str | None":
         if token.startswith("-") and token != "-":
             continue
         positionals.append(token)
+    if listing and only_listing_options:
+        return None
     if not positionals or not positionals[0].startswith(RELEASE_TAG_PREFIX):
         return None
     if positionals[1:] in ([], ["HEAD"]):

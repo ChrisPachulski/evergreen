@@ -654,6 +654,23 @@ rm -f "$TMP/new.py"
 printf 'more\n' >> "$TMP/README.md"
 empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: doc-only change -> silent"
 git -C "$TMP" checkout -q -- README.md
+# Git C-quotes a non-ASCII name by default, and the closing quote hid the doc extension.
+printf 'cv\n' > "$TMP/résumé.md"
+empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: only an untracked résumé.md -> silent"
+git -C "$TMP" add résumé.md
+empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: only a staged résumé.md -> silent"
+git -C "$TMP" reset -q >/dev/null; rm -f "$TMP/résumé.md"
+UNICODE_DOC="$TMP/unicode-doc"
+mkdir -p "$UNICODE_DOC"
+git -C "$UNICODE_DOC" init -q
+git -C "$UNICODE_DOC" config user.email t@t.t; git -C "$UNICODE_DOC" config user.name t
+printf 'cv\n' > "$UNICODE_DOC/résumé.md"; printf 'x\n' > "$UNICODE_DOC/app.py"
+git -C "$UNICODE_DOC" add -A; git -C "$UNICODE_DOC" commit -qm init
+printf 'light' > "$UNICODE_DOC/.evergreen-mode"
+printf 'y\n' >> "$UNICODE_DOC/app.py"
+has "$(CLAUDE_PROJECT_DIR="$UNICODE_DOC" bash "$HOOKS/evergreen-stop.sh")" "freshness pass" \
+  "stop: code change where résumé.md is the only doc -> fires"
+rm -rf "$UNICODE_DOC"
 printf 'q\n' >> "$TMP/app.py"
 printf 'off' > "$TMP/.evergreen-mode"
 empty "$(bash "$HOOKS/evergreen-stop.sh")" "stop: off -> silent despite code change"
@@ -1256,6 +1273,34 @@ done
 empty "$(guard_cmd "git tag v1.0.0")" "release gate: non-evergreen tag passes through"
 empty "$(guard_cmd "git tag -l 'evergreen--v*'")" "release gate: listing evergreen tags passes through"
 empty "$(guard_cmd "git tag -d evergreen--v9.9.9")" "release gate: deleting an evergreen tag passes through"
+# These options make git list without -l, so the name is a pattern and no tag is made.
+for cmd in "git tag -n evergreen--v9.9.9" "git tag -n5 evergreen--v9.9.9" "git tag evergreen--v9.9.9 -n5" \
+           "git tag -n 5 evergreen--v9.9.9" "git tag -n5 --sort=refname 'evergreen--v*'" \
+           "git tag --sort refname -n5 'evergreen--v*'" "git tag -n5 -i --format x 'evergreen--v*'" \
+           "git tag --merged=HEAD --no-column --color=always 'evergreen--v*'"; do
+  empty "$(guard_cmd "$cmd")" "release gate: the listing form $cmd passes through"
+done
+for option in --contains --no-contains --merged --no-merged --points-at; do
+  for cmd in "git tag $option HEAD evergreen--v9.9.9" "git tag $option=HEAD evergreen--v9.9.9" \
+             "git tag $option evergreen--v9.9.9" "git tag evergreen--v9.9.9 $option"; do
+    empty "$(guard_cmd "$cmd")" "release gate: the listing form $cmd passes through"
+  done
+done
+for cmd in "git tag -a evergreen--v9.9.9 -m x" "git tag -f evergreen--v9.9.9" \
+           "git tag -s evergreen--v9.9.9 -m x" "git tag --sort=refname evergreen--v9.9.9" \
+           "git tag --no-column evergreen--v9.9.9" "git tag -m -n5 evergreen--v9.9.9" \
+           "git tag -m --contains evergreen--v9.9.9" "git tag -n-1 evergreen--v9.9.9"; do
+  has "$(guard_cmd "$cmd")" "no winnow certification record" \
+    "release gate: the creating form $cmd is still gated"
+done
+# A later option can cancel a listing, and a separate value is not the tag name; git makes the tag.
+for cmd in "git tag --points-at=HEAD --no-points-at evergreen--v9.9.9" \
+           "git tag --points-at HEAD --no-points-at evergreen--v9.9.9" "git tag -n5 -n-1 evergreen--v9.9.9" \
+           "git tag --format x evergreen--v9.9.9" "git tag --sort refname evergreen--v9.9.9" \
+           "git tag --format --contains evergreen--v9.9.9"; do
+  has "$(guard_cmd "$cmd")" "no winnow certification record" \
+    "release gate: the creating form $cmd is gated"
+done
 empty "$(guard_cmd "git commit -m 'notes on evergreen--v9.9.9'")" \
   "release gate: quoted mention in a commit message is not a tag creation"
 release_subject="$(git -C "$TMP" rev-parse HEAD)"

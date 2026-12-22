@@ -239,7 +239,7 @@ changed_file="$(mktemp 2>/dev/null)" || \
 if ! python3 "$BOUNDED_PY" \
   --timeout-seconds "$GIT_TIMEOUT_SECONDS" --max-output-bytes "$GIT_MAX_OUTPUT_BYTES" \
   --clean-env -- git --no-replace-objects -C "$REPO_ROOT" \
-  diff --name-only --no-renames -z "$BASE_SHA" "$HEAD_SHA" >"$changed_file" 2>/dev/null; then
+  diff --name-only --no-renames --ignore-submodules=none -z "$BASE_SHA" "$HEAD_SHA" >"$changed_file" 2>/dev/null; then
   rm -f "$changed_file" 2>/dev/null || true
   finish_inconclusive "Git change detection failed."
 fi

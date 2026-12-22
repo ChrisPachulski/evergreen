@@ -750,6 +750,23 @@ not_contains "$SUMMARY_FILE" "No code-with-docs changes" "code renamed to a doc 
 contains "$PROMPT_FILE" 'demo --workers 4' "code renamed to a doc name lost the claim on its removed flag"
 pass "code renamed to a doc name is still reviewed"
 
+make_repo ignored-submodule
+printf '[submodule "vendor"]\n\tpath = vendor\n\turl = ./vendor\n\tignore = all\n' > "$REPO/.gitmodules"
+git -C "$REPO" add .gitmodules
+git -C "$REPO" update-index --add --cacheinfo "160000,$BASE_SHA,vendor"
+git -C "$REPO" commit -qm submodule
+old_pointer="$BASE_SHA"
+BASE_SHA="$(git -C "$REPO" rev-parse HEAD)"
+git -C "$REPO" update-index --cacheinfo "160000,$HEAD_SHA,vendor"
+git -C "$REPO" commit -qm bump
+HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
+[ -z "$(git -C "$REPO" diff --name-only "$BASE_SHA" "$HEAD_SHA")" ] || fail "fixture does not hide the submodule"
+run_driver ignored-submodule "$(clean_result)"
+[ "$STATUS" -eq 0 ] || fail "a pointer change in an ignored submodule should be reviewed (got $STATUS)"
+not_contains "$SUMMARY_FILE" "No code-with-docs changes" "an ignored submodule's pointer change skipped the review"
+contains "$PROMPT_FILE" "Subproject commit $old_pointer" "an ignored submodule's pointer hunk is missing"
+pass "an ignored submodule's pointer change is still reviewed"
+
 make_repo version-timeout
 TEST_CLAUDE_BEHAVIOR=hang-version TEST_CLI_TIMEOUT_SECONDS=0.1 \
   run_driver version-timeout '' true

@@ -553,6 +553,35 @@ class ChangeManifestTests(unittest.TestCase):
         )
         self.assertEqual(self.assert_removal_is_visible(manifest)["status"], "D")
 
+    def test_a_submodule_ignore_added_by_the_head_cannot_hide_its_pointer(self):
+        # A gitlink entry needs no clone, so this runs without a local submodule transport.
+        old, new = "1" * 40, "2" * 40
+        module = '[submodule "vendor"]\n\tpath = vendor\n\turl = ./vendor\n'
+        self.write(".gitmodules", module)
+        self.git("add", ".gitmodules")
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{old},vendor")
+        self.git("commit", "-qm", "base")
+        base = self.git("rev-parse", "HEAD")
+        self.write(".gitmodules", module + "\tignore = all\n")
+        self.git("add", ".gitmodules")
+        self.git("update-index", "--cacheinfo", f"160000,{new},vendor")
+        self.git("commit", "-qm", "attack")
+        head = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("diff", "--name-only", base, head), ".gitmodules")
+
+        manifest = change_manifest.build_manifest(self.repo, base, head)
+
+        self.assertEqual(
+            [(file["status"], file["path"]) for file in manifest["files"]],
+            [("M", ".gitmodules"), ("M", "vendor")],
+        )
+        self.assertEqual(
+            manifest["files"][1]["hunks"],
+            [f"@@ -1 +1 @@\n-Subproject commit {old}\n+Subproject commit {new}\n"],
+        )
+        self.assertEqual(manifest["errors"], [])
+        self.assertFalse(manifest["truncated"])
+
     def test_a_failed_binary_check_is_a_manifest_error_naming_the_path(self):
         base = self.commit_cli_base()
         self.write_bytes("src/cli.js", CLI_HEAD.encode("utf-8") + b"// \0\n")
