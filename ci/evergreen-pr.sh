@@ -79,7 +79,9 @@ finish_fallback() {
 }
 
 post_comment() {
-  local markdown="$1" marker='<!-- evergreen-report -->' pr repo bot_login existing tmp comments
+  local markdown="$1" marker='<!-- evergreen-report -->' pr repo login existing tmp comments
+  local login_pattern='^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$' body_limit=60000
+  local short_note="This report was shortened to fit GitHub's comment limit; the full report is in the workflow run's step summary."
   [ "$POST_COMMENT" = "false" ] && return 0
   [ -n "${GITHUB_BASE_REF:-}" ] || return 0
   command -v gh >/dev/null 2>&1 || return 0
@@ -87,8 +89,14 @@ post_comment() {
   pr="${pr%%/*}"
   repo="${GITHUB_REPOSITORY:-}"
   [ -n "$pr" ] && [ -n "$repo" ] || return 0
-  bot_login="$(run_gh api user --jq '.login' 2>/dev/null)"
-  if [ $? -ne 0 ] || [ -z "$bot_login" ]; then
+  # The default workflow token may not call REST /user (HTTP 403), but GraphQL names its viewer.
+  login="$(run_gh api graphql -f query='query{viewer{login}}' --jq '.data.viewer.login' 2>/dev/null)" \
+    || login=""
+  if [ -z "$login" ]; then
+    login="$(run_gh api user --jq '.login' 2>/dev/null)" || login=""
+  fi
+  # The login is interpolated into a jq filter below, so only GitHub's own login shape may pass.
+  if ! [[ "$login" =~ $login_pattern ]]; then
     echo "evergreen: comment ownership lookup failed; no comment was created (non-fatal)." >&2
     return 0
   fi
@@ -98,6 +106,36 @@ post_comment() {
     return 0
   }
   printf '%s\n' "$markdown" > "$tmp"
+  # GitHub rejects bodies over 65,536 characters. Cut a longer report at a line boundary, close a
+  # code fence the cut left open, and end with the note (after a blank line, so it leaves a table).
+  if ! python3 -I -c '
+import re, sys
+path, limit, note = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+with open(path, encoding="utf-8", errors="surrogateescape", newline="") as source:
+    text = source.read()
+if len(text) > limit:
+    kept, size, fence = [], 0, ""
+    for line in text.split("\n"):
+        size += len(line) + 1
+        if size > limit:
+            break
+        kept.append(line)
+        match = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if match is None:
+            continue
+        run, rest = match.groups()
+        if not fence:
+            fence = run if run[0] == "~" or "`" not in rest else ""
+        elif run.startswith(fence) and not rest.strip():
+            fence = ""
+    kept.extend([fence] if fence else [])
+    with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as target:
+        target.write("\n".join([*kept, "", note, ""]))
+' "$tmp" "$body_limit" "$short_note" 2>/dev/null; then
+    echo "evergreen: comment size check failed; no comment was created (non-fatal)." >&2
+    rm -f "$tmp" 2>/dev/null || true
+    return 0
+  fi
   existing=""
   comments="$(mktemp 2>/dev/null)" || {
     echo "evergreen: secure comment-list temporary file creation failed (non-fatal)." >&2
@@ -105,7 +143,7 @@ post_comment() {
     return 0
   }
   if ! run_gh api --paginate "repos/$repo/issues/$pr/comments" --jq \
-    ".[] | select(.user.type == \"Bot\" and .user.login == \"$bot_login\" and \
+    ".[] | select(.user.login == \"$login\" and \
     (.body | startswith(\"$marker\"))) | .id" >"$comments" 2>/dev/null; then
     echo "evergreen: comment ownership lookup failed; no comment was created (non-fatal)." >&2
     rm -f "$tmp" "$comments" 2>/dev/null || true
