@@ -409,20 +409,19 @@ provided = subprocess.run(
 )
 provider_payload = json.loads(provided.stdout)
 assert provider_payload["warnings"] == []
-# The live tree may add later docs that name fixture symbols; pin the ranked head only.
-# eval/fixture-r mirrors the Python fixture's symbol names, so it ranks alongside it.
-python_candidates = [
-    item for item in provider_payload["candidates"]
-    if not item["path"].startswith("eval/fixture-r/")
-]
-assert [item["path"] for item in python_candidates][:6] == [
+# The live tree may add later docs that name fixture symbols, at any rank (eval/fixture-r
+# mirrors the Python fixture's symbol names and ranks alongside it); pin the relative order
+# of the known set, never absolute positions.
+expected_order = [
     "eval/fixture/docs/usage.md",
     "eval/fixture/README.md",
     "eval/seed/README.md",
     "examples/provider-boundary.md", "README.md",
     "eval/fixture/config.py",
 ]
-config_candidate = python_candidates[5]
+ranked = [item["path"] for item in provider_payload["candidates"]]
+assert [path for path in ranked if path in expected_order] == expected_order
+config_candidate = provider_payload["candidates"][ranked.index("eval/fixture/config.py")]
 assert len(config_candidate["reasons"]) == 3
 assert any("changed path" in reason for reason in config_candidate["reasons"])
 
