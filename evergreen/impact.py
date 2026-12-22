@@ -154,21 +154,31 @@ DECLARATION_RE = re.compile(
 # Swift writes access and other modifiers in any order (`static public func`), and narrows a setter
 # alone with `private(set)`, so Swift gets its own pattern; _declares_public picks the access word
 # out of the run. `class` is a modifier only when a member keyword ends the run, and a reserved word
-# is never a name: `class func + (...)` would otherwise fall back to a class called func.
+# is never a name: `class func + (...)` would otherwise fall back to a class called func. Backticks
+# make any word a name (`func `repeat`()`), so there the reserved words are not refused. The other
+# modifiers are legal names (`func open()`, `let package`), so one is refused only where another word
+# follows it, which makes it a modifier: `class final subscript(...)` names nothing. Attributes
+# on the declaration's own line are skipped outside the modifier group, so an argument never reads as
+# an access word. ponytail: an attribute argument nested deeper than `@A(b(c))` hides its declaration.
+SWIFT_ATTRIBUTES = (
+    rb"(?:@[A-Za-z_][A-Za-z0-9_.]*(?:\((?:[^()\r\n]|\([^()\r\n]*\))*\))?[ \t]+)*"
+)
 SWIFT_MODIFIERS = (
-    rb"(?:public|open|internal|private|fileprivate)(?:\(set\))?"
+    rb"(?:public|open|package|internal|private|fileprivate)(?:\(set\))?"
     rb"|final|static|override|mutating|nonmutating|borrowing|consuming|indirect|lazy|weak"
     rb"|unowned(?:\((?:safe|unsafe)\))?|nonisolated(?:\(unsafe\))?|dynamic|optional|distributed|async"
 )
 SWIFT_DECLARATION_RE = re.compile(
-    rb"(?m)^([ \t]*)((?:(?:" + SWIFT_MODIFIERS +
+    rb"(?m)^([ \t]*)" + SWIFT_ATTRIBUTES + rb"((?:(?:" + SWIFT_MODIFIERS +
     rb"|class(?=[ \t]+(?:(?:" + SWIFT_MODIFIERS + rb")[ \t]+)*(?:func|var|let)[ \t]))[ \t]+)*)"
     rb"(class|struct|enum|protocol|actor|func|let|var)[ \t]+()"
-    rb"(?!(?:class|struct|enum|protocol|extension|func|let|var|init|subscript|typealias|operator"
-    rb"|import|case|static|public|internal|private|fileprivate)(?![A-Za-z0-9_]))"
+    rb"(?:(?!(?:class|struct|enum|protocol|extension|func|let|var|init|subscript|typealias|operator"
+    rb"|import|case|static|public|internal|private|fileprivate)(?![A-Za-z0-9_])"
+    rb"|(?:" + SWIFT_MODIFIERS + rb")[ \t]+[A-Za-z_])"
+    rb"|`(?=[A-Za-z_][A-Za-z0-9_]*`))"
     rb"([A-Za-z_][A-Za-z0-9_]*)"
 )
-SWIFT_ACCESS_MARKERS = frozenset((b"public", b"open", b"internal"))
+SWIFT_ACCESS_MARKERS = frozenset((b"public", b"open", b"package", b"internal"))
 # TypeScript/JavaScript class and interface members carry no declaration keyword; a name
 # followed by `(` at member indentation is the only lexical signal available. Reachability is
 # still gated below on the enclosing scope being a public type, so call statements inside

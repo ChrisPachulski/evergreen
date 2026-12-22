@@ -1351,6 +1351,64 @@ class DeclarationScanTests(unittest.TestCase):
             (b"class open {\n}\nlet actor = 1\n", [("class", "open"), ("let", "actor")]),
         ])
 
+    def test_swift_modifier_before_a_subscript_is_not_a_class_name(self):
+        modifiers = (
+            "public", "open", "package", "internal", "private", "fileprivate", "package(set)",
+            "final", "static", "override", "mutating", "nonmutating", "borrowing", "consuming",
+            "indirect", "lazy", "weak", "unowned", "unowned(safe)", "nonisolated",
+            "nonisolated(unsafe)", "dynamic", "optional", "distributed", "async",
+        )
+        self.assert_declares(".swift", [
+            *((f"class {word} subscript(index: Int) -> Int {{ index }}\n".encode(), [])
+              for word in modifiers),
+            (b"class final override subscript(index: Int) -> Int { index }\n", []),
+            (b"class `final` {\n}\n", [("class", "final")]),
+            # With no word after it, a contextual modifier is the name.
+            (b"public func open() {}\nvar optional: Int = 1\n", [("func", "open"), ("var", "optional")]),
+        ])
+
+    def test_swift_package_is_an_access_level(self):
+        self.assert_declares(".swift", [
+            (b"package func helper() {}\n", [("func", "helper")]),
+            (b"package struct Shared {\n    package let _id = 1\n    private let key = 1\n}\n",
+             [("struct", "Shared"), ("let", "_id")]),
+            (b"static package func make() {}\n", [("func", "make")]),
+            (b"class package func build() {}\n", [("func", "build")]),
+            (b"public package(set) var count = 0\n", [("var", "count")]),
+            # A setter restriction says nothing about the getter.
+            (b"package(set) var _count = 0\n", []),
+            (b"private package(set) var count = 0\n", []),
+            # The word is contextual, so it stays a legal name.
+            (b"let package = Package(name: 1)\n", [("let", "package")]),
+        ])
+
+    def test_swift_attributes_on_the_declaration_line_are_skipped(self):
+        self.assert_declares(".swift", [
+            (b"@MainActor public final class Screen {\n    @objc public func refresh() {\n"
+             b"        @Clamped var local = 1\n    }\n}\n",
+             [("class", "Screen"), ("func", "refresh")]),
+            (b"@available(iOS 17, *) public struct Gate {}\n", [("struct", "Gate")]),
+            (b"@available(iOS 17, *) @MainActor struct Pair {}\n", [("struct", "Pair")]),
+            (b'@Option(help: Help("a )"), min(1)) var size = 1\n', [("var", "size")]),
+            (b"@SwiftUI.State var shown = 1\n", [("var", "shown")]),
+            (b"@objc\npublic func after() {}\n", [("func", "after")]),
+            # An attribute publishes nothing, and its argument is not an access word.
+            (b"@objc private func hidden() {}\n@State fileprivate var hidden = 1\n", []),
+            (b"@objc func _hidden() {}\n@Scope( public ) func _hidden() {}\n", []),
+            (b"@Scope( private ) func shown() {}\n", [("func", "shown")]),
+            (b"@MainActor private class Vault {\n    public func leak() {}\n}\n", []),
+        ])
+
+    def test_swift_backticks_make_a_reserved_word_a_name(self):
+        self.assert_declares(".swift", [
+            (b"public func `repeat`() {}\n", [("func", "repeat")]),
+            (b"enum `class` {\n    static let `default` = 1\n}\n",
+             [("enum", "class"), ("let", "default")]),
+            (b"private func `repeat`() {}\nfunc `_hidden`() {}\n", []),
+            # Without a closing backtick, or without any, a reserved word is still refused.
+            (b"func `class\nclass func + (lhs: A, rhs: A) -> A { lhs }\n", []),
+        ])
+
     def test_script_locals_inside_an_iife_or_a_callback_are_not_public(self):
         iife = (
             b"class Widget {\n"
