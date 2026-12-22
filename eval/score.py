@@ -37,7 +37,7 @@ so an older transcript still scores on the fixture exam — but a run that emits
 only flags has no claim census and fails goals 1, 2 and 5, which is the point.
 
 What each goal gate does and does not prove:
-  goal 1  a claims row states N and the command that produced it. Presence and
+  goal 1  a claims row states N, a JSON integer, and the command that produced it. Presence and
           shape are checked; that the command really returns N is not re-run.
   goal 2  verdict rows == N. Counted exactly.
   goal 3  every certified row carries a code `path:line` that is not a doc path.
@@ -67,8 +67,10 @@ DOC_SUFFIXES = (".md", ".markdown", ".rst", ".txt", ".adoc")
 COMMAND_RE = re.compile(r"\b(grep|rg|git\s+grep|ag|ack|awk|sed|find)\b")
 # Prose fallback for goal 1, for a run that reports the census in words:
 #   "N = 18 documented claims" / "18 claims in scope"
+# The whole number token is read, so "19.9 claims" is a bad count, never 19 or 9.
+NUMBER = r"\d+(?:\.\d+)*(?:e[+-]?\d+)?"
 PROSE_N_RE = re.compile(
-    r"(?:\bN\s*=\s*(\d+)\b[^\n]{0,40}claims|\b(\d+)\s+(?:documented\s+)?claims\b"
+    rf"(?:\bN\s*=\s*({NUMBER})\b[^\n]{{0,40}}claims|\b({NUMBER})\s+(?:documented\s+)?claims\b"
     r"[^\n]{0,20}(?:in scope|enumerated|found))", re.I)
 
 
@@ -81,7 +83,7 @@ def load_output(text):
             continue
         try:
             obj = json.loads(line)
-        except json.JSONDecodeError:
+        except ValueError:  # malformed JSON, or an integer too long to parse
             continue
         if not isinstance(obj, dict):
             continue
@@ -140,7 +142,8 @@ def prose_census(text):
     m = PROSE_N_RE.search(text)
     if not m:
         return None
-    n = int(m.group(1) or m.group(2))
+    token = m.group(1) or m.group(2)
+    n = int(token) if re.fullmatch(r"\d{1,18}", token) else token
     tail = text[m.end():m.end() + 400]
     head = text[max(0, m.start() - 400):m.start()]
     cmd = next((line.strip() for line in (tail + "\n" + head).splitlines()
@@ -174,15 +177,17 @@ def grade_judge(judge_rows):
             "why": "ok" if ok else f"judge reports docs={docs!r}; at least one doc must be judged"}
 
 
+def as_int(value):
+    """Only a JSON integer is a count: a bool, float, string, or null is not."""
+    return value if type(value) is int else None
+
+
 def grade_goals(text, claims_rows, verdicts, judge_rows):
     """The five transcript-checkable winnow hard goals. -> (rows, all_ok)."""
     census = claims_rows[0] if claims_rows else prose_census(text)
-    n = None
-    if census is not None:
-        try:
-            n = int(census.get("n"))
-        except (TypeError, ValueError):
-            n = None
+    n = as_int((census or {}).get("n"))
+    n_why = ("ok" if n is not None else "no claim census" if census is None else
+             f"census n is {census.get('n')!r}, not an integer")
     command = str((census or {}).get("command", "")).strip()
 
     goal1 = (n is not None and n > 0 and bool(COMMAND_RE.search(command))
@@ -191,6 +196,8 @@ def grade_goals(text, claims_rows, verdicts, judge_rows):
                  "no claim census (a claims row, or 'N = <int> claims' with its command)"
                  if census is None else
                  "more than one claims row" if len(claims_rows) > 1 else
+                 n_why if n is None else
+                 f"census n is {n}, not positive" if n <= 0 else
                  f"census command is not a countable command: {command!r}")
 
     by_status = {s: [v for v in verdicts if str(v.get("status")) == s]
@@ -207,12 +214,12 @@ def grade_goals(text, claims_rows, verdicts, judge_rows):
         "goal 1 — claim census with its command": {
             "pass": goal1, "n": n, "command": command, "why": goal1_why},
         "goal 2 — one verdict row per claim": {
-            "pass": goal2, "rows": len(verdicts), "n": n},
+            "pass": goal2, "rows": len(verdicts), "n": n, "n_why": n_why},
         "goal 3 — every certified row cites code": {
             "pass": goal3, "certified": len(by_status["certified"]),
             "uncited": [v.get("claim") for v in uncited]},
         "goal 5 — the three counts sum to N": {
-            "pass": goal5, "n": n, "certified": len(by_status["certified"]),
+            "pass": goal5, "n": n, "n_why": n_why, "certified": len(by_status["certified"]),
             "drift": len(by_status["drift"]),
             "unverified": len(by_status["unverified"]),
             "unknown_status": [str(v.get("status")) for v in unknown]},
@@ -388,6 +395,20 @@ def selftest(manifest_path):
         rows[0]["n"] = int(rows[0]["n"]) + 1
         return rows
     mutate("goal 2 — rows do not equal N", wrong_n)
+
+    def census_n(value):
+        def fn(rows):
+            rows[0]["n"] = value
+            return rows
+        return fn
+    n = base_rows[0]["n"]
+    for value in (n + 0.9, float(n), str(n), True, None, float("inf"), float("nan")):
+        mutate(f"goals 1, 2, 5 — census n given as {value!r}", census_n(value))
+    for stated in (f"N = {n}.9 documented claims in scope", f"{n}.9 claims in scope",
+                   f"N = {n}e400 claims", f"N = {'9' * 5000} claims"):
+        cases.append((f"goals 1, 2, 5 — a prose census of {stated[:40]!r}",
+                      [r for r in base_rows if r["type"] != "claims"],
+                      f"{stated}\n    {base_rows[0]['command']}\n", False, 0, None))
 
     def uncited_certified(rows):
         for r in rows:

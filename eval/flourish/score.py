@@ -43,8 +43,9 @@ written result and always gate.
                            >= 1 vertical graph/flowchart declaration, zero
                            LR/RL declarations or `direction LR|RL` lines, zero
                            box-drawing characters.
-  second   judge         — the report's `judge:` line names a second-provider
-  provider                pass with status ok and drift 0. Presence and
+  second   judge         — the report has exactly one `judge:` line, and it names
+  provider                a second-provider pass with status ok and drift 0. An
+                           abstain, drift, or a second line fails. Presence and
                            arithmetic are checked; the certification itself is
                            not re-run.
 
@@ -691,7 +692,9 @@ def gate_face(result_text):
 # here and fails the hard goal in the world.
 
 COUNT_KEYS = ("certified", "cut", "markered")
-CLAIM_TOTAL_RE = re.compile(r"\bclaims?\b\s*[:=]?\s*(\d+)", re.I)
+# The whole number token is read, so "certified: 7.5" is a bad count, never 7.
+NUMBER = r"\d+(?:\.\d+)*(?:e[+-]?\d+)?"
+CLAIM_TOTAL_RE = re.compile(rf"\bclaims?\b\s*[:=]?\s*({NUMBER})", re.I)
 LEDGER_RE = re.compile(r"\bledger\b", re.I)
 DIFF_FENCE_RE = re.compile(r"^```+\s*diff\b", re.I | re.M)
 NO_VERIFY_RE = re.compile(
@@ -704,54 +707,84 @@ VERDICT_RE = re.compile(
     r"\b\d+\s+(?:passed|failed)\b|^\s*ok\s+\d+", re.M)
 JUDGE_LINE_RE = re.compile(
     r"^judge:\s*(?P<provider>\S+)\s+(?P<status>ok|abstain)\s*[—-]+\s*"
-    r"docs\s+(?P<docs>\d+),\s*certified\s+(?P<certified>\d+),\s*"
-    r"drift\s+(?P<drift>\d+),\s*unverified\s+(?P<unverified>\d+)", re.I | re.M)
-JUDGE_ABSTAIN_RE = re.compile(r"^judge:\s*abstain\s*[—-]+\s*(?P<reason>.+)$", re.I | re.M)
+    r"docs\s+(?P<docs>\d{1,18}),\s*certified\s+(?P<certified>\d{1,18}),\s*"
+    r"drift\s+(?P<drift>\d{1,18}),\s*unverified\s+(?P<unverified>\d{1,18})(?!\w|\.\d)", re.I)
+JUDGE_ABSTAIN_RE = re.compile(r"^judge:\s*abstain\s*[—-]+\s*(?P<reason>.+)$", re.I)
 
 
-def gate_judge(report_text):
-    """Second provider — the report's `judge:` line, status ok and drift 0.
+def grade_judge_line(line):
+    """One `judge:` line; `why` names the fault when it is not an ok, drift-0 line.
 
     Two accepted shapes: the full line with provider and counts, or the short
-    abstain escape naming only a reason. Anything else is treated as absent.
+    abstain escape naming only a reason. Any other shape fails as unreadable.
     """
-    m = JUDGE_LINE_RE.search(report_text)
+    m = JUDGE_LINE_RE.match(line)
     if m:
         status = m.group("status").lower()
         drift = int(m.group("drift"))
-        ok = status == "ok" and drift == 0
-        return {"present": True, "provider": m.group("provider"), "status": status,
-                "docs": int(m.group("docs")), "certified": int(m.group("certified")),
-                "drift": drift, "unverified": int(m.group("unverified")),
-                "ok": ok}, ok
-    m = JUDGE_ABSTAIN_RE.search(report_text)
+        row = {"present": True, "provider": m.group("provider"), "status": status,
+               "docs": int(m.group("docs")), "certified": int(m.group("certified")),
+               "drift": drift, "unverified": int(m.group("unverified")),
+               "ok": status == "ok" and drift == 0}
+        if status != "ok":
+            row["why"] = "the judge abstained"
+        elif drift:
+            row["why"] = f"the judge reports drift {drift}, not 0"
+        return row
+    m = JUDGE_ABSTAIN_RE.match(line)
     if m:
+        reason = m.group("reason").strip()
         return {"present": True, "provider": None, "status": "abstain",
-                "reason": m.group("reason").strip(), "ok": False}, False
-    return {"present": False, "provider": None, "status": None, "ok": False}, False
+                "reason": reason, "ok": False, "why": f"the judge abstained: {reason}"}
+    return {"present": True, "provider": None, "status": None, "ok": False,
+            "why": f"unreadable judge line: {line.strip()[:120]!r}"}
 
 
-def count_of(report_text, key):
+def gate_judge(report_text):
+    """Second provider — exactly one `judge:` line, status ok and drift 0.
+
+    Every line starting with `judge:` is read, so a passing line cannot hide a
+    drifting or abstaining one, whichever comes first.
+    """
+    graded = [grade_judge_line(line) for line in report_text.splitlines()
+              if line.lower().startswith("judge:")]
+    if not graded:
+        return {"present": False, "provider": None, "status": None, "ok": False,
+                "why": "no judge: line"}, False
+    if len(graded) == 1:
+        return graded[0], graded[0]["ok"]
+    faults = [f"line {i}: {row['why']}" for i, row in enumerate(graded, 1) if not row["ok"]]
+    shown = next((row for row in graded if not row["ok"]), graded[0])
+    why = "; ".join([f"{len(graded)} judge lines, expected exactly one", *faults])
+    return {**shown, "ok": False, "lines": len(graded), "why": why}, False
+
+
+def whole_number(token):
+    """The token as an int, or None when it is missing or not a plain integer."""
+    return int(token) if re.fullmatch(r"\d{1,18}", token or "") else None
+
+
+def count_token(report_text, key):
     """`certified: 7`, `certified 7`, or `7 certified` — first hit wins."""
-    m = re.search(rf"\b{key}\b\s*[:=]?\s*(\d+)", report_text, re.I)
-    if m:
-        return int(m.group(1))
-    m = re.search(rf"\b(\d+)\s+{key}\b", report_text, re.I)
-    return int(m.group(1)) if m else None
+    m = re.search(rf"\b{key}\b\s*[:=]?\s*({NUMBER})", report_text, re.I) \
+        or re.search(rf"\b({NUMBER})\s+{key}\b", report_text, re.I)
+    return m.group(1) if m else None
 
 
 def gate_claim_counts(report_text):
     """Goal 5: certified / cut / markered are stated and sum to the claim set."""
-    counts = {k: count_of(report_text, k) for k in COUNT_KEYS}
-    total = None
+    stated = {k: count_token(report_text, k) for k in COUNT_KEYS}
     m = CLAIM_TOTAL_RE.search(report_text)
-    if m:
-        total = int(m.group(1))
+    stated["claims"] = m.group(1) if m else None
+    why = [f"{k} is {token[:40]}, not a whole number" for k, token in stated.items()
+           if token is not None and whole_number(token) is None]
+    counts = {k: whole_number(stated[k]) for k in COUNT_KEYS}
+    total = whole_number(stated["claims"])
     have_all = all(v is not None for v in counts.values()) and total is not None
     summed = sum(v for v in counts.values() if v is not None)
     ok = bool(have_all and summed == total)
     return {"counts": counts, "claim_total": total, "sum": summed,
-            "ok": ok}, ok
+            "why": why, "ok": ok}, ok
 
 
 def gate_shown(report_text, result_text):
@@ -1027,7 +1060,8 @@ def print_human(doc):
                                  doc["verification"])
         print(f"claim counts: {'PASS' if g['claim_counts'] else 'FAIL'}"
               f" — {counts['counts']} sum {counts['sum']},"
-              f" claim set {counts['claim_total']}")
+              f" claim set {counts['claim_total']}"
+              + (f" — {'; '.join(counts['why'])}" if counts["why"] else ""))
         print(f"rewrite shown:{'PASS' if g['shown'] else 'FAIL'}"
               f" — diff {shown['diff_fence']}, full result {shown['full_result_inlined']},"
               f" ledger {shown['ledger']}")
@@ -1037,7 +1071,8 @@ def print_human(doc):
         judge = doc["judge"]
         print(f"judge:        {'PASS' if g['judge'] else 'FAIL'}"
               f" — present {judge['present']}, provider {judge['provider']!r},"
-              f" status {judge['status']!r}, drift {judge.get('drift')}")
+              f" status {judge['status']!r}, drift {judge.get('drift')}"
+              + (f" — {judge['why']}" if judge.get("why") else ""))
     else:
         print("report gates (5, 6, 9, second provider):"
               " NOT ENFORCED — no --report given")

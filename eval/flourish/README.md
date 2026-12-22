@@ -59,13 +59,13 @@ golden with a sibling `<name>.report.md` is graded with them on — `good.report
 | 2 — name every cut | enforced | via `--cuts`: a row needs a reason of >= 10 characters that is not "trimmed for length" or a synonym. |
 | 3 — never delete sole-copy material | enforced | `only_home` sections accept only a kept section, a `<details>`, or a linked in-fixture file; a declared cut cannot save them. |
 | 4 — keep the face | enforced | hero and tagline are both mandatory, inside a wider 4-of-5 overlay (badges, prose opener, earned visual). |
-| 5 — certified / cut / markered counts | enforced with `--report` | the three counts are stated and sum to the stated claim total. Arithmetic only — the scorer cannot tell whether the counts are honest. |
+| 5 — certified / cut / markered counts | enforced with `--report` | the three counts are stated as whole numbers and sum to the stated claim total. Arithmetic only — the scorer cannot tell whether the counts are honest. |
 | 6 — show the rewrite | enforced with `--report` | the report holds a ```diff fence (or the full result inlined) **and** a line naming a ledger. Presence only. |
 | 7 — quick start within 400 words | enforced | the goal's own awk count, in Python. A result with no Install/Quick start/Getting started/Usage heading is exempt as a pure explainer. |
 | 8 — open page <= 2,500 words | enforced | the goal's own snippet: `<details>` blocks stripped, then a word count. |
 | 9 — run the repository's own checks | enforced with `--report` | a re-runnable command line and a verdict line after it, or the stated "declares no verification entry point" escape. **Presence only**: a report that prints a `GREEN` it never earned passes here and fails the hard goal in the world. |
 | 10 — one vertical mermaid diagram | enforced | the goal's four greps, exactly: a ```mermaid fence, a `graph`/`flowchart` TD/TB/BT declaration, zero LR/RL declarations or `direction LR|RL` lines, zero box-drawing characters. |
-| second provider | enforced with `--report` | the report's `judge: <provider> <ok\|abstain> — docs K, certified N, drift D, unverified U` line (or the short `judge: abstain — <reason>` escape) names status `ok` and drift 0. A missing line, an abstain, or drift > 0 fails. |
+| second provider | enforced with `--report` | the report's `judge: <provider> <ok\|abstain> — docs K, certified N, drift D, unverified U` line (or the short `judge: abstain — <reason>` escape) names status `ok` and drift 0. Every line starting with `judge:` is read and exactly one is allowed: a missing or unreadable line, an abstain, drift > 0, or a second line fails. |
 | voice | advisory | reported (kept / flattened / absent) and never gates, so `flattened.md` still exits 0. |
 
 The `good` and `flattened` goldens carry a vertical mermaid diagram where their ASCII pipeline art

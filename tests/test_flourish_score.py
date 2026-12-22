@@ -713,6 +713,61 @@ class FlourishReportGateTests(unittest.TestCase):
         assert doc["gates"]["judge"] is False
         assert doc["judge"]["present"] is False
 
+    def judged(self, fixture, *lines):
+        """(exit code, judge gate, judge detail) for a report carrying these judge lines."""
+        ok_line = "judge: codex ok — docs 1, certified 1, drift 0, unverified 0"
+        assert ok_line in REPORT
+        code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                                  report=REPORT.replace(ok_line, "\n".join(lines)))
+        return code, doc["gates"]["judge"], doc["judge"]
+
+    def test_goal_second_provider_reads_every_judge_line(self):
+        ok = "judge: codex ok — docs 1, certified 1, drift 0, unverified 0"
+        drift = "judge: codex ok — docs 1, certified 0, drift 3, unverified 0"
+        abstain = "judge: abstain — codex unavailable"
+        cases = [((ok, drift), "drift 3"), ((drift, ok), "drift 3"),
+                 ((ok, abstain), "codex unavailable"), ((abstain, ok), "codex unavailable"),
+                 ((ok, "judge: pending"), "judge: pending"), ((ok, ok), "2 judge lines")]
+        fixture = make_fixture(self.tmp_path)
+        for lines, named in cases:
+            with self.subTest(lines=lines):
+                code, gate, judge = self.judged(fixture, *lines)
+                assert code == 2
+                assert gate is False
+                assert judge["lines"] == 2
+                assert "expected exactly one" in judge["why"]
+                assert named in judge["why"]
+
+    def test_goal_second_provider_names_the_fault_on_a_single_line(self):
+        cases = [("judge: codex abstain — docs 0, certified 0, drift 0, unverified 0", "abstained"),
+                 ("judge: codex ok — docs 1, certified 0, drift 3, unverified 0", "drift 3"),
+                 ("judge: codex ok — docs 1, certified 1, drift 0.9, unverified 0", "unreadable"),
+                 ("judge: codex ok — docs 1, certified 1, drift 0, unverified 0.9", "unreadable"),
+                 (f"judge: codex ok — docs {'9' * 5000}, certified 1, drift 0, unverified 0",
+                  "unreadable")]
+        fixture = make_fixture(self.tmp_path)
+        for line, named in cases:
+            with self.subTest(line=line[:80]):
+                code, gate, judge = self.judged(fixture, line)
+                assert code == 2
+                assert gate is False
+                assert named in judge["why"]
+
+    def test_goal5_a_count_that_is_not_a_whole_number_fails(self):
+        fixture = make_fixture(self.tmp_path)
+        cases = [("certified: 4,", "certified: 4.9,", "certified"),
+                 ("cut: 1,", "cut: 1e0,", "cut"),
+                 ("claims: 6 ", "claims: 6.5 ", "claims"),
+                 ("claims: 6 ", f"claims: {'6' * 5000} ", "claims")]
+        for old, new, key in cases:
+            with self.subTest(new=new[:40]):
+                assert old in REPORT
+                code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                                          report=REPORT.replace(old, new))
+                assert code == 2
+                assert doc["gates"]["claim_counts"] is False
+                assert any(why.startswith(f"{key} is ") for why in doc["claim_counts"]["why"])
+
     def test_goal5_counts_must_sum_to_the_claim_set(self):
         fixture = make_fixture(self.tmp_path)
         bad = REPORT.replace("certified: 4", "certified: 3")
