@@ -739,9 +739,16 @@ def gate_face(result_text):
 COUNT_KEYS = ("certified", "cut", "markered")
 # The whole number token is read, so "certified: 7.5" is a bad count, never 7.
 NUMBER = r"\d+(?:\.\d+)*(?:e[+-]?\d+)?"
-# "14 claims" states the total, whatever follows it; else the number after the word does.
-CLAIM_TOTAL_RE = re.compile(
-    rf"(?<![\w.])({NUMBER})[ \t]+claims?\b|\bclaims?\b[ \t]*[:=]?[ \t]*({NUMBER})", re.I)
+# "claims: 14" states the total; only a report without one is read for "14 claims".
+# A number a count key owns ("Cut 2 claims", "claims: 11 certified") is never the total. A
+# key with a value of its own owns no number before it: "claims=14 certified=11".
+COUNT_KEY = rf"\b(?:{'|'.join(COUNT_KEYS)})\b"
+CLAIM_TOTAL_RES = (
+    re.compile(rf"\bclaims?\b[ \t]*[:=]?[ \t]*(?P<total>{NUMBER})"
+               rf"(?P<owner>[ \t]+{COUNT_KEY}(?![ \t]*[:=]?[ \t]*\d))?", re.I),
+    re.compile(rf"(?P<owner>{COUNT_KEY}[ \t]*[:=]?[ \t]*)?"
+               rf"(?<![\w.])(?P<total>{NUMBER})[ \t]+claims?\b", re.I),
+)
 LEDGER_RE = re.compile(r"\bledger\b", re.I)
 DIFF_FENCE_RE = re.compile(r"^```+\s*diff\b", re.I | re.M)
 NO_VERIFY_RE = re.compile(
@@ -830,14 +837,19 @@ def count_token(report_text, key):
     return None
 
 
+def claim_total_token(report_text):
+    """The first number stated as the claim total that no count key owns."""
+    return next((m.group("total") for pattern in CLAIM_TOTAL_RES
+                 for m in pattern.finditer(report_text) if not m.group("owner")), None)
+
+
 def gate_claim_counts(report_text):
     """Goal 5: certified / cut / markered are stated and sum to the claim set."""
     # The judge line has a "certified N" of its own, which counts another provider's claims.
     own_text = "\n".join(line for line in report_text.splitlines()
                          if not line.strip().lower().startswith("judge:"))
     stated = {k: count_token(own_text, k) for k in COUNT_KEYS}
-    m = CLAIM_TOTAL_RE.search(own_text)
-    stated["claims"] = (m.group(1) or m.group(2)) if m else None
+    stated["claims"] = claim_total_token(own_text)
     why = [f"{k} is {token[:40]}, not a whole number" for k, token in stated.items()
            if token is not None and whole_number(token) is None]
     counts = {k: whole_number(stated[k]) for k in COUNT_KEYS}

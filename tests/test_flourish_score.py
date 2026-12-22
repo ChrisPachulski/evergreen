@@ -938,6 +938,28 @@ class FlourishReportGateTests(unittest.TestCase):
                 assert doc["claim_counts"]["claim_total"] == total
                 assert doc["gates"]["claim_counts"] is ok
 
+    def test_goal5_a_number_a_count_key_owns_is_not_the_total(self):
+        fixture = make_fixture(self.tmp_path)
+        stated = "claims: 6 — certified: 4, cut: 1, markered: 1"
+        cases = [("14 claims: 11 certified, 2 cut, 1 markered", 14, True),
+                 ("certified=11 cut=2 markered=1 claims=14", 14, True),
+                 ("claims=14 certified=11 cut=2 markered=1", 14, True),
+                 ("claims 14 certified 11 cut 2 markered 1", 14, True),
+                 ("Certified 11 claims, cut 2, markered 1. Claims: 14.", 14, True),
+                 ("Cut 2 claims the code does not back.\n\n"
+                  "claims: 14 -- 11 certified, 2 cut, 1 markered", 14, True),
+                 ("2 claims were cut because the code does not back them.\n\n"
+                  "claims: 14 — certified: 11, cut: 2, markered: 1", 14, True),
+                 ("certified=11 cut=2 markered=1 claims=15", 15, False),
+                 ("Certified 11 claims, cut 2, markered 1.", None, False)]
+        for line, total, ok in cases:
+            with self.subTest(line=line):
+                code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                                          report=REPORT.replace(stated, line))
+                assert doc["claim_counts"]["claim_total"] == total
+                assert doc["gates"]["claim_counts"] is ok
+                assert code == (0 if ok else 2)
+
     def test_goal5_the_claim_total_must_be_stated(self):
         fixture = make_fixture(self.tmp_path)
         untotalled = REPORT.replace("claims: 6 — certified: 4, cut: 1, markered: 1",
