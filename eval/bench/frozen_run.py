@@ -206,7 +206,9 @@ def load_peer_key(path, repo):
         if descriptor is not None:
             os.close(descriptor)
         raise ValueError("peer key file is unavailable") from error
-    if path == repo or repo in path.parents or resolved == repo or repo in resolved.parents:
+    # Same filesystem test as validate_locations: letter case must not hide the repository.
+    if any(item == repo or _same_directory(item, repo)
+           for item in (path, *path.parents, resolved, *resolved.parents)):
         os.close(descriptor)
         raise ValueError("peer key file must be outside the repository")
     def identity(value):

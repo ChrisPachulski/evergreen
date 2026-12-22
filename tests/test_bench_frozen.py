@@ -932,6 +932,25 @@ class FrozenRunMainTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside"):
                 frozen_run.load_peer_key(inside, repo)
 
+    def test_peer_key_inside_the_repository_is_refused_in_any_letter_case(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo = root / "repo"
+            (repo / "eval").mkdir(parents=True)
+            if not (root / "REPO").exists():
+                self.skipTest("case-sensitive volume: a different-case path is another directory")
+            for key in (repo / "peer.key", repo / "eval" / "peer.key"):
+                key.write_bytes(b"k" * 32)
+                key.chmod(0o600)
+            (root / "link").symlink_to(root / "REPO" / "eval", target_is_directory=True)
+            for key in (
+                root / "REPO" / "peer.key", root / "Repo" / "EVAL" / "peer.key",
+                root / "link" / "peer.key",
+            ):
+                with self.subTest(key=key.relative_to(root)), \
+                     self.assertRaisesRegex(ValueError, "outside"):
+                    frozen_run.load_peer_key(key, repo)
+
     def test_peer_key_path_swap_during_descriptor_read_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

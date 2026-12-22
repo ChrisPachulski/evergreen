@@ -102,6 +102,26 @@ class ReplayTests(unittest.TestCase):
                 self.assertEqual(row["got"]["final_status"], "abstain")
                 self.assertEqual(replay_rows([row], "v1", expect_stored=True), [row])
 
+    def test_v1_array_or_object_verdict_abstains_like_an_invalid_string(self):
+        for stage, reason in (
+            ("snap", "trial record is incomplete"),
+            ("prongs", "one or more prong responses are missing required fields"),
+            ("synthesis", "synthesis response is missing required fields"),
+        ):
+            for verdict in ("maybe", ["consistent"], {"is": "consistent"}):
+                row = self.row()
+                trail = row["got"]["stages"]
+                trail["blindspot"] = ok({"missed_angle": "edge"})
+                trail["synthesis"] = ok({"verdict": "consistent", "category": None, "why": "w"})
+                record = trail[stage][1] if stage == "prongs" else trail[stage]
+                record["value"]["verdict"] = verdict
+                with self.subTest(stage=stage, verdict=verdict):
+                    got = replay_rows([row], "v1")[0]["got"]
+                    self.assertEqual(
+                        (got["final_status"], got["final_verdict"], got["why"]),
+                        ("abstain", None, reason),
+                    )
+
     def replay_output(self, rows, *flags):
         from eval.bench import replay
 

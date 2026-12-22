@@ -24,7 +24,7 @@ def _prongs(stages):
         if not isinstance(record, dict) or record.get("status") != "ok":
             return None
         value = record.get("value")
-        if not isinstance(value, dict) or value.get("verdict") not in VERDICTS:
+        if not isinstance(value, dict) or not in_menu(value.get("verdict"), VERDICTS):
             return None
         values.append(value)
     return values
@@ -35,7 +35,7 @@ def _validated_v1(stages):
     challenge = _value(stages, "challenge")
     blindspot = _value(stages, "blindspot")
     prongs = _prongs(stages)
-    if (not snap or snap.get("verdict") not in VERDICTS or not challenge or
+    if (not snap or not in_menu(snap.get("verdict"), VERDICTS) or not challenge or
             type(challenge.get("cracks")) is not bool or not blindspot or
             "missed_angle" not in blindspot or prongs is None):
         return None
@@ -78,7 +78,7 @@ def resolve_v1(stages):
     source = snap
     if missed or len(set(votes)) != 1:
         source = _value(stages, "synthesis")
-        if not source or source.get("verdict") not in VERDICTS:
+        if not source or not in_menu(source.get("verdict"), VERDICTS):
             reason = _recorded_abstention_reason(stages)
             return _abstain(stages, reason or "synthesis response is missing required fields")
     verdict = source["verdict"]

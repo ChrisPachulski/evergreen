@@ -131,10 +131,11 @@ call is made, netted against attempts a resumed run already spent. Exhausting th
 an honest abstention; it can never manufacture a `consistent` result. Each completed row records
 exactly what it spent in `got.execution`: `strategy` (`"cascade-v1"`), `route` (`"clear"` or
 `"jury"`), `logical_calls`, `provider_attempts`, and both counts broken out by `attempts_by_tier`
-(`cheap`/`strong`) and `attempts_by_stage`. v3 artifacts checkpoint every completed row rather than
-every 25th, each checkpoint synchronously mirrored to the archive, so a crash never loses more than
-one row's worth of spent budget. The artifact filename carries a `-resolver-v3` suffix, alongside
-the existing `-resolver-v2` pattern.
+(`cheap`/`strong`) and `attempts_by_stage`. v3 artifacts checkpoint every row, in submission order,
+rather than every 25th, each checkpoint synchronously mirrored to the archive, so a crash loses at
+most the spend of the rows in flight: up to `--concurrency` rows (default 4), since a finished row
+waits for those submitted before it, and one row at `--concurrency 1`. The artifact filename
+carries a `-resolver-v3` suffix, alongside the existing `-resolver-v2` pattern.
 
 **The probe, and what it proves.** [`make_probe.py`](make_probe.py) freezes a 50-positive
 (`inconsistent`) / 50-control (`consistent`) probe from an already-bound development dataset:
