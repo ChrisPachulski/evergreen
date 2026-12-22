@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import tomllib
+import unicodedata
 from collections import Counter
 from types import SimpleNamespace
 
@@ -157,7 +158,7 @@ def resolve_judge_model() -> tuple[str | None, str]:
     try:
         with (Path(config_home) / "config.toml").open("rb") as config_file:
             config = tomllib.load(config_file)
-    except (OSError, tomllib.TOMLDecodeError):
+    except (OSError, ValueError, RecursionError):  # not TOML, not UTF-8, or nested too deep
         return None, effort
     model = config.get("model")
     return (model if isinstance(model, str) else None), effort
@@ -176,6 +177,43 @@ def referenced_paths(text: str) -> list[str]:
     return seen
 
 
+def _spelled_as_listed(repo: Path, candidate: str) -> bool:
+    """Whether `candidate` is the one spelling of its path that the repository itself uses.
+
+    A case-insensitive volume opens `LOCAL/notes.txt` for `local/notes.txt`, and every volume
+    opens `local//notes.txt`, but Git's ignore answer and the credential patterns are compared by
+    spelling, so any other spelling of a withheld file would pass both. Only the normalized form
+    whose every component its parent directory lists verbatim counts as naming the file.
+    """
+    if normalized_relative_path(candidate) is None:
+        return False
+    parent = Path(repo)
+    for part in candidate.split("/"):
+        try:
+            if part not in os.listdir(parent):
+                return False
+        except OSError:
+            return False
+        parent = parent / part
+    return True
+
+
+def judged_document(repo: Path, given: str) -> "tuple[str | None, bool]":
+    """The `--doc` path relative to `repo` (None outside it), and whether it is spelled as listed.
+
+    The relative path is what keeps the document from being packed as its own evidence, and it is
+    compared by spelling, so a document opened as `doc.md` or `docs//GUIDE.md` would slip past
+    it. The repository is found by identity rather than by name, for the same reason. `--doc` is
+    an ordinary path from the working directory, so `./`, `../` and absolute forms stay usable.
+    """
+    document = Path(given).expanduser().resolve()
+    base = next((parent for parent in document.parents if parent.samefile(repo)), None)
+    relative = document.name if base is None else document.relative_to(base).as_posix()
+    listed = ("//" not in given and given.removeprefix("./") == str(Path(given))
+              and _spelled_as_listed(base or document.parent, relative))
+    return (None if base is None else relative), listed
+
+
 def _checked_file(
     repo: Path, root: str, candidate: str, warnings: list[str],
 ) -> "Path | None":
@@ -184,20 +222,24 @@ def _checked_file(
     Symlinks are never followed and nothing outside the repository is read: a document is
     untrusted input, so the set of paths it names is an attacker-chosen list of files to
     exfiltrate into a model prompt. `lstat` refuses the link itself; the realpath containment
-    check refuses a link somewhere above it in the path. A missing path or a directory is
-    silently not a file; only an escape attempt is worth a warning.
+    check refuses a link somewhere above it in the path. A missing path, a directory, a path the
+    system cannot take at all, or any spelling but the listed one is silently not a file; only an
+    escape attempt is worth a warning.
     """
     full = Path(repo) / candidate
     try:
         info = full.lstat()
-    except OSError:
+    except (OSError, ValueError):                            # ValueError: a NUL, a lone surrogate
         return None
     if not stat.S_ISREG(info.st_mode):
         return None
-    if os.path.realpath(full) != os.path.join(root, *candidate.split("/")):
+    resolved = os.path.realpath(full)
+    listed = _spelled_as_listed(repo, candidate)
+    escapes = (resolved != os.path.join(root, *candidate.split("/")) if listed
+               else not Path(resolved).is_relative_to(root))
+    if escapes:
         warnings.append(f"skipped {candidate}: resolves outside the repository")
-        return None
-    return full
+    return full if listed and not escapes else None
 
 
 def read_bounded(path: Path, limit: int) -> "str | None":
@@ -253,14 +295,24 @@ def _git_ignored(repo: Path, candidates: "list[str]") -> "frozenset[str] | None"
         return frozenset()
     if not _in_git_repository(repo):
         return frozenset()
+    # Literal, because a real file named `:!local` would otherwise be read as an exclusion and
+    # hide every ignored file under `local` from this answer.
     payload, truncated = _bounded_git_output(
         repo,
-        ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *candidates],
+        ["--literal-pathspecs", "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+         "--", *candidates],
     )
     if payload is None or truncated:
         return None
+    # Git on macOS answers in composed Unicode for a name the disk lists decomposed, so the two
+    # are matched composed; a name differing only in that way is withheld with its twin.
+    ignored = {
+        unicodedata.normalize("NFC", piece.decode("utf-8", "replace"))
+        for piece in payload.split(b"\0") if piece
+    }
     return frozenset(
-        piece.decode("utf-8", "replace") for piece in payload.split(b"\0") if piece
+        candidate for candidate in candidates
+        if unicodedata.normalize("NFC", candidate) in ignored
     )
 
 
@@ -272,7 +324,8 @@ def normalized_relative_path(value: str) -> "str | None":
     the one normalized form keeps the opt-in as narrow as it reads. It never authorizes anything
     the containment check would refuse: it only re-admits a path that already passed it.
     """
-    if not value or value.startswith("/") or value != PurePosixPath(value).as_posix():
+    if (not value or value.startswith("/") or "\\" in value
+            or value != PurePosixPath(value).as_posix()):
         return None
     parts = PurePosixPath(value).parts
     return None if not parts or {".", ".."} & set(parts) else value
@@ -473,7 +526,9 @@ def load_inventory(text: str) -> "tuple[list[dict], list[str], list[str]]":
     """
     try:
         payload = json.loads(text)
-    except json.JSONDecodeError as error:
+        # A lone surrogate decodes but can be neither sent nor printed, so it is refused here.
+        json.dumps(payload, ensure_ascii=False).encode()
+    except (ValueError, RecursionError) as error:
         raise ValueError(f"inventory is not JSON: {error}") from error
     candidates = payload.get("candidates") if isinstance(payload, dict) else None
     if not isinstance(candidates, list):
@@ -720,14 +775,14 @@ def _bounded_cli_run(
         start_new_session=True,
     )
     selector = selectors.DefaultSelector()
-    streams = {
-        process.stdout: (bytearray(), MAX_MODEL_STDOUT_BYTES),
-        process.stderr: (bytearray(), MAX_MODEL_STDERR_BYTES),
-    }
-    for stream in streams:
-        selector.register(stream, selectors.EVENT_READ)
-    deadline = time.monotonic() + timeout
     try:
+        streams = {
+            process.stdout: (bytearray(), MAX_MODEL_STDOUT_BYTES),
+            process.stderr: (bytearray(), MAX_MODEL_STDERR_BYTES),
+        }
+        for stream in streams:
+            selector.register(stream, selectors.EVENT_READ)
+        deadline = time.monotonic() + timeout
         while selector.get_map():
             remaining = deadline - time.monotonic()
             events = selector.select(max(0, remaining))
@@ -744,11 +799,13 @@ def _bounded_cli_run(
                 if len(output) > limit:
                     raise OSError("model CLI output limit exceeded")
         return_code = process.wait(timeout=max(0, deadline - time.monotonic()))
-    except Exception:
+    except BaseException:
         # The CLI on PATH may be a wrapper whose real model process is its child; kill the group.
+        # It has its own session, so Ctrl-C at the terminal reaches only this process: an
+        # interrupt has to clean up here too, or the provider keeps running and billing.
         try:
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):        # macOS: EPERM once all are zombies
             pass
         process.wait()
         raise
@@ -762,33 +819,45 @@ def _bounded_cli_run(
     return SimpleNamespace(returncode=return_code, stdout=stdout, stderr=stderr)
 
 
-def _parse_claude_result(stdout: str) -> "object | None":
-    """Unwrap one isolated `claude --output-format json` response into a judge value."""
-    stripped = stdout.strip()
-    if not stripped:
-        return None
+def _provider_json(text: str) -> "tuple[object | None, str | None]":
+    """One piece of provider output decoded, or None and, for a repeated key, what is wrong.
+
+    A repeated key is two answers in one place, and `json.loads` alone would keep the last and
+    drop the first without a word, so a stated drift could come back certified. A lone surrogate
+    is not text the report could print, so it is as undecodable as broken JSON.
+    """
+    repeated: list[str] = []
+
+    def unique_object(pairs: "list[tuple[str, object]]") -> dict:
+        counted = Counter(key for key, _item in pairs)
+        repeated.extend(key for key, count in counted.items() if count > 1)
+        return dict(pairs)
+
     try:
-        envelope = json.loads(stripped)
-    except json.JSONDecodeError:
-        return None
+        value = json.loads(text, object_pairs_hook=unique_object)
+        json.dumps(value, ensure_ascii=False).encode()
+    except (ValueError, RecursionError):
+        return None, None
+    if repeated:
+        return None, f"repeated JSON key {ascii(repeated[0])[:80]}"
+    return value, None
+
+
+def _parse_claude_result(stdout: str) -> "tuple[object | None, str | None]":
+    """Unwrap one isolated `claude --output-format json` response as `_provider_json` does."""
+    envelope, problem = _provider_json(stdout.strip())
     if not isinstance(envelope, dict) or envelope.get("is_error") is True:
-        return None
+        return None, problem
     if "findings" in envelope and "summary" in envelope:
-        return envelope
+        return envelope, None
     result_text = envelope.get("result")
     if not isinstance(result_text, str):
-        return None
-    candidate = result_text.strip()
-    try:
-        return json.loads(candidate)
-    except json.JSONDecodeError:
-        matches = JSON_FENCE_RE.findall(result_text)
-        if len(matches) != 1:
-            return None
-        try:
-            return json.loads(matches[0])
-        except json.JSONDecodeError:
-            return None
+        return None, None
+    value, problem = _provider_json(result_text.strip())
+    if value is not None or problem is not None:
+        return value, problem
+    matches = JSON_FENCE_RE.findall(result_text)
+    return _provider_json(matches[0]) if len(matches) == 1 else (None, None)
 
 
 def _judge_json_claude(prompt: str, timeout: int, max_retries: int) -> dict:
@@ -833,10 +902,11 @@ def _judge_json_claude(prompt: str, timeout: int, max_retries: int) -> dict:
             if completed.returncode:
                 reason = f"CLI exited {completed.returncode}"
                 continue
-            value = _parse_claude_result(completed.stdout)
+            value, problem = _parse_claude_result(completed.stdout)
             if _valid_judge_result(value):
                 return {"status": "ok", "value": value, "attempts": attempts}
             reason = "malformed or incomplete Claude response"
+            reason += f": {problem}" if problem else ""
     return {"status": "abstain", "reason": reason, "attempts": attempts}
 
 
@@ -898,22 +968,21 @@ def judge_json(
             turn_completed = False
             used_tool = False
             malformed = False
+            problem = None
             for line in completed.stdout.splitlines():
-                try:
-                    event = json.loads(line)
-                except json.JSONDecodeError:
+                event, event_problem = _provider_json(line)
+                problem = problem or event_problem
+                event_type = event.get("type", "") if isinstance(event, dict) else None
+                if not isinstance(event_type, str):
                     malformed = True
                     continue
-                if not isinstance(event, dict):
-                    malformed = True
-                    continue
-                if event.get("type") == "turn.completed":
+                if event_type == "turn.completed":
                     turn_completed = True
-                if event.get("type", "").startswith("item."):
+                if event_type.startswith("item."):
                     item = event.get("item")
                     if isinstance(item, dict):
                         item_type = item.get("type")
-                        if item_type == "agent_message" and event["type"] == "item.completed":
+                        if item_type == "agent_message" and event_type == "item.completed":
                             agent_message = item.get("text")
                         elif item_type not in ("reasoning", "error"):
                             used_tool = True
@@ -923,14 +992,15 @@ def judge_json(
                     "attempts": attempts,
                 }
             if turn_completed and isinstance(agent_message, str) and not malformed:
-                try:
-                    wrapper = json.loads(agent_message)
-                    value = json.loads(wrapper["payload"]) if set(wrapper) == {"payload"} else None
-                except (json.JSONDecodeError, KeyError, TypeError):
-                    value = None
+                wrapper, problem = _provider_json(agent_message)
+                value = None
+                if (isinstance(wrapper, dict) and set(wrapper) == {"payload"}
+                        and isinstance(wrapper["payload"], str)):
+                    value, problem = _provider_json(wrapper["payload"])
                 if _valid_judge_result(value):
                     return {"status": "ok", "value": value, "attempts": attempts}
             reason = "malformed or incomplete Codex response"
+            reason += f": {problem}" if problem else ""
     return {"status": "abstain", "reason": reason, "attempts": attempts}
 
 

@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import signal
 import sys
 
 
@@ -34,6 +35,17 @@ def terminal_display(value, limit=4096):
         pieces.append(piece)
         used += len(piece)
     return "".join(pieces)
+
+
+def judge_timeout(value):
+    """Seconds for one judge call, inside the ceiling ci/bounded_process.py sets on a command."""
+    try:
+        seconds = int(value)
+    except ValueError:
+        seconds = 0
+    if not 1 <= seconds <= 3600:
+        raise argparse.ArgumentTypeError("must be a whole number of seconds from 1 to 3600")
+    return seconds
 
 
 def parser():
@@ -92,11 +104,16 @@ def parser():
              "(repeatable; exact path only, and the containment and byte bounds still apply)",
     )
     judge.add_argument(
-        "--timeout", type=int, default=600, help="seconds allowed for the call (default: 600)"
+        "--timeout", type=judge_timeout, default=600, metavar="SECONDS",
+        help="seconds allowed for the call, from 1 to 3600 (default: 600)",
     )
     judge.add_argument("--json", action="store_true", help="emit the raw result object")
     judge.set_defaults(run=run_judge)
     return root
+
+
+def stop_on_signal(signum, _frame):
+    raise SystemExit(128 + signum)
 
 
 def run_judge(args):
@@ -112,7 +129,7 @@ def run_judge(args):
             CULTIVATE_RUBRIC, INVENTORY_RUBRIC, JUDGE_RUBRIC, MAX_JUDGE_BYTES,
             MAX_JUDGE_INVENTORY_BYTES, collect_referenced_files, collect_repo_file_index,
             inventory_batches, inventory_row_text, inventory_text, judge_json, judge_prompt,
-            judge_report, load_inventory, normalized_relative_path, read_bounded,
+            judge_report, judged_document, load_inventory, normalized_relative_path, read_bounded,
             reconcile_inventory, unverified_finding,
         )
     except ImportError as error:                              # tomllib arrived in Python 3.11
@@ -127,9 +144,6 @@ def run_judge(args):
         return 2
     if not repo.is_dir():
         print(f"evergreen: repository must be a directory: {error_display(repo)}", file=sys.stderr)
-        return 2
-    if args.timeout <= 0:
-        print("evergreen: --timeout must be a positive number of seconds", file=sys.stderr)
         return 2
     if args.inventory is not None and args.rubric != "doc":
         print("evergreen: --rubric applies to --doc, not --inventory", file=sys.stderr)
@@ -195,11 +209,14 @@ def run_judge(args):
         stage = "inventory"
     else:
         resolved_repo = repo.resolve()
-        exclude_path = None
-        try:
-            exclude_path = subject.resolve().relative_to(resolved_repo).as_posix()
-        except ValueError:
-            exclude_path = None
+        exclude_path, listed = judged_document(resolved_repo, args.doc)
+        if not listed:
+            print(
+                f"evergreen: --doc must be spelled exactly as the file is listed on disk: "
+                f"{error_display(args.doc)}",
+                file=sys.stderr,
+            )
+            return 2
         files, warnings, withheld = collect_referenced_files(
             resolved_repo, text, allowed,
             exclude_path=exclude_path, extra_sources=extra_sources,
@@ -234,7 +251,19 @@ def run_judge(args):
          "attempts": 0}
     ]
     for index, (prompt, _count) in enumerate(prompts):
-        result = judge_json(prompt, timeout=args.timeout, provider=args.provider)
+        # The default action of these signals ends this process without unwinding, which would
+        # leave the provider running in its own session; raising sends it through judge_json's
+        # cleanup. One the caller ignores (SIGHUP under nohup) stays ignored.
+        previous = {
+            signum: signal.signal(signum, stop_on_signal)
+            for signum in (signal.SIGTERM, signal.SIGHUP)
+            if signal.getsignal(signum) != signal.SIG_IGN
+        }
+        try:
+            result = judge_json(prompt, timeout=args.timeout, provider=args.provider)
+        finally:
+            for signum, handler in previous.items():
+                signal.signal(signum, handler)
         if result["status"] == "ok" and args.inventory is not None:
             batch_files, batch_rows = batches[index]
             if batch_rows and not result["value"]["findings"]:

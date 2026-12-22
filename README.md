@@ -312,7 +312,7 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `cli/evergreen judge --repo . --doc <doc> --json` hands the doc plus
-the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive list of tracked and non-ignored regular repository files (marked incomplete when it is truncated or a sensitive path is withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled (choosing the provider that did not write the verdict is the caller's job; the CLI does not check) and a 600-second default `--timeout`, returning a certified, drift, or
+the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, spelled exactly as the file is listed on disk, letter case included, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive list of tracked and non-ignored regular repository files (marked incomplete when it is truncated or a sensitive path is withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled (choosing the provider that did not write the verdict is the caller's job; the CLI does not check) and a 600-second default `--timeout`, returning a certified, drift, or
 unverified verdict for each claim the provider reports, resolving the Codex model from `EVERGREEN_JUDGE_MODEL` when set, else the host's own codex configuration. The judged document itself is not re-packed as source evidence unless named with `--source`, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
 report carries the summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the
 trial before the run reports. No provider CLI, or an abstention, is reported as `judge: abstain —
@@ -334,8 +334,9 @@ inventory missed, which seed and the till command run before trusting the surfac
 in a cultivate report follows from the evidence it shows. Both certification records carry the
 result as a `judge` object, and the release gate refuses either without one.
 
-Judge inputs must be regular files: `--doc` is bounded to 256 KiB and `--inventory` to
-16 MiB. Referenced source is packed at most 40 files and 256 KiB at a time: `--inventory` splits it into
+Judge inputs must be regular files, and `--doc` must be spelled as the file is listed on disk, letter
+case included: `--doc` is bounded to 256 KiB and `--inventory` to 16 MiB. Referenced source is packed
+at most 40 files and 256 KiB at a time: `--inventory` splits it into
 batches, while `--doc` sends one pack and skips, with a warning, any reference past the limit. Reads check
 the bytes actually read, including the UTF-8 text sent to the provider. By default, referenced
 files ignored by Git or matching the guard's credential filename patterns are withheld;
