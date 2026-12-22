@@ -212,15 +212,26 @@ chmod +x "$NO_TR_BIN/tr"
 HANG_PREFILTER_BIN="$TMP_ROOT/hang-prefilter-bin"
 mkdir -p "$HANG_PREFILTER_BIN/actual"
 ln -s "$(command -v python3)" "$HANG_PREFILTER_BIN/actual/python3"
-cat > "$HANG_PREFILTER_BIN/python3" <<'EOF'
+PREFILTER_HANG_SECONDS=120
+cat > "$HANG_PREFILTER_BIN/python3" <<EOF
 #!/usr/bin/env bash
+hang_seconds=$PREFILTER_HANG_SECONDS
+EOF
+cat >> "$HANG_PREFILTER_BIN/python3" <<'EOF'
+hang() {
+  printf '%s\n' "$$" > "$HOME/prefilter-hang-started"
+  sleep "$hang_seconds"
+  : > "$HOME/prefilter-hang-ended"
+}
 mode="$(cat "$HOME/hang-prefilter" 2>/dev/null || true)"
 if [[ "${1:-}" = *path_prefilter.py ]]; then
   printf 'SECRET=%s\n' "${UNRELATED_SECRET+set}" >> "$HOME/prefilter-env.log"
   case "$mode:$*" in
-    code:*'--mode code'*) sleep 30 ;;
-    docs:*'--mode docs'*) sleep 30 ;;
+    code:*'--mode code'*) hang ;;
+    docs:*'--mode docs'*) hang ;;
   esac
+elif [[ "${1:-}" = *bounded_process.py && "$*" = *path_prefilter.py* ]]; then
+  printf '%s=%s\n' "$2" "$3" >> "$HOME/prefilter-bounds.log"
 fi
 exec "$(dirname "$0")/actual/python3" "$@"
 EOF
@@ -326,6 +337,8 @@ run_driver() {
   : > "$CLAUDE_ENV_FILE_PATH"
   : > "$CASE_DIR/git-resolve.log"
   : > "$CASE_DIR/prefilter-env.log"
+  : > "$CASE_DIR/prefilter-bounds.log"
+  rm -f "$CASE_DIR/prefilter-hang-started" "$CASE_DIR/prefilter-hang-ended"
   case "${TEST_CLAUDE_BEHAVIOR:-}" in
     hang-version) : > "$CASE_DIR/hang-version" ;;
     hang-model) : > "$CASE_DIR/hang-model" ;;
@@ -701,15 +714,29 @@ pass "path prefilter has bounded in-process parsing"
 
 for prefilter_mode in code docs; do
   make_repo "hanging-$prefilter_mode-prefilter"
-  started="$(python3 -c 'import time; print(time.monotonic())')"
-  TEST_PREFILTER_BEHAVIOR="$prefilter_mode" TEST_PREFILTER_TIMEOUT_SECONDS=0.5 \
-    run_driver "hanging-$prefilter_mode-prefilter" '' true "$HANG_PREFILTER_BIN"
-  elapsed="$(python3 -c 'import sys; print(float(sys.argv[2])-float(sys.argv[1]))' \
-    "$started" "$(python3 -c 'import time; print(time.monotonic())')")"
+  # A loaded host can spend a short timeout before the stub starts to hang. Such a run tested
+  # nothing, so it is repeated with a longer one; the first run that hangs is the one judged.
+  # The git timeout outlasts the hang, so a driver that used it here would wait for the stub.
+  for prefilter_timeout in 0.5 5 30; do
+    started="$(python3 -c 'import time; print(time.monotonic())')"
+    TEST_PREFILTER_BEHAVIOR="$prefilter_mode" TEST_PREFILTER_TIMEOUT_SECONDS="$prefilter_timeout" \
+      TEST_GIT_TIMEOUT_SECONDS=600 \
+      run_driver "hanging-$prefilter_mode-prefilter" '' true "$HANG_PREFILTER_BIN"
+    elapsed="$(python3 -c 'import sys; print(float(sys.argv[2])-float(sys.argv[1]))' \
+      "$started" "$(python3 -c 'import time; print(time.monotonic())')")"
+    [ ! -e "$CASE_DIR/prefilter-hang-started" ] || break
+  done
+  [ -e "$CASE_DIR/prefilter-hang-started" ] || fail "$prefilter_mode prefilter stub never hung"
+  [ ! -e "$CASE_DIR/prefilter-hang-ended" ] || \
+    fail "hanging $prefilter_mode prefilter was waited for, not stopped ($elapsed seconds)"
+  ! kill -0 "$(cat "$CASE_DIR/prefilter-hang-started")" 2>/dev/null || \
+    fail "hanging $prefilter_mode prefilter was left running"
+  [ "$(sort -u "$CASE_DIR/prefilter-bounds.log")" = "--timeout-seconds=$prefilter_timeout" ] || \
+    fail "hanging $prefilter_mode prefilter ran under another timeout than the configured one"
   [ "$STATUS" -ne 0 ] || fail "hanging $prefilter_mode prefilter must be inconclusive"
-  python3 -c 'import sys; assert float(sys.argv[1]) < 10' "$elapsed" || \
+  python3 -c 'import sys; assert float(sys.argv[1]) < float(sys.argv[2])' \
+    "$elapsed" "$PREFILTER_HANG_SECONDS" || \
     fail "hanging $prefilter_mode prefilter exceeded outer timeout ($elapsed seconds)"
-  margin="$(python3 -c 'import sys; print(10-float(sys.argv[1]))' "$elapsed")"
   if [ "$prefilter_mode" = code ]; then
     expected='Changed-path classification exceeded its safety bounds.'
   else
@@ -721,10 +748,11 @@ for prefilter_mode in code docs; do
   not_contains "$CASE_DIR/prefilter-env.log" 'SECRET=set' \
     "hanging $prefilter_mode prefilter inherited unrelated secrets"
   [ ! -s "$CLAUDE_ARGS_FILE_PATH" ] || fail "hanging $prefilter_mode prefilter invoked Claude"
-  echo "ok - hanging $prefilter_mode prefilter: ${elapsed}s elapsed, ${margin}s below 10s ceiling"
+  echo "ok - hanging $prefilter_mode prefilter: stopped after ${elapsed}s under a ${prefilter_timeout}s timeout, stub hangs ${PREFILTER_HANG_SECONDS}s"
 done
 unset TEST_PREFILTER_BEHAVIOR
 unset TEST_PREFILTER_TIMEOUT_SECONDS
+unset TEST_GIT_TIMEOUT_SECONDS
 pass "path prefilters have outer hard timeouts"
 
 make_repo dirty-index

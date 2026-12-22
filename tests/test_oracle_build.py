@@ -415,10 +415,12 @@ class OracleBuildTests(unittest.TestCase):
             self.assertEqual(len(package), 1875)
             self.assertTrue(validate_package_rows(package))
 
-        started = time.monotonic()
-        self.assertTrue(split.validate_split_isolation(rows, references))
+        # The deadline runs on CPU time here: the work must fit it, whatever else the host runs.
+        started = time.process_time()
+        with mock.patch.object(split.time, "monotonic", time.process_time):
+            self.assertTrue(split.validate_split_isolation(rows, references))
         self.assertLess(
-            time.monotonic() - started, split.MAX_SIMILARITY_SECONDS,
+            time.process_time() - started, split.MAX_SIMILARITY_SECONDS,
             "real production-scale similarity work must fit the declared deadline",
         )
 

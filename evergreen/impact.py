@@ -299,24 +299,43 @@ TYPE_DECLARATION_KEYWORDS = frozenset(
      b"record")
 )
 SCOPE_BRACE_RE = re.compile(rb"[{}]")
-CONTAINER_WORD_RE = re.compile(rb"extension|impl|mod|extern|namespace|global|![ \t]*\Z|if[ \t]+#\[")
-# The header of a block that groups declarations instead of enclosing them: Swift `extension`, Rust
-# `impl`/`mod`/`extern` and an item macro (`cfg_rt! {`, `if #[cfg(unix)] {`), TypeScript
-# `namespace`/`module`/`declare global` (an ambient module's or an ABI's quoted name is already
-# blanked). The declaration patterns read none of them. A private extension stays out, because its
-# members are private by default.
-CONTAINER_HEADER_RE = re.compile(
-    rb"(?m)^[ \t]*(?:"
-    + SWIFT_ATTRIBUTES + rb"(?:(?:public|open|package|internal|nonisolated)[ \t]+)*"
-    rb"extension[ \t]+(?P<extended>[A-Za-z0-9_.`]+)"
-    rb"|(?:#\[[^\r\n]*\][ \t]*)?(?:(?:pub(?:\([^\r\n)]*\))?|unsafe|default)[ \t]+)*"
-    rb"(?:impl(?![A-Za-z0-9_])(?P<implemented>(?s:.*))"
-    rb"|mod[ \t]+(?:r#)?[A-Za-z0-9_]+\s*\Z|extern\s*\Z)"
-    rb"|(?:[A-Za-z_][A-Za-z0-9_:]*!|(?:else[ \t]+)?if[ \t]+#\[[^\r\n]*\])[ \t]*\Z"
-    rb"|(?:(?:export|declare)[ \t]+)*"
-    rb"(?:(?:namespace|module)(?:[ \t]+[A-Za-z0-9_$.]*)?|global)\s*\Z"
+# The header of a block that groups declarations instead of enclosing them, per language, because one
+# language's keyword is another's field name (Go's "impl Backend"). A header no pattern settles
+# encloses, so a wrong guess can hide a member but never publish a local.
+STATEMENT_END_RE = re.compile(rb";(?![^\[\];]*\])")  # not the ";" of an array type, "[u8; 4]"
+RUST_ATTRIBUTE = rb"#!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]"
+# "impl" also opens a type ("-> Result<\n    impl Stream, ..."), so it must start the statement. An
+# item macro is "cfg_rt! {" or "if #[cfg(unix)] {"; an ABI's quoted name is already blanked.
+RUST_CONTAINER_RE = re.compile(
+    rb"\A\s*(?:" + RUST_ATTRIBUTE + rb"\s*)*(?:"
+    rb"(?:(?:pub(?:\([^\r\n)]*\))?|unsafe|default)\s+)*"
+    rb"(?:impl(?![A-Za-z0-9_])(?!\s*(?:[=,.)]|:(?!:)))(?P<subject>(?s:.*))"
+    rb"|mod\s+(?:r#)?[A-Za-z0-9_]+\s*\Z|extern\s*\Z)"
+    rb"|[A-Za-z_][A-Za-z0-9_:]*!\s*\Z"
+    rb"|(?:else\s+)?if\s+" + RUST_ATTRIBUTE + rb"\s*\Z"
     rb")"
 )
+# A private extension stays out, because its members are private by default. "extension" is also a
+# legal argument label ("extension ext: String" on a line of its own), which the clauses give away.
+SWIFT_CONTAINER_RE = re.compile(
+    rb"(?m)^[ \t]*" + SWIFT_ATTRIBUTES +
+    rb"(?:(?:public|open|package|internal|nonisolated)[ \t]+)*"
+    rb"extension[ \t]+(?P<subject>[A-Za-z0-9_.`]+)(?P<clauses>(?s:.*))"
+)
+# These words are ordinary identifiers too. Two words side by side are only ever the construct,
+# unless the second is an operator ("module as {"); an ambient module's quoted name is blanked, so
+# "declare" has to vouch for it, and a bare "global" must be the whole statement.
+TS_CONTAINER_RE = re.compile(
+    rb"(?m)^[ \t]*(?:(?:export|declare)[ \t]+)*(?:namespace|module)[ \t]+"
+    rb"(?!(?:as|satisfies|in|instanceof|extends|implements|is|of)(?![A-Za-z0-9_$.]))"
+    rb"[A-Za-z0-9_$.]+\s*\Z"
+    rb"|^[ \t]*(?:export[ \t]+)?declare[ \t]+(?:module|global)\s*\Z"
+    rb"|\A\s*global[ \t]*\Z"
+)
+CONTAINER_HEADER_RES = {
+    ".rs": RUST_CONTAINER_RE, ".swift": SWIFT_CONTAINER_RE,
+    ".ts": TS_CONTAINER_RE, ".tsx": TS_CONTAINER_RE,
+}
 # Visibility itself is only decided outright where a compiler decides it. Go exports on an
 # uppercase initial and Rust on `pub`, with no exceptions to be wrong about. TypeScript's `export`
 # and Java's `public` are not on this list: a `.ts` script file has no module boundary and a
@@ -859,14 +878,17 @@ def _masked_literals(payload, suffix):
     return payload
 
 
-def _groups_declarations(header, private_types):
+def _groups_declarations(header, container_re, private_types):
     """Whether a brace after this header opens a block whose members its surroundings can reach."""
-    # The plain word test keeps long blanked comments away from the header pattern.
-    match = CONTAINER_WORD_RE.search(header) and CONTAINER_HEADER_RE.search(header)
+    match = container_re.search(STATEMENT_END_RE.split(header)[-1])
     if match is None:
         return False
-    subject = match.group("extended") or match.group("implemented") or b""
-    return private_types.isdisjoint(RECEIVER_IDENTIFIER_RE.findall(subject))
+    parts = match.groupdict()
+    clauses = parts.get("clauses") or b""
+    if clauses.count(b"(") != clauses.count(b")") or b"=" in clauses.replace(b"==", b""):
+        # The end of a parameter list, or a default value: the word was an argument label.
+        return False
+    return private_types.isdisjoint(RECEIVER_IDENTIFIER_RE.findall(parts.get("subject") or b""))
 
 
 def _go_group_declarations(payload):
@@ -1019,6 +1041,7 @@ def _reachable_declarations(payload, suffix):
     # One entry per open brace: the offset of the innermost open brace, itself included, that
     # encloses its contents rather than grouping them (-1 when there is none).
     enclosing_braces = []
+    container_re = CONTAINER_HEADER_RES.get(suffix)
     header_start = 0
     private_types = set()
     scopes = []
@@ -1028,7 +1051,9 @@ def _reachable_declarations(payload, suffix):
         for brace in SCOPE_BRACE_RE.finditer(payload, consumed, start) if braces else ():
             if brace.group() == b"{":
                 brace_depth += 1
-                groups = _groups_declarations(payload[header_start:brace.start()], private_types)
+                groups = container_re is not None and _groups_declarations(
+                    payload[header_start:brace.start()], container_re, private_types
+                )
                 outer = enclosing_braces[-1] if enclosing_braces else -1
                 enclosing_braces.append(outer if groups else brace.start())
             else:
