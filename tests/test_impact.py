@@ -1519,6 +1519,66 @@ class DeclarationScanTests(unittest.TestCase):
              [("class", "Pair"), ("method", "sum")]),
         ])
 
+    def test_a_grouping_keyword_used_as_an_identifier_leaves_the_block_enclosing(self):
+        members = [("type", "Service"), ("method", "Run"), ("method", "Stop")]
+        self.assert_declares(".go", [
+            (b"package p\n\n" + entry + b"\n\ntype Service interface {\n\tRun()\n\tStop()\n}\n",
+             members)
+            for entry in (b"var (\n\timpl Backend\n)", b"var (\n\tmod Backend\n)",
+                          b"import (\n\textern \"example.com/impl\"\n)")
+        ])
+        facade = [("class", "Facade"), ("method", "start")]
+        self.assert_declares(".ts", [
+            (b"export class Facade {\n  " + field + b"\n  start(): void {\n    prepare();\n"
+             b"    connect();\n  }\n}\n", facade)
+            for field in (b"impl: Impl;", b"module: string;", b"namespace: Foo;", b"global = 1;",
+                          b"extension: string", b"module")
+        ] + [
+            (b"export class Facade extends\n  " + base + b" {\n  start(): void {\n    prepare();\n"
+             b"  }\n}\n", facade)
+            for base in (b"global", b"module", b"namespace")
+        ])
+        body = b" {\n    let local = 1\n  }\n}\n"
+        self.assert_declares(".swift", [
+            (b"public struct Files {\n  public func open(\n    extension ext: String" + rest + body,
+             [("struct", "Files"), ("func", "open")])
+            for rest in (b"\n  )", b",\n    mode: Int\n  ) -> Bool",
+                         b" = \"txt\", done: () -> Void = {}\n  )")
+        ])
+        self.assert_declares(".rs", [
+            # A type wrapped onto its own line starts with the keyword but opens no impl block.
+            (b"pub fn feed() -> Result<\n    impl Stream,\n    Error,\n> {\n    pub fn local() {}\n}\n",
+             [("fn", "feed")]),
+            (b"pub fn early() {}\npub trait Shape {\n    fn r#mod(&self);\n    fn area(&self) {\n"
+             b"        pub fn local() {}\n    }\n}\n", [("fn", "early"), ("trait", "Shape")]),
+        ])
+
+    def test_a_grouping_header_is_recognised_in_its_own_language(self):
+        self.assert_declares(".rs", [
+            (b"pub fn free() {}\n" + header + b" {\n    pub fn inner() {}\n}\n",
+             [("fn", "free"), ("fn", "inner")])
+            for header in (b"impl<T: Into<[u8; 4]>> Trait for Foo<[T; 4]>\nwhere\n    T: Copy,\n",
+                           b"use a::b;\n#[cfg(any(\n    unix,\n))]\n#[allow(x)]\nunsafe impl Foo",
+                           b"pub(crate) mod r#type", b"unsafe extern \"C\"")
+        ])
+        self.assert_declares(".swift", [
+            (b"public func free() {}\n" + header + b" {\n  public func inner() {}\n}\n",
+             [("func", "free"), ("func", "inner")])
+            for header in (b"extension Foo: @unchecked Sendable, Bar",
+                           b"@MainActor extension A.Foo where Item == (Int, String), Key: Hashable",
+                           b"import UIKit\n#if DEBUG\npublic extension Foo")
+        ])
+        self.assert_declares(".ts", [
+            (b"export function free() {}\n" + header + b" {\n  export function inner(): void;\n}\n",
+             [("function", "free"), ("function", "inner")])
+            for header in (b"declare global", b"export declare namespace A.B", b"module Legacy",
+                           b"import x from 'x'\nnamespace A")
+        ] + [
+            (b"export function free() {}\ndeclare module 'x' {\n  global {\n"
+             b"    export function inner(): void;\n  }\n}\n",
+             [("function", "free"), ("function", "inner")]),
+        ])
+
     def test_triple_quotes_inside_ordinary_strings_do_not_open_a_mask(self):
         # A '''-bearing single-line string once paired with a later one and blanked every
         # real declaration between them.
