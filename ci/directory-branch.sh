@@ -62,6 +62,7 @@ if parent="$(git rev-parse --verify --quiet "refs/heads/$branch")"; then
   fi
   parent_args=(-p "$parent")
 fi
-commit="$(git commit-tree "$tree" "${parent_args[@]}" -m "directory: Markdown-only edition from $source_sha")"
+# bash 3.2 (macOS /bin/bash) treats an empty array as unbound under set -u.
+commit="$(git commit-tree "$tree" ${parent_args[@]+"${parent_args[@]}"} -m "directory: Markdown-only edition from $source_sha")"
 git update-ref "refs/heads/$branch" "$commit"
 echo "$branch -> $commit (edition built from $source_sha)"
