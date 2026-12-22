@@ -1462,6 +1462,63 @@ class DeclarationScanTests(unittest.TestCase):
               [("function", "api")])],
         )
 
+    def test_a_block_after_a_declaration_is_not_inside_it(self):
+        members = b"extension Screen {\n  public func draw() {}\n  public var size: Int { 1 }\n}\n"
+        drawn = [("func", "draw"), ("var", "size")]
+        method = b"impl Foo {\n    pub fn method(&self) {}\n}\n"
+        inside = b"export namespace NS {\n  export function inside() {}\n}\n"
+
+        self.assert_declares(".swift", [
+            (b"public struct Screen {}\n@MainActor public func boot() {\n  print(1)\n}\n" + members,
+             [("struct", "Screen"), ("func", "boot"), *drawn]),
+            (b"public func run() -> Int { 1 }\n" + members, [("func", "run"), *drawn]),
+            (b"public let limit = 1\n" + members, [("let", "limit"), *drawn]),
+            (b"func run() {\n  if on { stop() }\n}\n@available(iOS 13, *)\nextension A.Screen\n"
+             b"  where Item: Drawable\n{\n  public struct Key {\n    public var id = 1\n  }\n}\n",
+             [("func", "run"), ("struct", "Key"), ("var", "id")]),
+        ])
+        self.assert_declares(".rs", [
+            (b"pub struct Foo;\npub unsafe fn free() {\n    let x = 1;\n}\n" + method,
+             [("struct", "Foo"), ("fn", "free"), ("fn", "method")]),
+            (b"pub struct Foo;\npub const fn free() -> usize {\n    1\n}\n" + method,
+             [("struct", "Foo"), ("fn", "free"), ("fn", "method")]),
+            (b"pub const MAX: u32 = 1;\n#[cfg(unix)]\npub mod sys {\n    unsafe impl<T> Foo<T> {\n"
+             b"        pub fn raw() {}\n    }\n}\n", [("const", "MAX"), ("fn", "raw")]),
+            (b"pub fn free() {}\ncfg_rt! {\n    pub fn spawn() {}\n}\n",
+             [("fn", "free"), ("fn", "spawn")]),
+            (b"pub fn free() {}\nextern \"C\" {\n    pub fn ffi();\n}\n",
+             [("fn", "free"), ("fn", "ffi")]),
+        ])
+        self.assert_declares(".ts", [
+            (b"export function* gen() {\n  yield 1;\n}\n" + inside +
+             b"declare module \"x\" {\n  export function inMod(): void;\n}\n",
+             [("function", "gen"), ("function", "inside"), ("function", "inMod")]),
+            (b"export function plain() {\n  return 1;\n}\n" + inside,
+             [("function", "plain"), ("function", "inside")]),
+        ])
+
+    def test_a_local_stays_hidden_after_an_earlier_declaration_ended(self):
+        self.assert_declares(".swift", [
+            # `init` and a trailing closure are not declarations the patterns read, so the only
+            # sign that their contents are local is a brace that does not open an extension.
+            (b"public func boot() {}\nextension Screen {\n  init() {\n    let local = 1\n  }\n"
+             b"  public func draw(done: () -> Void = {}) {\n    let inner = 1\n  }\n}\n"
+             b"setUp {\n  let captured = 1\n}\n",
+             [("func", "boot"), ("func", "draw")]),
+            (b"public func boot() {}\nprivate extension Screen {\n  func helper() {}\n}\n",
+             [("func", "boot")]),
+        ])
+        self.assert_declares(".rs", [
+            # A member of a private type is private with it, whatever stands between the two.
+            (b"struct Hidden;\npub fn free() {}\nimpl Hidden {\n    pub fn method(&self) {}\n}\n",
+             [("fn", "free")]),
+        ])
+        self.assert_declares(".ts", [
+            (b"export class Pair extends mixin({ a: 1 }) {\n  sum({ a }: Row) {\n    log(a);\n  }\n}\n"
+             b"function run({ b }: Row) {\n  const local = 1;\n}\n",
+             [("class", "Pair"), ("method", "sum")]),
+        ])
+
     def test_triple_quotes_inside_ordinary_strings_do_not_open_a_mask(self):
         # A '''-bearing single-line string once paired with a later one and blanked every
         # real declaration between them.

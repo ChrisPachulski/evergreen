@@ -80,7 +80,7 @@ finish_fallback() {
 
 post_comment() {
   local markdown="$1" marker='<!-- evergreen-report -->' pr repo login existing tmp comments
-  local login_pattern='^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$' body_limit=60000
+  local login_pattern='^[A-Za-z0-9][A-Za-z0-9_-]*(\[bot\])?$' body_limit=60000
   local short_note="This report was shortened to fit GitHub's comment limit; the full report is in the workflow run's step summary."
   [ "$POST_COMMENT" = "false" ] && return 0
   [ -n "${GITHUB_BASE_REF:-}" ] || return 0

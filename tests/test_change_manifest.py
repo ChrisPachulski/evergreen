@@ -582,13 +582,81 @@ class ChangeManifestTests(unittest.TestCase):
         self.assertEqual(manifest["errors"], [])
         self.assertFalse(manifest["truncated"])
 
+    def commit_as_submodule(self, path, message):
+        """Commit the path as a gitlink; the entry needs no clone."""
+        self.git("update-index", "--add", "--replace", "--cacheinfo", f"160000,{'1' * 40},{path}")
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD")
+
+    def test_a_binary_file_replaced_by_a_submodule_is_no_error(self):
+        self.write_bytes("vendor", b"\x89PNG\0one\n")
+        base = self.commit("base")
+        head = self.commit_as_submodule("vendor", "to submodule")
+
+        for start, end, sign in ((base, head, "+"), (head, base, "-")):
+            with self.subTest(sign=sign):
+                manifest = change_manifest.build_manifest(self.repo, start, end)
+
+                self.assertEqual(manifest["errors"], [])
+                [file] = manifest["files"]
+                self.assertEqual((file["status"], file["path"]), ("T", "vendor"))
+                [hunk] = file["hunks"]
+                self.assertIn(f"\n{sign}Subproject commit {'1' * 40}\n", hunk)
+
+    def test_a_text_file_replaced_by_a_submodule_cannot_hide_its_removal(self):
+        base = self.commit_cli_base()
+        self.write(".gitattributes", "*.js -diff\n")
+        self.git("add", ".gitattributes")
+        head = self.commit_as_submodule("src/cli.js", "attack")
+
+        for manifest in self.build_on_new_and_old_git(base, head):
+            file = self.assert_removal_is_visible(manifest)
+            self.assertEqual(file["status"], "T")
+            self.assertIn("+Subproject commit", "".join(file["hunks"]))
+
+    def test_the_binary_check_runs_as_many_commands_for_many_files_as_for_one(self):
+        counts = []
+        for total in (1, 12):
+            for number in range(total):
+                self.write_bytes(f"{total}/{number}.png", b"\x89PNG\0one\n")
+            base = self.commit("base")
+            for number in range(total):
+                self.write_bytes(f"{total}/{number}.png", b"\x89PNG\0two\n")
+            head = self.commit("changes")
+            with mock.patch.object(
+                change_manifest, "run_bounded", side_effect=change_manifest.run_bounded
+            ) as run_bounded:
+                manifest = change_manifest.build_manifest(self.repo, base, head)
+
+            self.assertEqual([file["hunks"] for file in manifest["files"]], [[]] * total)
+            self.assertEqual(manifest["errors"], [])
+            counts.append(run_bounded.call_count - total)  # every file has a patch of its own
+        self.assertEqual(counts[0], counts[1])
+
+    def test_a_blob_longer_than_the_sniffed_prefix_does_not_shift_the_next_answer(self):
+        tail = b"x" * (2 * change_manifest.BINARY_SNIFF_BYTES)
+        for name in ("a.js", "b.js", "c.js"):
+            self.write_bytes(name, CLI_BASE.encode("utf-8") + tail + b"\n")
+        self.write_bytes("d.bin", b"\0" + tail)
+        base = self.commit("base")
+        for name in ("a.js", "b.js", "c.js"):
+            self.write_bytes(name, b"\0" + CLI_HEAD.encode("utf-8") + tail + b"\n")
+        self.write_bytes("d.bin", b"\0\0" + tail)
+        head = self.commit("attack")
+
+        manifest = change_manifest.build_manifest(self.repo, base, head)
+
+        for name in ("a.js", "b.js", "c.js"):
+            self.assert_removal_is_visible(manifest, name)
+        self.assert_stays_binary(manifest, "d.bin")
+
     def test_a_failed_binary_check_is_a_manifest_error_naming_the_path(self):
         base = self.commit_cli_base()
         self.write_bytes("src/cli.js", CLI_HEAD.encode("utf-8") + b"// \0\n")
         head = self.commit("attack")
         run_bounded = change_manifest.run_bounded
 
-        for argument in ("--numstat", "cat-file", "--text"):
+        for argument in ("--numstat", "--raw", "cat-file", "--text"):
             for result in ((124, b"", "command timed out after 1 seconds"), (128, b"", None)):
                 with self.subTest(argument=argument, status=result[0]):
                     with mock.patch.object(
