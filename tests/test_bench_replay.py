@@ -128,6 +128,41 @@ class ReplayTests(unittest.TestCase):
                 self.assertIn("not compared with the stored decisions", replayed)
                 self.assertIn("--expect-stored", replayed)
 
+    def test_cli_refuses_a_public_projection_before_resolving(self):
+        from eval.bench import publication, replay
+
+        projection = publication.project_row(self.row())
+        self.assertIn("trial", projection)
+        self.assertNotIn("stages", projection["got"])
+        for flags in ((), ("--expect-stored",)):
+            with self.subTest(flags=flags), \
+                 mock.patch.object(replay, "resolve", side_effect=AssertionError("resolved")), \
+                 self.assertRaisesRegex(ValueError, "public projection.*frozen trial artifact"):
+                self.replay_output([projection], *flags)
+
+    def test_cli_still_abstains_on_an_ordinary_row_without_stages(self):
+        for stored in ({"stages": {}}, {}):
+            with self.subTest(stored=stored):
+                output = self.replay_output([{**source_row("org/repo/f#1"), "got": stored}])
+                self.assertIn("1 row replayed (0 completed, 1 abstained)", output)
+
+    def test_cli_refuses_duplicate_pair_ids_across_artifacts(self):
+        from eval.bench import replay
+
+        other = {**self.row(), "id": "org/repo/g#1", "language": "Java"}
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory) / "first.json", Path(directory) / "second.json"
+            first.write_text(json.dumps({"schema_version": 1, "rows": [self.row()]}))
+            second.write_text(json.dumps({"schema_version": 1, "rows": [other]}))
+            for flags in ((), ("--expect-stored",), ("--compare-snap",)):
+                with self.subTest(flags=flags), self.assertRaisesRegex(
+                        ValueError, "duplicate pair ids, first: org/repo/f#1"):
+                    replay.main([str(first), str(second), str(first), *flags])
+            output = StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(replay.main([str(first), str(second), "--expect-stored"]), 0)
+        self.assertIn("v1 parity: 2 completed rows reproduced", output.getvalue())
+
     def test_compare_snap_reports_unavailable_metrics_for_one_label_class(self):
         reason = "metrics unavailable: completed core rows must include both label classes"
         consistent = self.row()

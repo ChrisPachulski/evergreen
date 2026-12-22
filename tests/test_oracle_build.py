@@ -1195,6 +1195,28 @@ class OracleBuildTests(unittest.TestCase):
         self.assertTrue(rows)
         self.assertTrue(all(row["split"] == "dev" for row in rows))
 
+    def test_development_loader_accepts_only_the_integer_schema_version(self):
+        from eval.oracle.build import PackageError, load_development_rows
+        from eval.oracle.split import POLICY_SHA256
+
+        public = self.root / "public-version.json"
+        for version in (2, 2.0, 1, True, "2"):
+            accepted = type(version) is int and version == 2
+            public.write_text(json.dumps({
+                "schema_version": version, "similarity_policy_sha256": POLICY_SHA256,
+                "reference_corpus_sha256": "e" * 64, "subject_commit": "0" * 40,
+                "subject_tree": "1" * 40, "rows": [], "datasets": [],
+            }))
+            # The integer passes the version check and reaches the assignment check behind it.
+            with self.subTest(version=version), mock.patch(
+                "eval.bench.split_manifest._manifest_v2", return_value=({}, {}),
+            ) as assignments, self.assertRaisesRegex(
+                PackageError,
+                "development declaration" if accepted else "public split manifest is invalid",
+            ):
+                load_development_rows(public, self.root / "unopened.jsonl")
+            self.assertEqual(assignments.called, accepted)
+
     def test_development_loader_rejects_wrongly_typed_split_declaration(self):
         from eval.oracle.build import PackageError, load_development_rows
         from eval.oracle.split import POLICY_SHA256
