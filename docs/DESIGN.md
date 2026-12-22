@@ -100,14 +100,16 @@ cannot contain a deliberately detached descendant; runner-level OS isolation own
 The Action's bare, safe, no-tools, and no-session modes prevent repository or model content from
 creating such a descendant.
 
-The CI trust layer (`ci/change_manifest.py`, `ci/review_context.py`, `ci/result_protocol.py`) and
-the peer adapters run commands through a shared gate as well: `run_bounded` (`ci/bounded_process.py`),
+The CI trust layer (`ci/change_manifest.py`, `ci/review_context.py`, `ci/result_protocol.py`) runs
+commands through a shared gate as well: `run_bounded` (`ci/bounded_process.py`),
 which runs one command under wall-clock, output, process-group, and environment bounds. With
 `clean_env` the child's environment is rebuilt from an allowlist — `PATH`, `HOME`, `TMPDIR`,
 `LANG`, `LC_ALL`, plus caller-named keeps — rather than inherited; stderr is always discarded.
 Its three bounded failures return instead of raising: a timeout returns exit 124, an output
 overflow 125, a command the OS refuses to start 126, and captured output is dropped on failure unless `preserve_partial` keeps the truncated
-prefix. The process-group termination described above is enforced here.
+prefix. The process-group termination described above is enforced here. The peer adapters do not
+use this gate: they keep their own launcher, `_run_bounded` in `eval/peer_adapters/common.py`,
+which raises `PeerError` on a timeout instead of returning an exit code.
 
 CI outcomes are deliberately distinct: **complete and clean**, **complete with findings**, and
 **complete with unverified** all mean the validated review finished; only the first is a clean
