@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from eval.bench import metrics, runner, trial
+from eval.bench import artifact, metrics, runner, trial
 
 
 def ok(value):
@@ -836,6 +836,101 @@ class JudgeAbstentionTests(unittest.TestCase):
         synthesis.assert_not_called()
 
 
+class OffMenuAnswerTests(unittest.TestCase):
+    """A parsed answer whose menu field is not a string abstains; it never raises."""
+    off_menu = (["consistent"], {"value": "consistent"}, 5, True)
+    v2_record = {
+        "verdict": "consistent", "proof": "direct", "category": None,
+        "claim": "claim", "evidence": "return 1",
+    }
+
+    def setUp(self):
+        self.pair = {
+            "id": "pair-1", "func": "f", "code": "def f(): return 1", "doc": "f returns 1",
+            "language": "python",
+        }
+
+    def judge(self, resolver, stages):
+        return trial.judge(
+            self.pair, {"strong": "strong", "cheap": "cheap", "resolver": resolver},
+            run_test=lambda stage, *_args: stages[stage],
+        )
+
+    def assert_abstains(self, result, record, reason):
+        self.assertEqual(result["final_status"], "abstain")
+        self.assertIsNone(result["final_verdict"])
+        self.assertEqual(result["why"], reason)
+        self.assertEqual(record["status"], "abstain")
+
+    def test_v1_verdict_in_every_stage(self):
+        good = {"verdict": "consistent", "category": None, "why": "return 1"}
+        drift = {**good, "verdict": "inconsistent"}
+        base = {
+            "snap": ok(good), "challenge": ok({"cracks": False}), "prongs": [ok(good)] * 3,
+            "blindspot": ok({"missed_angle": None}),
+        }
+        tie = {**base, "prongs": [ok(good), ok(drift), ok(drift)]}
+        for value in self.off_menu:
+            bad = ok({**good, "verdict": value})
+            with self.subTest(stage="snap", value=value):
+                result = self.judge("v1", {**base, "snap": bad})
+                self.assert_abstains(result, result["stages"]["snap"],
+                                     "snap response is missing required fields")
+            with self.subTest(stage="prongs", value=value):
+                result = self.judge("v1", {**base, "prongs": [ok(good), bad, ok(good)]})
+                self.assert_abstains(result, result["stages"]["prongs"][1],
+                                     "one or more prong responses are missing required fields")
+            with self.subTest(stage="prongs_escalated", value=value):
+                result = self.judge("v1", {**tie, "prongs_escalated": [ok(good), bad, ok(good)]})
+                self.assert_abstains(
+                    result, result["stages"]["prongs_escalated"][1],
+                    "one or more escalated prong responses are missing required fields",
+                )
+            with self.subTest(stage="synthesis", value=value):
+                result = self.judge("v1", {
+                    **base, "blindspot": ok({"missed_angle": "an angle"}), "synthesis": bad,
+                })
+                self.assert_abstains(result, result["stages"]["synthesis"],
+                                     "synthesis response is missing required fields")
+
+    def test_v2_menu_fields_in_snap_and_prongs(self):
+        prongs = [ok({**self.v2_record, "role": role, "cleared_bar": True})
+                  for role in trial.PRONGS_V2]
+        base = {"snap": ok(self.v2_record), "challenge": ok({"cracks": False}), "prongs": prongs}
+        for field in ("verdict", "proof", "category"):
+            for value in self.off_menu:
+                with self.subTest(stage="snap", field=field, value=value):
+                    result = self.judge("v2", {
+                        **base, "snap": ok({**self.v2_record, field: value}),
+                    })
+                    self.assert_abstains(result, result["stages"]["snap"],
+                                         "snap response is missing required fields")
+                with self.subTest(stage="prongs", field=field, value=value):
+                    result = self.judge("v2", {**base, "prongs": [
+                        ok({**prongs[0]["value"], field: value}), *prongs[1:],
+                    ]})
+                    self.assert_abstains(result, result["stages"]["prongs"][0],
+                                         "one or more prong responses are missing required fields")
+
+    def test_v3_screen_goes_to_the_jury(self):
+        stages = {
+            "snap": ok(self.v2_record), "challenge": ok({"cracks": False}),
+            "prongs": [ok({**self.v2_record, "role": role, "cleared_bar": True})
+                       for role in trial.PRONGS_V2],
+            "blindspot": ok({"missed_angle": None}),
+        }
+        for field in ("verdict", "proof", "category"):
+            for value in self.off_menu:
+                with self.subTest(field=field, value=value):
+                    result = self.judge("v3", {
+                        **stages, "screen": ok({**screen_verdict("consistent"), field: value}),
+                    })
+                    self.assertEqual(result["stages"]["route"], {
+                        "decision": "jury", "reason": "screen-invalid-or-abstained",
+                    })
+                    self.assertEqual(result["final_status"], "complete")
+
+
 def screen_verdict(value, proof="direct", category=None, uncertain=False,
                     uncertainty_reason=None):
     return {
@@ -1262,6 +1357,67 @@ class ExecutionLedgerTests(unittest.TestCase):
         self.assertEqual(
             sum(execution["attempts_by_stage"].values()), execution["provider_attempts"]
         )
+
+    def test_schema_miss_charges_its_attempts_to_the_row_and_to_a_resumed_run(self):
+        ceiling = 8
+        replies = iter([
+            json.dumps(screen_verdict("inconsistent")), "not json", "still not json",
+            json.dumps({"verdict": "maybe"}),
+        ])
+        cli = mock.Mock(side_effect=lambda *_args, **_kwargs: SimpleNamespace(
+            stdout=next(replies), stderr="", returncode=0,
+        ))
+        with mock.patch.object(trial, "bounded_cli_run", cli):
+            got = trial.judge(
+                self.pair, {**self.models, "budget": trial.CallBudget(ceiling)},
+            )
+
+        self.assertEqual(cli.call_count, 4)
+        self.assertEqual(got["final_status"], "abstain")
+        # The same three keys a timed-out call records.
+        self.assertEqual(got["stages"]["jury"]["snap"], {
+            "status": "abstain", "reason": "snap response is missing required fields",
+            "attempts": 3,
+        })
+        self.assertEqual(got["execution"]["provider_attempts"], 4)
+        self.assertEqual(got["execution"]["attempts_by_stage"], {"screen": 1, "snap": 3})
+        self.assertEqual(got["execution"]["attempts_by_tier"], {"cheap": 1, "strong": 3})
+
+        dataset = [{**self.pair, "label": "consistent", "category": None}]
+        metadata = {"settings": {"resolver": "v3", "max_provider_attempts": ceiling}}
+        checkpoint = json.loads(artifact.dumps(artifact.artifact_document(
+            [{**dataset[0], "got": got}], metadata,
+            started_at="2026-01-01T00:00:00Z", elapsed_seconds=1,
+        )))
+        state = artifact.resume_state(
+            checkpoint, metadata, dataset_rows=dataset, provider_attempt_ceiling=ceiling,
+        )
+        self.assertEqual(state["prior_provider_attempts"], 4)
+        self.assertEqual(runner.build_provider_attempt_budget(
+            ceiling, state["prior_provider_attempts"],
+        ).remaining, ceiling - 4)
+
+    def test_schema_missing_prong_keeps_its_attempts(self):
+        record = {
+            "verdict": "consistent", "proof": "direct", "category": None,
+            "claim": "claim", "evidence": "return 1",
+        }
+        stages = {
+            "screen": {"status": "ok", "value": screen_verdict("inconsistent"), "attempts": 1},
+            "snap": {"status": "ok", "value": record, "attempts": 1},
+            "challenge": {"status": "ok", "value": {"cracks": False}, "attempts": 1},
+            "prongs": [
+                {"status": "ok", "value": {**record, "role": role, "cleared_bar": True},
+                 "attempts": 1}
+                for role in self.roles[:2]
+            ] + [{"status": "ok", "value": {"verdict": "consistent"}, "attempts": 3}],
+        }
+
+        result = trial.judge(self.pair, self.models, run_test=lambda stage, *_args: stages[stage])
+
+        self.assertEqual(result["final_status"], "abstain")
+        self.assertEqual(result["execution"]["attempts_by_stage"]["prongs"], 5)
+        self.assertEqual(result["execution"]["provider_attempts"], 8)
 
     def test_ledger_is_reproducible_by_recomputing_from_the_stored_trail(self):
         record = {

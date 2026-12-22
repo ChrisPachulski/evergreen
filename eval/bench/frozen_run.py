@@ -358,6 +358,13 @@ def require_dataset_binding(validated_sha256, metadata):
         raise ValueError("dataset changed after split preflight")
 
 
+def _same_directory(left, right):
+    try:
+        return os.path.samefile(left, right)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
 def validate_locations(repo, archive):
     repo = Path(repo).resolve()
     archive = Path(archive)
@@ -371,7 +378,8 @@ def validate_locations(repo, archive):
     if not archive.is_absolute():
         raise ValueError("archive directory must be absolute")
     archive = archive.resolve()
-    if archive == repo or repo in archive.parents:
+    # Ask the filesystem, not the spelling: on a case-insensitive volume /x/REPO is /x/repo.
+    if any(path == repo or _same_directory(path, repo) for path in (archive, *archive.parents)):
         raise ValueError("archive directory must be outside the repository")
 
 
@@ -383,6 +391,13 @@ def require_pushed(commit, remote_output):
     }
     if commit not in tips:
         raise ValueError(f"benchmark commit {commit} is not pushed as a remote ref tip")
+
+
+def require_cli_version(metadata):
+    """Refuse a lane whose artifact could not say which provider CLI judged it."""
+    version = metadata.get("cli_version")
+    if not isinstance(version, str) or version.strip() in ("", "unavailable"):
+        raise ValueError("benchmark provider CLI version must be available")
 
 
 def guard_reason(expected_identity, current_identity, free_bytes, minimum_free_bytes):
@@ -754,6 +769,7 @@ def main(argv=None):
         }
     expected_metadata = artifact_metadata(args.dataset, repo, settings)
     require_dataset_binding(validated_dataset_sha256, expected_metadata)
+    require_cli_version(expected_metadata)
     expected = expected_metadata["git"]
     if expected != anchored_identity:
         raise ValueError("repository identity changed during benchmark preflight")
@@ -790,6 +806,7 @@ def main(argv=None):
         else:
             prepare_output(output, archive, expected_metadata, dataset_rows=rows)
         environment = dict(os.environ)
+        environment.pop("EVAL_MAX_PROVIDER_ATTEMPTS", None)  # Only a v3 lane has a ceiling.
         read_fd, write_fd = os.pipe()
         peer_read_fd = None
         token = secrets.token_bytes(32)

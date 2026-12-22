@@ -13,12 +13,12 @@ from types import SimpleNamespace
 
 try:
     from .resolver import (
-        needs_synthesis_v1, needs_synthesis_v2, plurality_v2, resolve_v1, resolve_v2,
+        in_menu, needs_synthesis_v1, needs_synthesis_v2, plurality_v2, resolve_v1, resolve_v2,
         resolve_v3, route_screen_v3,
     )
 except ImportError:  # Direct script execution.
     from resolver import (
-        needs_synthesis_v1, needs_synthesis_v2, plurality_v2, resolve_v1, resolve_v2,
+        in_menu, needs_synthesis_v1, needs_synthesis_v2, plurality_v2, resolve_v1, resolve_v2,
         resolve_v3, route_screen_v3,
     )
 
@@ -649,8 +649,8 @@ V2_CATEGORIES = {None, "direct-mismatch", "over-promise", "under-promise"}
 
 def _valid_proof_stage(value, role=None):
     valid = (
-        value.get("verdict") in V2_VERDICTS and value.get("proof") in PROOFS and
-        "category" in value and value.get("category") in V2_CATEGORIES and
+        in_menu(value.get("verdict"), V2_VERDICTS) and in_menu(value.get("proof"), PROOFS) and
+        "category" in value and in_menu(value.get("category"), V2_CATEGORIES) and
         all(isinstance(value.get(field), str) and bool(value[field].strip())
             for field in ("claim", "evidence"))
     )
@@ -658,14 +658,22 @@ def _valid_proof_stage(value, role=None):
                       (value.get("role") == role and type(value.get("cleared_bar")) is bool))
 
 
+def _stage_miss(result, reason):
+    """An abstain record that keeps the attempts the provider call already spent."""
+    record = {"status": "abstain", "reason": reason}
+    if isinstance(result, dict) and "attempts" in result:
+        record["attempts"] = result["attempts"]
+    return record
+
+
 def _checked_stage(result, name, required):
     if not isinstance(result, dict) or result.get("status") != "ok":
         if isinstance(result, dict) and result.get("status") == "abstain":
             return result, None
-        return {"status": "abstain", "reason": f"{name} returned no result"}, None
+        return _stage_miss(result, f"{name} returned no result"), None
     value = result.get("value")
     if not isinstance(value, dict) or not required(value):
-        return {"status": "abstain", "reason": f"{name} response is missing required fields"}, None
+        return _stage_miss(result, f"{name} response is missing required fields"), None
     return result, value
 
 
@@ -711,7 +719,7 @@ def _judge_full(pair, models, run_test=None):
         "synthesis": synthesis_call_v2,
     })
     prong_roles = tuple(PRONGS if resolver_id == "v1" else PRONGS_V2)
-    valid_snap = (lambda value: value.get("verdict") in VERDICTS) if resolver_id == "v1" \
+    valid_snap = (lambda value: in_menu(value.get("verdict"), VERDICTS)) if resolver_id == "v1" \
         else _valid_proof_stage
     budget = models.get("budget")
 
@@ -741,7 +749,7 @@ def _judge_full(pair, models, run_test=None):
     checked_prongs = []
     for index, result in enumerate(prong_results):
         role = prong_roles[index] if index < len(prong_roles) else None
-        required = (lambda value: value.get("verdict") in VERDICTS) \
+        required = (lambda value: in_menu(value.get("verdict"), VERDICTS)) \
             if resolver_id == "v1" else (lambda value, role=role: _valid_proof_stage(value, role))
         checked_prongs.append(_checked_stage(result, "prong", required))
     trail["prongs"] = [result for result, _ in checked_prongs]
@@ -759,7 +767,7 @@ def _judge_full(pair, models, run_test=None):
             cracked = True
             escalated = [
                 _checked_stage(
-                    result, "escalated prong", lambda value: value.get("verdict") in VERDICTS
+                    result, "escalated prong", lambda value: in_menu(value.get("verdict"), VERDICTS)
                 )
                 for result in invoke("prongs_escalated", pair, strong)
             ]                                                         # escalate to strong prongs
@@ -802,7 +810,7 @@ def _judge_full(pair, models, run_test=None):
     needs_synthesis = (needs_synthesis_v1(trail) if resolver_id == "v1"
                        else needs_synthesis_v2(trail))
     if needs_synthesis:                              # 5. synthesis, only when contested
-        valid_synthesis = (lambda value: value.get("verdict") in VERDICTS) \
+        valid_synthesis = (lambda value: in_menu(value.get("verdict"), VERDICTS)) \
             if resolver_id == "v1" else _valid_proof_stage
         synthesis_result, syn = _checked_stage(
             invoke("synthesis", pair, snap, ch, prongs, bs, strong),
