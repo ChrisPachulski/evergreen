@@ -366,6 +366,29 @@ if ROOT="$ROOT" python3 - <<'PY'
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
+
+root = Path(os.environ["ROOT"])
+completed = subprocess.run(
+    [sys.executable, str(root / "cli/evergreen"), "receipt", "--json", "--repo", str(root),
+     "--benchmark-manifest", "eval/bench/public/0.4.0/manifest.json"],
+    check=True, capture_output=True, text=True,
+)
+benchmark = json.loads(completed.stdout)["benchmark"]
+assert benchmark["artifact_count"] == 5
+assert benchmark["evidence_state"] == "declared_publication"
+PY
+then
+  ok "receipt accepts the published 0.4.0 benchmark manifest"
+else
+  no "receipt accepts the published 0.4.0 benchmark manifest"
+fi
+
+if ROOT="$ROOT" python3 - <<'PY'
+import json
+import os
+from pathlib import Path
 
 root = Path(os.environ["ROOT"])
 claude = json.loads((root / ".claude-plugin/plugin.json").read_text())

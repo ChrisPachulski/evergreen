@@ -233,7 +233,8 @@ Use `--json` when another tool needs these facts as structured fields:
 
 An optional checked-in public benchmark manifest identifies declared evidence; it does not prove a
 fresh provider execution, artifact reverification, or detector-quality result. Artifacts the
-manifest names must exist as regular files; the raw dataset rows it names are local and ignored
+manifest names must exist as regular files, or, when stored as numbered parts, their parts manifest
+and every part it lists must; the raw dataset rows it names are local and ignored
 by git, so a fresh clone reports them as absent under `local_datasets` rather than refusing.
 
 No grade verifier ships: an earned quality grade needs detector evidence this tree does not publish,
