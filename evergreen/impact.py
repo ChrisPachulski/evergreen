@@ -151,6 +151,24 @@ DECLARATION_RE = re.compile(
     # backtracks inside the identifier and revives the match one character short (`fs` -> `f`).
     rb"([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_])(?![ \t]*=[ \t]*(?:require|import)[ \t]*\()"
 )
+# Swift writes access and other modifiers in any order (`static public func`), and narrows a setter
+# alone with `private(set)`, so Swift gets its own pattern; _declares_public picks the access word
+# out of the run. `class` is a modifier only when a member keyword ends the run, and a reserved word
+# is never a name: `class func + (...)` would otherwise fall back to a class called func.
+SWIFT_MODIFIERS = (
+    rb"(?:public|open|internal|private|fileprivate)(?:\(set\))?"
+    rb"|final|static|override|mutating|nonmutating|borrowing|consuming|indirect|lazy|weak"
+    rb"|unowned(?:\((?:safe|unsafe)\))?|nonisolated(?:\(unsafe\))?|dynamic|optional|distributed|async"
+)
+SWIFT_DECLARATION_RE = re.compile(
+    rb"(?m)^([ \t]*)((?:(?:" + SWIFT_MODIFIERS +
+    rb"|class(?=[ \t]+(?:(?:" + SWIFT_MODIFIERS + rb")[ \t]+)*(?:func|var|let)[ \t]))[ \t]+)*)"
+    rb"(class|struct|enum|protocol|actor|func|let|var)[ \t]+()"
+    rb"(?!(?:class|struct|enum|protocol|extension|func|let|var|init|subscript|typealias|operator"
+    rb"|import|case|static|public|internal|private|fileprivate)(?![A-Za-z0-9_]))"
+    rb"([A-Za-z_][A-Za-z0-9_]*)"
+)
+SWIFT_ACCESS_MARKERS = frozenset((b"public", b"open", b"internal"))
 # TypeScript/JavaScript class and interface members carry no declaration keyword; a name
 # followed by `(` at member indentation is the only lexical signal available. Reachability is
 # still gated below on the enclosing scope being a public type, so call statements inside
@@ -749,13 +767,14 @@ def _bounded_regular_bytes(path, limit):
         return None
 
 
-def _exceeds_file_limit(path):
-    """True for a regular file past MAX_FILE_BYTES: a bound that was hit, not a missing file."""
+def _exceeds_file_limit(path, limit=None):
+    """True for a regular file past the limit (MAX_FILE_BYTES unless given): a bound that was hit,
+    not a missing file."""
     try:
         info = path.lstat()
     except OSError:
         return False
-    return stat.S_ISREG(info.st_mode) and info.st_size > MAX_FILE_BYTES
+    return stat.S_ISREG(info.st_mode) and info.st_size > (MAX_FILE_BYTES if limit is None else limit)
 
 
 PRIVATE_MARKERS = frozenset((b"private", b"fileprivate"))
@@ -766,6 +785,9 @@ def _declares_public(suffix, markers, name, receiver=None, module=False):
     if PRIVATE_MARKERS & set(markers.split()):
         # Swift `private`/`fileprivate` and every language that spells private the same way.
         return False
+    if suffix == ".swift":
+        # The run also holds `static`, `private(set)` and the like, which say nothing about access.
+        return bool(SWIFT_ACCESS_MARKERS & set(markers.split())) or not name.startswith(b"_")
     if suffix in UPPERCASE_EXPORT_SUFFIXES:
         if receiver:
             # A Go method rides its receiver type: `func (r *config) Load()` is unreachable
@@ -909,9 +931,12 @@ def _reachable_declarations(payload, suffix):
                 yield line, 0, kind, name
         return
     java = suffix == ".java"
+    declaration_re = {".java": JAVA_TYPE_RE, ".swift": SWIFT_DECLARATION_RE}.get(
+        suffix, DECLARATION_RE
+    )
     matches = [
         (match.start(), "decl", match)
-        for match in (JAVA_TYPE_RE if java else DECLARATION_RE).finditer(payload)
+        for match in declaration_re.finditer(payload)
         # Outside Rust, `static` is a member modifier; the member scan below owns that form.
         if match.group(3) != b"static" or suffix in MARKED_EXPORT_SUFFIXES
     ]
@@ -1143,13 +1168,18 @@ def _roxygen_related_candidates(
     warnings: "_WarningCollector",
 ) -> "list[tuple[str, int, str]]":
     """Find tracked `man/*.Rd` files and sibling `R/*.R` roxygen blocks naming changed R symbols."""
-    if not symbols or remaining_bytes <= 0:
+    if not symbols:
         return []
     if not any(PurePosixPath(path).suffix.lower() == ".r" for path in scan_paths):
         return []
-    payload, _truncated = _bounded_git_output(
+    payload, truncated = _bounded_git_output(
         repo, ["ls-files", "-z", "--", ":(icase)*.rd", ":(icase)*.r"],
     )
+    if truncated:
+        warnings.add(
+            f"roxygen file listing truncated (maximum {MAX_DOC_LIST_BYTES} path bytes "
+            f"or {DOC_SEARCH_TIMEOUT_SECONDS} seconds)"
+        )
     if payload is None:
         return []
     scan_set = set(scan_paths)
@@ -1157,10 +1187,13 @@ def _roxygen_related_candidates(
         (symbol, re.compile(rb"(?<![A-Za-z0-9_.])" + re.escape(symbol.encode("utf-8")) + rb"(?![A-Za-z0-9_.])"))
         for symbol in symbols
     ]
+    budget_warning = (
+        f"roxygen search truncated (maximum {MAX_DOC_SEARCH_BYTES} bytes, shared with living docs)"
+    )
     found: list[tuple[str, int, str]] = []
     used = 0
     for encoded in payload.split(b"\0"):
-        if not encoded or used >= remaining_bytes:
+        if not encoded:
             continue
         try:
             rel = encoded.decode("utf-8")
@@ -1173,12 +1206,19 @@ def _roxygen_related_candidates(
         suffix = pure.suffix.lower()
         if {part.lower() for part in pure.parts} & EXEMPT_DOC_PARTS:
             continue
+        if used >= remaining_bytes:
+            # Checked here so that only a file the search would have read counts as a hit bound.
+            warnings.add(budget_warning)
+            break
         raw = _bounded_regular_bytes(repo / checked, min(MAX_FILE_BYTES, remaining_bytes - used))
         if raw is None:
             if _exceeds_file_limit(repo / checked):
                 warnings.add(
                     f"roxygen file too large to search: {checked} (maximum {MAX_FILE_BYTES} bytes)"
                 )
+            elif _exceeds_file_limit(repo / checked, remaining_bytes - used):
+                # A smaller file further on may still fit, so the search goes on.
+                warnings.add(budget_warning)
             continue
         used += len(raw)
         if suffix == ".rd":

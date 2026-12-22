@@ -15,7 +15,8 @@ m=""
 case "$m" in light|strict) ;; *) exit 0 ;; esac
 
 # All git checks run against EG_ROOT, not the hook's cwd (which may differ from the project).
-g() { git -C "$EG_ROOT" "$@"; }
+# By default git C-quotes a non-ASCII name, and the closing quote hides the extension matched below.
+g() { git -c core.quotePath=off -C "$EG_ROOT" "$@"; }
 
 # Guard 1: inside a git work tree.
 g rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0

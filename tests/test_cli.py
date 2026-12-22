@@ -453,6 +453,28 @@ class EvergreenCLITests(unittest.TestCase):
         self.assertLessEqual(len(result.stderr), 530)
         self.assertTrue(result.stderr.startswith("evergreen: "))
 
+    def test_impact_unresolved_repo_user_is_a_bounded_input_error(self):
+        result = self.run_cli(
+            "impact", "--repo", "~evergreen_missing_user_7f8f1/x", "a.py"
+        )
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr.count("\n"), 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertLessEqual(len(result.stderr), 530)
+        self.assertTrue(result.stderr.startswith("evergreen: "))
+
+    def test_till_unresolved_repo_user_is_a_bounded_input_error(self):
+        result = self.run_cli("till", "--repo", "~evergreen_missing_user_7f8f1/x")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr.count("\n"), 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertLessEqual(len(result.stderr), 530)
+        self.assertTrue(result.stderr.startswith("evergreen: "))
+
     def test_receipt_unresolved_manifest_user_is_a_bounded_input_error(self):
         git_repo = self.make_git_repo()
 
@@ -744,6 +766,33 @@ class JudgeCLITests(CLIHarness):
         path = self.repo / "DOC.md"
         path.write_text(text, encoding="utf-8")
         return str(path)
+
+    def assert_unresolved_user_reaches_no_provider(self, *options):
+        environment, prompt = self.fake_codex(codex_events({"findings": [], "summary": "none"}))
+
+        result = self.run_cli("judge", *options, env=environment)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "evergreen: 'Could not determine home directory.'\n")
+        # The stand-in counts every call it gets, so no count file means it never ran.
+        self.assertFalse((prompt.parent / "count").exists())
+
+    def test_an_unresolved_repo_user_is_refused_before_any_provider_call(self):
+        self.assert_unresolved_user_reaches_no_provider(
+            "--repo", "~evergreen_missing_user_7f8f1/x",
+            "--doc", self.write_document("Claims about cli.py.\n"),
+        )
+
+    def test_an_unresolved_doc_user_is_refused_before_any_provider_call(self):
+        self.assert_unresolved_user_reaches_no_provider(
+            "--repo", str(self.repo), "--doc", "~evergreen_missing_user_7f8f1/a.md"
+        )
+
+    def test_an_unresolved_inventory_user_is_refused_before_any_provider_call(self):
+        self.assert_unresolved_user_reaches_no_provider(
+            "--repo", str(self.repo), "--inventory", "~evergreen_missing_user_7f8f1/a.json"
+        )
 
     def test_findings_and_summary_are_printed_and_the_call_exits_zero(self):
         value = {
