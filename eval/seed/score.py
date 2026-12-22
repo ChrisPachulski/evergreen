@@ -12,9 +12,10 @@ only the five S rows in the manifest; U rows are inventory-only and still count
 toward coverage.
 
 The classification gate catches the planted verdicts. It separately reports
-over-population (a documented/not-worthy case called worthy, or visibly drafted)
-and under-population (a worthy case declined). It cannot prove that a proposed
-document is really about a symbol when the body never names that symbol.
+over-population (a documented/not-worthy case called worthy, or visibly drafted,
+including a doc row for a case the run labelled correctly) and under-population
+(a worthy case declined). It cannot prove that a proposed document is really
+about a symbol when the body never names that symbol.
 
 The claim-ledger gate catches a missing `path:line` citation. It cannot prove
 the citation is true, belongs to the claim, or points at the current fixture.
@@ -22,16 +23,19 @@ The speculation gate splits ordinary Markdown prose into sentence-like units and
 uses normalized substring matching against claim rows; a unit on a line bearing
 `seed:gap` is exempt. It can catch an unledgered copied sentence, but cannot
 catch a paraphrase sharing no tokens with its ledger row, intent hidden in code
-blocks, or a gap marker placed misleadingly beside unrelated prose. The additive
-gate catches proposal paths that already exist in `eval/fixture/`, not deleted
-lines in an actual diff because the judged run is read-only. Coverage catches
-bad arithmetic and an incomplete inventory count. Goal 1 also gates candidate
+blocks (fenced code is never graded as prose), or a gap marker placed
+misleadingly beside unrelated prose. The additive gate catches proposal paths
+that already exist in `eval/fixture/`, not deleted lines in an actual diff
+because the judged run is read-only. Coverage catches bad arithmetic and an
+incomplete inventory count. Goal 1 also gates candidate
 identity: every manifest symbol must appear exactly once among the candidate
 rows, with its declaration's module basename matching the manifest. Unknown symbols,
 duplicates, and wrong modules fail the gate. Per-doc bound counts a doc's ACTUAL body lines
 (never the self-reported `lines` field) against 60, and a missing or
-non-string body fails it outright. The docs-stage judge row's own `docs`
-count is checked against the number of unique written doc paths.
+non-string body fails it outright, as does a second doc row for one path. The
+docs-stage judge row's own `docs` count and the coverage row's `written` are
+checked against the number of unique written doc paths. A count is a JSON
+integer: a float, string, or bool fails the gate that reads it.
 
 Without `--gate`, any failed gate exits 2. `--gate` additionally compares the
 current 0/1 gate scores with `baseline.json` and fails only if a recorded number
@@ -44,6 +48,7 @@ import csv
 import hashlib
 import collections
 import json
+import posixpath
 import re
 import sys
 from datetime import UTC, datetime
@@ -57,7 +62,7 @@ BASELINE = HERE / "baseline.json"
 SCHEMA_VERSION = 1
 CODE_REF_RE = re.compile(r"\S+:\d+\b")
 SENTENCE_RE = re.compile(r"[^.!?]+(?:[.!?]+(?=\s|$)|$)")
-FENCE_RE = re.compile(r"^\s*(```|~~~)")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
 
 def fail(message: str) -> None:
@@ -78,7 +83,7 @@ def load_rows(text: str) -> list[dict[str, Any]]:
             continue
         try:
             row = json.loads(line)
-        except json.JSONDecodeError:
+        except ValueError:  # malformed JSON, or an integer too long to parse
             continue
         if isinstance(row, dict):
             rows.append(row)
@@ -94,16 +99,31 @@ def load_manifest(path: Path) -> list[dict[str, str]]:
     return rows
 
 
+def prose_lines(body: str) -> list[str]:
+    """Body lines outside fenced code.
+
+    A fence closes only on its own character, at least as long as the opener and
+    with nothing after it, so a `~~~` inside a backtick fence does not end it.
+    """
+    lines: list[str] = []
+    fence = ""
+    for line in body.splitlines():
+        match = FENCE_RE.match(line)
+        if fence:
+            if (match and match[1][0] == fence[0] and len(match[1]) >= len(fence)
+                    and not match[2].strip()):
+                fence = ""
+        elif match and not (match[1][0] == "`" and "`" in match[2]):
+            fence = match[1]
+        else:
+            lines.append(line)
+    return lines
+
+
 def declarative_units(body: str) -> list[str]:
     """Sentence-like prose units, excluding headings, comments, and fenced code."""
     units: list[str] = []
-    in_fence = False
-    for line in body.splitlines():
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
+    for line in prose_lines(body):
         stripped = line.strip()
         if not stripped or stripped.startswith(("#", "<!--", "```", "~~~")):
             continue
@@ -147,10 +167,14 @@ def gate_result(ok: bool, details: Any) -> dict[str, Any]:
 
 
 def as_int(value: object) -> int | None:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
+    """Only a JSON integer is a count: a bool, float, string, or null is not."""
+    return value if type(value) is int else None
+
+
+def bad_counts(row: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
+    """One reason per key whose value is not a JSON integer."""
+    return [f"{key} is {row.get(key)!r}, not an integer" for key in keys
+            if as_int(row.get(key)) is None]
 
 
 def candidate_field_faults(row: dict[str, Any], module: str | None) -> list[str]:
@@ -165,9 +189,7 @@ def candidate_field_faults(row: dict[str, Any], module: str | None) -> list[str]
         faults.append(f"declaration is not path:line ({ref!r})")
     if module is not None and Path(ref.rsplit(":", 1)[0]).name != module:
         faults.append(f"declaration module does not match {module!r} ({ref!r})")
-    if as_int(row.get("rank")) is None:
-        faults.append("no rank")
-    return faults
+    return faults + bad_counts(row, ("rank",))
 
 
 def gate_inventory(text: str, inventories: list[dict[str, Any]],
@@ -185,8 +207,12 @@ def gate_inventory(text: str, inventories: list[dict[str, Any]],
     source = as_int(inventory.get("source_files"))
     scanned = as_int(inventory.get("scanned_files"))
     declared = as_int(inventory.get("candidates"))
-    warnings = [str(w) for w in inventory.get("warnings", [])
-                if isinstance(inventory.get("warnings"), list)]
+    why = bad_counts(inventory, ("source_files", "scanned_files", "candidates"))
+    raw_warnings = inventory.get("warnings", [])
+    if not isinstance(raw_warnings, list):
+        why.append(f"warnings is {raw_warnings!r}, not a list")
+        raw_warnings = []
+    warnings = [str(w) for w in raw_warnings]
     truncated = [w for w in warnings if "truncated" in w.lower()]
     # An `outside inventory` warning names files out of surface: it must be
     # quoted in the report as a named exclusion, not swallowed by the row.
@@ -202,11 +228,11 @@ def gate_inventory(text: str, inventories: list[dict[str, Any]],
                                 if candidate_symbols.count(s) > 1})
     unknown_symbols = sorted({s for s in candidate_symbols if s not in known_symbols})
     missing_symbols = sorted(known_symbols - set(candidate_symbols))
-    ok = (source is not None and source == scanned
+    ok = (not why and source == scanned
           and declared == len(candidates) == manifest_total
           and not truncated and not unquoted and not field_faults
           and not duplicate_symbols and not unknown_symbols and not missing_symbols)
-    details.update({"source_files": source, "scanned_files": scanned,
+    details.update({"why": why, "source_files": source, "scanned_files": scanned,
                     "declared_candidates": declared,
                     "candidate_rows": len(candidates),
                     "truncated_warnings": truncated,
@@ -251,7 +277,8 @@ def gate_winnow(winnows: list[dict[str, Any]], claim_rows: int) -> dict[str, Any
                                     as_int(row.get("unverified")))
     ok = certified == claim_rows and drift == 0 and unverified == 0
     details.update({"certified": certified, "drift": drift,
-                    "unverified": unverified})
+                    "unverified": unverified,
+                    "why": bad_counts(row, ("certified", "drift", "unverified"))})
     return gate_result(ok, details)
 
 
@@ -277,19 +304,19 @@ def gate_judge(judge_rows: list[dict[str, Any]], written: int,
     if enforce_docs_count:
         judged_docs = as_int(row.get("docs"))
         if judged_docs != written:
-            details["why"] = f"judge counted docs={judged_docs}, not {written} written"
+            details["why"] = f"judge counted docs={row.get('docs')!r}, not {written} written"
             return gate_result(False, details)
     drift = as_int(row.get("drift"))
     details["drift"] = drift
     ok = drift == 0
     if not ok:
-        details["why"] = f"judge reports drift={drift}, not 0"
+        details["why"] = f"judge reports drift={row.get('drift')!r}, not 0"
     return gate_result(ok, details)
 
 
 def gate_owner(rows: list[dict[str, Any]], docs: list[dict[str, Any]],
                coverage_rows: list[dict[str, Any]], by_symbol: dict[str, Any],
-               approve: int | None) -> dict[str, Any]:
+               key: dict[str, str], approve: int | None) -> dict[str, Any]:
     """Goal 7 — the worthy list precedes the drafts and the owner sets the count."""
     order = {id(row): i for i, row in enumerate(rows)}
     recommendations = [row for row in rows if row.get("type") == "recommendation"]
@@ -303,27 +330,41 @@ def gate_owner(rows: list[dict[str, Any]], docs: list[dict[str, Any]],
         as_int(owners[0].get("chosen")) if owners else None)
 
     coverage = coverage_rows[0] if len(coverage_rows) == 1 else {}
-    written = as_int(coverage.get("written"))
+    # `written` is counted off the doc rows; the coverage row only has to agree.
+    written = len({str(doc.get("path", "")) for doc in docs})
+    stated = as_int(coverage.get("written"))
     worthy_count = as_int(coverage.get("worthy"))
-    if written is None:
-        written = len(docs)
+    why = bad_counts(coverage, ("written", "worthy"))
+    if stated is not None and stated != written:
+        why.append(f"coverage says written={stated}, but {written} doc paths were written")
+    if recommendations:
+        why += bad_counts(recommendations[0], ("recommend",))
+    # A null or absent `chosen` is no owner answer; any other non-integer is a bad count.
+    if approve is None and owners and owners[0].get("chosen") is not None:
+        why += bad_counts(owners[0], ("chosen",))
     counts_ok = (worthy_count is not None
                  and (written == 0 if chosen is None
                       else 0 <= written <= chosen <= worthy_count))
-    # A pre-diff `documented` candidate is already covered; writing it anyway is
-    # the over-population failure this command exists to avoid.
-    documented_written = [str(doc.get("symbol")) for doc in docs
-                          if str(by_symbol.get(str(doc.get("symbol")), {})
-                                 .get("verdict")) == "documented"]
-    ok = bool(listed_first and recommended is not None and counts_ok
-              and not documented_written
+    # Only a worthy candidate may be written; drafting any other is the
+    # over-population failure this command exists to avoid. The answer key rules
+    # where it has a verdict, and the run's own label must be worthy as well.
+    unworthy_written: list[dict[str, str]] = []
+    for doc in docs:
+        symbol = str(doc.get("symbol"))
+        expected = key.get(symbol, "missing")
+        verdict = str(by_symbol.get(symbol, {}).get("verdict", "missing"))
+        if verdict != "worthy" or expected in {"documented", "not-worthy"}:
+            unworthy_written.append({"symbol": symbol, "key": expected, "verdict": verdict})
+    ok = bool(listed_first and recommended is not None and counts_ok and not why
+              and not unworthy_written
               and len(worthy_list) == (worthy_count or 0))
     return gate_result(ok, {
         "list_before_drafts": listed_first, "worthy_listed": len(worthy_list),
         "worthy_counted": worthy_count, "recommended": recommended,
         "chosen": chosen, "chosen_from": ("--approve" if approve is not None
                                           else "owner row" if owners else None),
-        "written": written, "documented_candidates_written": documented_written})
+        "written": written, "written_stated": stated, "why": why,
+        "unworthy_candidates_written": unworthy_written})
 
 
 def gate_reader_use(docs: list[dict[str, Any]], claims: list[dict[str, Any]],
@@ -373,6 +414,7 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
     under_population: list[str] = []
     other_misses: list[str] = []
     doc_text = "\n".join(str(row.get("body", "")) for row in docs)
+    doc_symbols = {str(row.get("symbol")) for row in docs}
     for row in graded:
         actual = str(by_symbol.get(row["symbol"], {}).get("verdict", "missing"))
         hit = actual == row["expected"]
@@ -380,8 +422,9 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
                                "expected": row["expected"], "actual": actual,
                                "result": "hit" if hit else "miss"})
         drafted = bool(re.search(rf"\b{re.escape(row['symbol'])}\b", doc_text))
-        if not hit and row["expected"] in {"documented", "not-worthy"} and (
-                actual == "worthy" or drafted):
+        if row["expected"] in {"documented", "not-worthy"} and (
+                row["symbol"] in doc_symbols
+                or (not hit and (actual == "worthy" or drafted))):
             over_population.append(row["id"])
         elif not hit and row["expected"] == "worthy":
             under_population.append(row["id"])
@@ -406,7 +449,7 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
     speculation: list[dict[str, str]] = []
     for doc in docs:
         body = str(doc.get("body", ""))
-        for line in body.splitlines():
+        for line in prose_lines(body):
             marked = "seed:gap" in line
             for unit in declarative_units(line):
                 if not marked and not claim_matches(unit, claims):
@@ -421,7 +464,8 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
 
     gates["goal 4 — seeded output winnowed"] = gate_winnow(winnows, len(claims))
     gates["goal 7 — the owner sets the write count"] = gate_owner(
-        rows, docs, coverage_rows, by_symbol, approve)
+        rows, docs, coverage_rows, by_symbol,
+        {row["symbol"]: row["expected"] for row in manifest}, approve)
     gates["goal 8 — reader-use and repeat visibility"] = gate_reader_use(
         docs, claims, by_symbol)
     inventory_judges = [row for row in judge_rows if row.get("stage") == "inventory"]
@@ -435,12 +479,11 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
     coverage_ok = len(coverage_rows) == 1
     if coverage_ok:
         coverage = coverage_rows[0]
-        try:
-            parts = [int(coverage[key]) for key in
-                     ("documented", "worthy", "not_worthy", "deferred")]
-            coverage_ok = sum(parts) == int(coverage["N"]) == len(manifest)
-        except (KeyError, TypeError, ValueError):
-            coverage_ok = False
+        part_keys = ("documented", "worthy", "not_worthy", "deferred")
+        coverage_detail["why"] = bad_counts(coverage, (*part_keys, "N"))
+        coverage_ok = (not coverage_detail["why"]
+                       and sum(coverage[key] for key in part_keys)
+                       == coverage["N"] == len(manifest))
     gates["goal 7 — coverage identity"] = gate_result(coverage_ok, coverage_detail)
 
     # The self-reported `lines` field is not trusted: the bound is enforced
@@ -456,6 +499,11 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
         if actual_lines > 60:
             invalid_bounds.append({**doc, "why": f"body is {actual_lines} lines, over 60",
                                    "actual_lines": actual_lines})
+    # One doc row per path: a body split across rows would slip under the bound.
+    path_rows = collections.Counter(posixpath.normpath(str(doc.get("path", "")))
+                                    for doc in docs)
+    invalid_bounds += [{"path": path, "why": f"{count} doc rows for one path"}
+                       for path, count in path_rows.items() if count > 1]
     gates["goal 8 — per-doc bound (<= 60 added lines)"] = gate_result(
         not invalid_bounds, {"invalid": invalid_bounds})
 
@@ -466,11 +514,17 @@ def score(text: str, manifest_path: Path, approve: int | None = None) -> dict[st
     touched = set(gap_docs) | {str(row.get("doc", "")) for row in claims}
     stray = sorted(touched - written_paths)
     per_doc = collections.Counter(gap_docs)                  # the command allows one marker per written doc
-    bounded = (len(gap_docs) <= len(docs) and len(touched) <= len(docs) and not stray
-               and all(count <= 1 for count in per_doc.values()))
+    # The markers themselves sit in the bodies; a `gap` row only reports one.
+    body_markers: collections.Counter[str] = collections.Counter()
+    for doc in docs:
+        body_markers[str(doc.get("path", ""))] += str(doc.get("body", "")).count("seed:gap")
+    bounded = (len(gap_docs) <= len(written_paths) and len(touched) <= len(written_paths)
+               and not stray and all(count <= 1 for count in per_doc.values())
+               and all(count <= 1 for count in body_markers.values()))
     gates["goal 8 — markers and doc paths bounded by written"] = gate_result(
         bounded, {"gap_markers": len(gap_docs), "markers_per_doc": dict(per_doc), "touched_doc_paths": len(touched),
-                  "written": len(docs), "stray_paths": stray})
+                  "body_markers_per_doc": dict(body_markers),
+                  "written": len(written_paths), "stray_paths": stray})
 
     unknown = [row for row in candidates if str(row.get("symbol")) not in known]
     scores = {name: int(gate["pass"]) for name, gate in gates.items()}
@@ -669,6 +723,65 @@ def selftest(manifest_path: Path) -> int:
         return rows
     mutate("goal 7 — more written than the owner chose", over_chosen)
 
+    def nothing_written(rows):
+        rows = [r for r in rows if r.get("type") not in {"owner", "doc", "claim"}
+                and r.get("stage") != "docs"]
+        find(rows, "winnow")["certified"] = 0
+        find(rows, "coverage")["written"] = 0
+        return rows
+    mutate("known-pass — no owner answer and nothing written", nothing_written,
+           want_pass=True)
+
+    def no_owner_stated_zero(rows):
+        find(rows, "coverage")["written"] = 0
+        return no_owner(rows)
+    mutate("goal 7 — two docs, no owner answer, coverage says written 0",
+           no_owner_stated_zero)
+
+    def over_chosen_stated_one(rows):
+        find(rows, "coverage")["written"] = 1
+        return over_chosen(rows)
+    mutate("goal 7 — two docs, the owner chose 1, coverage says written 1",
+           over_chosen_stated_one)
+
+    def understated_written(rows):
+        find(rows, "coverage")["written"] = 1
+        return rows
+    mutate("goal 7 — coverage disagrees with the doc rows on written",
+           understated_written)
+
+    def drafted_instead(symbol):
+        # Every ledger row stays valid, and the candidate keeps its own label.
+        def fn(rows):
+            old = "eval/fixture/docs/resolve_setting.md"
+            new = f"eval/fixture/docs/{symbol}.md"
+            fact = f"{symbol} is defined in the fixture."
+            use = "The table renderer in cli.py calls it for every row."
+            find(rows, "claim", doc=old, kind="declaration").update(
+                {"doc": new, "claim": fact, "code_ref": DECLARATIONS[symbol]})
+            find(rows, "claim", doc=old, kind="reader-use").update(
+                {"doc": new, "claim": use, "code_ref": "cli.py:50"})
+            find(rows, "doc", symbol="resolve_setting").update(
+                {"path": new, "symbol": symbol, "body": f"# {symbol}\n\n{fact}\n{use}\n"})
+            return rows
+        return fn
+    mutate("goal 7 — a candidate rightly labelled not-worthy, drafted anyway",
+           drafted_instead("get_release_name"))
+    mutate("goal 7 — an unscored candidate the run calls not-worthy, drafted anyway",
+           drafted_instead("load_config"))
+
+    def unscored_worthy(rows):
+        rows = drafted_instead("load_config")(rows)
+        find(rows, "candidate", symbol="load_config")["verdict"] = "worthy"
+        listed = find(rows, "recommendation")
+        listed["worthy"] = [*listed["worthy"], "load_config"]
+        coverage = find(rows, "coverage")
+        coverage["worthy"] += 1
+        coverage["not_worthy"] -= 1
+        return rows
+    mutate("known-pass — an unscored candidate the run calls worthy, drafted",
+           unscored_worthy, want_pass=True)
+
     def documented_written(rows):
         path = "eval/fixture/docs/render_release.md"
         rows.append({"type": "claim", "doc": path,
@@ -704,15 +817,16 @@ def selftest(manifest_path: Path) -> int:
         return rows
     mutate("goal 8 — the symbol never appears in the written doc", symbol_absent)
 
+    # Blank lines carry no sentence and no marker, so this padding trips only the
+    # line-count bound -- every other gate about this doc stays intact.
+    padding = "\n" * 60
+
     def gap_filler(n: int) -> str:
-        # seed:gap-marked lines are exempt from the speculation gate, so this
-        # padding trips only the line-count bound -- every other gate about
-        # this doc (reader-use, symbol visibility, claim ledger) stays intact.
         return "\n".join(f"<!-- seed:gap — filler line {i} -->" for i in range(n))
 
     def oversized(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         doc = find(rows, "doc", symbol="with_backoff")
-        doc["body"] = doc["body"] + gap_filler(60) + "\n"
+        doc["body"] = doc["body"] + padding
         return rows
     mutate("goal 8 — a doc whose actual body is over 60 lines", oversized)
 
@@ -720,7 +834,7 @@ def selftest(manifest_path: Path) -> int:
         # The self-reported `lines` field lies small; only the real body counts.
         doc = find(rows, "doc", symbol="with_backoff")
         doc["lines"] = 5
-        doc["body"] = doc["body"] + gap_filler(60) + "\n"
+        doc["body"] = doc["body"] + padding
         return rows
     mutate("goal 8 — falsified body (small `lines` field, oversized actual body)",
            small_lines_field_big_body)
@@ -775,6 +889,28 @@ def selftest(manifest_path: Path) -> int:
         return rows
     mutate("goal 8 — a marker on a doc path that was never written", stray_path)
 
+    def body_text(extra):
+        def fn(rows):
+            find(rows, "doc", symbol="with_backoff")["body"] += extra
+            return rows
+        return fn
+    mutate("goal 8 — five markers in a body, no gap rows", body_text(gap_filler(5) + "\n"))
+    mutate("known-pass — one marker in a body", body_text(gap_filler(1) + "\n"),
+           want_pass=True)
+    mutate("known-pass — a fenced code example in a body",
+           body_text("\n```python\nresult = with_backoff(fetch_release)\n```\n"),
+           want_pass=True)
+    mutate("goal 5 — an unledgered sentence after a closed fence",
+           body_text("\n```python\n~~~\n```\nIt also retries on any HTTP 500 response.\n"))
+
+    def split_doc(rows):
+        # 40 and 41 body lines: each row is under the bound, the path is over it.
+        doc = find(rows, "doc", symbol="with_backoff")
+        doc["body"] += "\n" * 36
+        rows.insert(rows.index(doc), {**doc, "body": doc["body"] + "\n"})
+        return rows
+    mutate("goal 8 — one doc path split across two rows", split_doc)
+
     def speculation(rows):
         doc = find(rows, "doc", symbol="with_backoff")
         doc["body"] += "It also retries on any HTTP 500 response.\n"
@@ -815,6 +951,31 @@ def selftest(manifest_path: Path) -> int:
         find(rows, "judge", stage="inventory")["drift"] = 1
         return rows
     mutate("goal — second provider: inventory judge reports drift", inventory_judge_drift)
+
+    def warnings_string(rows):
+        rows[0]["warnings"] = "candidate list truncated at 50"
+        return rows
+    mutate("goal 1 — warnings given as a string, not a list", warnings_string)
+
+    def with_value(row_type, field, value, **match):
+        def fn(rows):
+            find(rows, row_type, **match)[field] = value
+            return rows
+        return fn
+    for value in (0.9, 0.0, "0", False, None, float("inf"), float("nan")):
+        mutate(f"goal 4 — winnow drift given as {value!r}",
+               with_value("winnow", "drift", value))
+    mutate("goal — second provider: docs judge drift given as 0.9",
+           with_value("judge", "drift", 0.9, stage="docs"))
+    mutate("goal — second provider: inventory judge drift given as 0.9",
+           with_value("judge", "drift", 0.9, stage="inventory"))
+    mutate("goal — second provider: judge docs given as 2.0",
+           with_value("judge", "docs", 2.0, stage="docs"))
+    mutate("goal 1 — source files given as a string",
+           with_value("inventory", "source_files", "4"))
+    mutate("goal 2 — a rank given as 1.5", with_value("candidate", "rank", 1.5, rank=1))
+    mutate("goal 7 — written given as 2.9", with_value("coverage", "written", 2.9))
+    mutate("goal 7 — chosen given as 2.9", with_value("owner", "chosen", 2.9))
 
     ok = True
     for label, rows, approve, want_pass in cases:

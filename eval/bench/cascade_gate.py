@@ -457,6 +457,16 @@ def evaluate_cost_gate(actual, counterfactual, threshold, accept_projected):
 
 # -- decision packet ------------------------------------------------------------------------------
 
+def _validate_thresholds(thresholds):
+    """Refuse any threshold a gate comparison could not enforce: NaN compares false both ways."""
+    for name, value in thresholds.items():
+        if (not isinstance(value, (int, float)) or isinstance(value, bool) or
+                not 0 <= value <= 1):
+            raise ValueError(
+                f"{name.replace('_', ' ')} must be a finite number between 0 and 1"
+            )
+
+
 def build_decision_packet(
     artifact_path, dataset_path, receipt_path, *, adjudicated_path=None,
     full_v2_artifact_path=None, historical_lane_path=None, accept_projected_cost_gate=False,
@@ -466,6 +476,12 @@ def build_decision_packet(
     """Build the full offline decision packet. Raises ValueError on any structural/binding
     problem (mismatched hashes/ids, incomplete coverage, abstentions) — the caller turns that
     into a fail-closed packet rather than letting an exception escape as a bare traceback."""
+    _validate_thresholds({
+        "recall_threshold": recall_threshold,
+        "natural_precision_floor": natural_precision_floor,
+        "flag_rate_ceiling": flag_rate_ceiling,
+        "cost_reduction_threshold": cost_reduction_threshold,
+    })
     receipt, receipt_sha256 = load_receipt(receipt_path)
     dataset_sha256, dataset_by_id = bind_probe_dataset(dataset_path, receipt)
     probe_ids = set(dataset_by_id)
@@ -674,6 +690,16 @@ def main(argv=None):
     parser.add_argument("--json", type=Path, required=True, help="where to write the decision packet")
     parser.add_argument("--table", type=Path, default=None, help="optional human-readable table path")
     args = parser.parse_args(argv)
+    thresholds = {
+        "recall_threshold": args.recall_threshold,
+        "natural_precision_floor": args.natural_precision_floor,
+        "flag_rate_ceiling": args.flag_rate_ceiling,
+        "cost_reduction_threshold": args.cost_reduction_threshold,
+    }
+    try:
+        _validate_thresholds(thresholds)
+    except ValueError as error:
+        parser.error(str(error))
 
     try:
         packet = build_decision_packet(
@@ -681,10 +707,7 @@ def main(argv=None):
             adjudicated_path=args.adjudicated, full_v2_artifact_path=args.full_v2_artifact,
             historical_lane_path=args.historical_lane_summary,
             accept_projected_cost_gate=args.accept_projected_cost_gate,
-            recall_threshold=args.recall_threshold,
-            natural_precision_floor=args.natural_precision_floor,
-            flag_rate_ceiling=args.flag_rate_ceiling,
-            cost_reduction_threshold=args.cost_reduction_threshold,
+            **thresholds,
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
         packet = {"schema_version": 1, "passed": False, "error": str(error)}

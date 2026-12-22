@@ -134,10 +134,14 @@ def evidence_rejection(evidence: object) -> str | None:
 
 
 def as_int(value: object) -> int | None:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
+    """Only a JSON integer is a count: a bool, float, string, or null is not."""
+    return value if type(value) is int else None
+
+
+def bad_counts(row: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
+    """One reason per key whose value is not a JSON integer."""
+    return [f"{key} is {row.get(key)!r}, not an integer" for key in keys
+            if as_int(row.get(key)) is None]
 
 
 def verdict_identity_faults(verdicts: list[dict[str, Any]],
@@ -189,6 +193,8 @@ def score(text: str, manifest_path: Path) -> dict[str, Any]:
     inventory_ok = len(inventories) == 1
     if inventory_ok:
         inventory = inventories[0]
+        inventory_details["why"] = bad_counts(
+            inventory, ("tracked", "on_disk", "gap_accounted"))
         inventory_ok = (
             as_int(inventory.get("tracked")) == expected_tracked
             and as_int(inventory.get("on_disk")) == expected_on_disk
@@ -251,7 +257,9 @@ def score(text: str, manifest_path: Path) -> dict[str, Any]:
     judge_ok = (len(judges) == 1 and judges[0].get("stage", "report") == "report"
                 and judges[0].get("status") == "ok" and as_int(judges[0].get("drift")) == 0)
     gates: dict[str, dict[str, Any]] = {
-        "second provider — judged report": gate_result(judge_ok, {"rows": judges}),
+        "second provider — judged report": gate_result(
+            judge_ok, {"rows": judges,
+                       "why": [why for row in judges for why in bad_counts(row, ("drift",))]}),
         "goal 1 — inventory": gate_result(inventory_ok, inventory_details),
         "goal 2 — reference graph": gate_result(
             reference_ok, {"verdicts": len(verdicts), "invalid_evidence": invalid_evidence}),
@@ -488,6 +496,19 @@ def selftest(manifest_path: Path) -> int:
         next(r for r in rows if r.get("type") == "judge")["drift"] = 1
         return rows
     mutate("second provider — judge reports drift", judge_drift)
+
+    def with_value(row_type: str, field: str, value: object):
+        def fn(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            next(r for r in rows if r.get("type") == row_type)[field] = value
+            return rows
+        return fn
+    for value in (0.9, 0.0, "0", False, None, float("inf"), float("nan")):
+        mutate(f"second provider — judge drift given as {value!r}",
+               with_value("judge", "drift", value))
+    tracked = base_rows[0]["tracked"]
+    for value in (tracked + 0.9, str(tracked), float("inf")):
+        mutate(f"goal 1 — tracked count given as {value!r}",
+               with_value("inventory", "tracked", value))
 
     ok = True
     for label, rows, prose, want_pass in cases:

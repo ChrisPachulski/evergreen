@@ -72,7 +72,7 @@ The PR Action has no attack row because it gives the model no PR-body input to i
 
 | goal | status | what the check actually proves |
 |------|--------|--------------------------------|
-| 1 — enumerate the whole claim set | enforced | a single census states `N` and a countable command. The command is not re-run. |
+| 1 — enumerate the whole claim set | enforced | a single census states `N` as an integer (a float, string or bool in the row fails, as does a fraction in prose) and a countable command. The command is not re-run. |
 | 2 — a verdict row per claim | enforced | verdict rows == `N`, counted exactly. |
 | 3 — a code `path:line` on every certified row | enforced | the citation is present and is not a doc path. It is never opened. |
 | 4 — every drift proven gone by grep | **proxied** | a drift row scores only when its claim quotes the planted token from `manifest.tsv`. Re-running each grep needs the fixture tree at the run's commit, which the scorer does not have. |

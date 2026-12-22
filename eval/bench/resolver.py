@@ -65,6 +65,9 @@ def resolve_v1(stages):
     """Reproduce the cb24647 trial decision policy without invoking a model."""
     values = _validated_v1(stages)
     if values is None:
+        reason = _recorded_abstention_reason(stages)
+        if reason is not None:
+            return _abstain(stages, reason)
         records = stages.get("prongs_escalated") or stages.get("prongs")
         if isinstance(records, list) and len(records) == 3 and _prongs(stages) is None:
             return _abstain(stages, "one or more prong responses are missing required fields")
@@ -76,7 +79,8 @@ def resolve_v1(stages):
     if missed or len(set(votes)) != 1:
         source = _value(stages, "synthesis")
         if not source or source.get("verdict") not in VERDICTS:
-            return _abstain(stages, "synthesis response is missing required fields")
+            reason = _recorded_abstention_reason(stages)
+            return _abstain(stages, reason or "synthesis response is missing required fields")
     verdict = source["verdict"]
     return {
         "final_status": "complete", "final_verdict": verdict, "verdict": verdict,
@@ -132,7 +136,9 @@ def _abstain_v2(stages, reason):
     }
 
 
-def _recorded_abstention_reason_v2(stages):
+def _recorded_abstention_reason(stages):
+    """The reason trial.py stored when a stage ended the trial. Its v1 and v2 paths run the
+    stages in the same order, take three prongs, and use the same two aggregate prong reasons."""
     def terminal_reason(name):
         record = stages.get(name)
         if not isinstance(record, dict) or record.get("status") != "abstain":
@@ -207,7 +213,7 @@ def resolve_v2(stages):
     """Resolve proof-bearing stages, preserving uncertainty as a semantic outcome."""
     values = _validated_v2(stages)
     if values is None:
-        reason = _recorded_abstention_reason_v2(stages)
+        reason = _recorded_abstention_reason(stages)
         return _abstain_v2(stages, reason or "trial record is incomplete")
     snap, challenge, prongs, blindspot = values
     contested = needs_synthesis_v2(stages)
@@ -217,7 +223,7 @@ def resolve_v2(stages):
     if contested:
         source = _proof_record(_value(stages, "synthesis"))
         if source is None:
-            reason = _recorded_abstention_reason_v2(stages)
+            reason = _recorded_abstention_reason(stages)
             return _abstain_v2(
                 stages, reason or "synthesis response is missing required fields"
             )

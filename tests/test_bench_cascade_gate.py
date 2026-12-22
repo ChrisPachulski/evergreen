@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 
 from eval.bench import cascade_gate
@@ -508,6 +510,56 @@ class QualityGateIntegrationTests(TempDirTestCase):
 
 
 # -- auto-clear false negatives -----------------------------------------------------------------
+
+class ThresholdValidationTests(TempDirTestCase):
+    THRESHOLDS = (
+        "recall_threshold", "natural_precision_floor", "flag_rate_ceiling",
+        "cost_reduction_threshold",
+    )
+
+    def test_packet_rejects_a_threshold_that_is_not_a_finite_fraction(self):
+        fixture = ProbeFixture(tp=10, fn_clear=40, fn_jury=0, fp=0, tn=50)
+        dataset_path, receipt_path, artifact_path = fixture.write(self.root)
+        for name in self.THRESHOLDS:
+            for value in (float("nan"), float("inf"), float("-inf"), -0.01, 1.01, True, "0.8"):
+                with self.subTest(name=name, value=value), \
+                     self.assertRaisesRegex(ValueError, name.replace("_", " ")):
+                    cascade_gate.build_decision_packet(
+                        artifact_path, dataset_path, receipt_path, **{name: value},
+                    )
+
+    def test_packet_accepts_both_ends_of_the_range(self):
+        fixture = ProbeFixture(tp=10, fn_clear=40, fn_jury=0, fp=0, tn=50)
+        dataset_path, receipt_path, artifact_path = fixture.write(self.root)
+        for value in (0, 1):
+            with self.subTest(value=value):
+                packet = cascade_gate.build_decision_packet(
+                    artifact_path, dataset_path, receipt_path,
+                    **dict.fromkeys(self.THRESHOLDS, value),
+                )
+                self.assertEqual(packet["gates"]["cost"]["threshold"], value)
+
+    def test_cli_reports_a_usage_error_and_writes_no_packet(self):
+        # Recall is 0.20 here, so any passing run would come from the threshold alone.
+        fixture = ProbeFixture(tp=10, fn_clear=40, fn_jury=0, fp=0, tn=50)
+        dataset_path, receipt_path, artifact_path = fixture.write(self.root)
+        overlay_path = self.write_json("adjudicated.json", fixture.identity_overlay())
+        json_out = self.root / "packet.json"
+        for name in self.THRESHOLDS:
+            for value in ("nan", "inf", "-0.01", "1.01"):
+                errors = StringIO()
+                with self.subTest(name=name, value=value), redirect_stderr(errors), \
+                     self.assertRaises(SystemExit) as caught:
+                    cascade_gate.main([
+                        "--artifact", str(artifact_path), "--dataset", str(dataset_path),
+                        "--receipt", str(receipt_path), "--adjudicated", str(overlay_path),
+                        "--accept-projected-cost-gate", "--json", str(json_out),
+                        f"--{name.replace('_', '-')}={value}",
+                    ])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn(f"{name.replace('_', ' ')} must be a finite number", errors.getvalue())
+                self.assertFalse(json_out.exists())
+
 
 class AutoClearFalseNegativeTests(TempDirTestCase):
     def test_surfaces_exactly_the_auto_cleared_missed_drift_rows(self):
