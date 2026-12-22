@@ -1301,6 +1301,29 @@ for cmd in "git tag --points-at=HEAD --no-points-at evergreen--v9.9.9" \
   has "$(guard_cmd "$cmd")" "no winnow certification record" \
     "release gate: the creating form $cmd is gated"
 done
+# Git accepts a unique prefix of a long option, so an option not spelled exactly may take the next
+# token as its value; the command is gated when any of its tokens names a release tag.
+for cmd in "git tag --form x evergreen--v9.9.9" "git tag --mess x evergreen--v9.9.9" \
+           "git tag --mess=x evergreen--v9.9.9" "git tag --mess -d evergreen--v9.9.9" \
+           "git tag --annotate --message x evergreen--v9.9.9"; do
+  has "$(guard_cmd "$cmd")" "no winnow certification record" \
+    "release gate: the long-option creating form $cmd is gated"
+done
+for cmd in "git tag --mess x evergreen--v9.9.9 HEAD~1" "git tag --mess=x evergreen--v9.9.9 -f HEAD~1"; do
+  has "$(guard_cmd "$cmd")" "checked-out HEAD" \
+    "release gate: $cmd names another commit and is refused"
+done
+# After the tag name such an option leaves the commit undecidable, so the command is always refused.
+for cmd in "git tag evergreen--v9.9.9 --forc HEAD~1" "git tag evergreen--v9.9.9 --mess x" \
+           "git tag evergreen--v9.9.9 --mess -l" "git tag evergreen--v9.9.9 HEAD~1 --mess x" \
+           "git tag evergreen--v9.9.9 --mess=x HEAD~1"; do
+  has "$(guard_cmd "$cmd")" "checked-out HEAD" \
+    "release gate: $cmd has an inexact option after the tag name and is refused"
+done
+for cmd in "git tag --mess x v1.0.0" "git tag --form x" "git tag --list --sort=refname 'evergreen--v*'" \
+           "git tag --delete evergreen--v9.9.9"; do
+  empty "$(guard_cmd "$cmd")" "release gate: $cmd creates no release tag and passes through"
+done
 empty "$(guard_cmd "git commit -m 'notes on evergreen--v9.9.9'")" \
   "release gate: quoted mention in a commit message is not a tag creation"
 release_subject="$(git -C "$TMP" rev-parse HEAD)"

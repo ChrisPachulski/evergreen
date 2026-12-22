@@ -69,6 +69,18 @@ TAG_VALUE_OPTIONS = {
     "-m", "--message", "-F", "--file", "-u", "--local-user", "--cleanup", "--trailer",
     "--sort", "--format",
 }
+# Every long option `git tag -h` prints, in the forms it prints. Git also accepts any unique prefix
+# of one (`--mess`), so a name outside this set leaves unknown whether the next token is its value.
+TAG_LONG_OPTIONS = {
+    "--list", "--delete", "--verify", "--message", "--contains", "--no-contains", "--merged",
+    "--no-merged",
+} | {
+    prefix + name for prefix in ("--", "--no-") for name in (
+        "annotate", "file", "trailer", "edit", "sign", "cleanup", "local-user", "force",
+        "create-reflog", "column", "omit-empty", "sort", "points-at", "format", "color",
+        "ignore-case",
+    )
+}
 RELEASE_TAG_PREFIX = "evergreen--v"
 # Subcommands that can WRITE THE INDEX, and therefore decide what a commit in the same call
 # finalizes. `add` is only the most common of them: `git mv secrets.txt .env && git commit`,
@@ -584,6 +596,27 @@ def git_subcommand(segment: list[str], git_index: int) -> "str | None":
     return None if index is None else segment[index]
 
 
+def _unknown_long_tag_option(token: str) -> bool:
+    """True for a `--name` or `--name=value` token whose name is not exactly a `git tag` option."""
+    return token.startswith("--") and token != "--" and token.partition("=")[0] not in TAG_LONG_OPTIONS
+
+
+def _untrusted_tag_intent(segment: list[str], tag_index: int) -> "str | None":
+    """Classify a `git tag` whose positionals an unknown long option leaves in doubt.
+
+    The first `evergreen--v*` token counts as the tag being created. An unknown long option after it
+    may or may not take the next token, so whether a commit is named is undecidable, and the command
+    is `release-tag-elsewhere`, which the gate always refuses; the caller can spell the option
+    exactly. With only exact options after it, what follows decides HEAD or elsewhere as usual.
+    """
+    for index in range(tag_index + 1, len(segment)):
+        if segment[index].startswith(RELEASE_TAG_PREFIX):
+            if any(_unknown_long_tag_option(token) for token in segment[index + 1:]):
+                return "release-tag-elsewhere"
+            return _release_tag_intent(segment, index - 1) or "release-tag"
+    return None
+
+
 def _release_tag_intent(segment: list[str], tag_index: int) -> "str | None":
     """Classify one `git tag` argument list; only evergreen--v* creations carry intent.
 
@@ -592,7 +625,9 @@ def _release_tag_intent(segment: list[str], tag_index: int) -> "str | None":
     `release-tag-elsewhere` when it names any other explicit committish — the certification
     gate verifies records against HEAD only, so tagging elsewhere is refused, not guessed at.
     Deletion, listing, and verification forms return None and pass through; a listing without
-    `-l` counts as one only when every option in it is known to belong to a listing.
+    `-l` counts as one only when every option in it is known to belong to a listing. From the
+    first long option that is not spelled exactly, nothing later passes the command through:
+    `-d` may be that option's value (`--mess -d evergreen--v9` creates).
     """
     positionals: list[str] = []
     consume = False
@@ -611,6 +646,8 @@ def _release_tag_intent(segment: list[str], tag_index: int) -> "str | None":
         if token == "--":
             options_ended = True
             continue
+        if _unknown_long_tag_option(token):
+            return _untrusted_tag_intent(segment, tag_index)
         option, equals, _value = token.partition("=")
         if TAG_LISTING_LINES_RE.fullmatch(token):
             listing = True

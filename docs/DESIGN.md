@@ -70,7 +70,10 @@ manifest's patches read Git attributes from the base commit where Git supports i
 When Git reports a changed file binary and its patch has no hunks (or the file changed type), the manifest
 re-reads it with `--text` if a text base blob gained a NUL byte, or if every existing side is text by
 content and the pull request changed a `.gitattributes` file (in any letter case) or renamed, copied,
-or retyped the file; a failure in that check is a manifest error. The CI
+or retyped the file; a failure in that check is a manifest error. By design, a file the pull request
+adds that Git reports binary keeps no hunks unless the pull request also changed a `.gitattributes`
+file and the added file is text by content: an added file with a NUL byte cannot be told from a real
+binary asset, and a no-diff rule already merged at base is honoured. The CI
 model has no tools or project customizations and receives only its provider credential. The
 validator reads finding and unverified citations from Git at the audited head, never from model
 prose; a certified verdict carries only its id and verdict, and the count it joins is the layer's own. The

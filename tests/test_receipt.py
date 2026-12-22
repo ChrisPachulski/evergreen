@@ -371,6 +371,38 @@ class ReceiptTests(unittest.TestCase):
                     "canonical",
                 )
 
+    def test_filesystem_origin_keeps_query_and_fragment_characters(self):
+        remotes = (
+            "/tmp/c#/canonical.git",
+            "/srv/git/a?b/canonical.git",
+            "./a#b/canonical.git",
+            "../a?b#c/canonical.git",
+            "~/a#b/canonical.git",
+            "/srv/a://b/canonical.git",
+        )
+        for remote in remotes:
+            with self.subTest(remote=remote):
+                self.git("remote", "set-url", "origin", remote)
+                repository = build_receipt(self.repo)["repository"]
+                self.assertEqual(repository["origin"], remote)
+                self.assertEqual(repository["name"], "canonical")
+
+        self.git("remote", "set-url", "origin", "/srv/git/proj#1.git")
+        self.assertEqual(build_receipt(self.repo)["repository"]["name"], "proj#1")
+
+    def test_url_origin_with_a_user_drops_query_and_fragment(self):
+        self.git(
+            "remote",
+            "set-url",
+            "origin",
+            "https://alice:secret@example.invalid/owner/repo.git?token=query-secret#fragment-secret",
+        )
+
+        self.assertEqual(
+            build_receipt(self.repo)["repository"]["origin"],
+            "https://[redacted]@example.invalid/owner/repo.git",
+        )
+
     def test_missing_or_unusable_origin_falls_back_to_worktree_name(self):
         self.git("remote", "remove", "origin")
         self.assertEqual(build_receipt(self.repo)["repository"]["name"], "repo")

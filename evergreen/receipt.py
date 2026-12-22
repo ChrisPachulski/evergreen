@@ -250,7 +250,8 @@ def _one_git_line(output, name):
 
 def _repository_name(root, origin):
     path = None
-    if origin and "://" in origin:
+    # A scheme has no slash before "://"; a filesystem path such as /srv/a://b/repo.git does.
+    if origin and re.match(r"[^/]+://", origin):
         try:
             parsed = urlsplit(origin.replace("://[redacted]@", "://", 1))
         except ValueError:
@@ -274,30 +275,32 @@ def _repository_name(root, origin):
 def _redact_remote(remote):
     if re.match(r"[A-Za-z][A-Za-z0-9+.-]*::", remote):
         return "[redacted]"
-    try:
-        parsed = urlsplit(remote)
-        if "://" in remote and parsed.scheme not in _REMOTE_SCHEMES:
+    if remote.startswith(("/", "./", "../", "~/")):
+        # "?" and "#" are ordinary characters in a filesystem path.
+        return remote
+    if "://" in remote:
+        try:
+            parsed = urlsplit(remote)
+            if parsed.scheme not in _REMOTE_SCHEMES:
+                return "[redacted]"
+            remote = urlunsplit(parsed._replace(query="", fragment=""))
+            if parsed.username is not None:
+                host = parsed.hostname or ""
+                if ":" in host:
+                    host = f"[{host}]"
+                port = f":{parsed.port}" if parsed.port is not None else ""
+                return urlunsplit((
+                    parsed.scheme,
+                    f"[redacted]@{host}{port}",
+                    parsed.path,
+                    "",
+                    "",
+                ))
+        except ValueError:
             return "[redacted]"
-        remote = urlunsplit(parsed._replace(query="", fragment=""))
-        if parsed.scheme and parsed.username is not None:
-            host = parsed.hostname or ""
-            if ":" in host:
-                host = f"[{host}]"
-            port = f":{parsed.port}" if parsed.port is not None else ""
-            return urlunsplit((
-                parsed.scheme,
-                f"[redacted]@{host}{port}",
-                parsed.path,
-                "",
-                "",
-            ))
-    except ValueError:
-        return "[redacted]"
     scp = re.fullmatch(r"([^/@:\s]+)@([^:\s]+):(.+)", remote)
     if scp:
         return f"[redacted]@{scp.group(2)}:{scp.group(3)}"
-    if remote.startswith(("/", "./", "../", "~/")):
-        return remote
     return "[redacted]" if "@" in remote else remote
 
 
