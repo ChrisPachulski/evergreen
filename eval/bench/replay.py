@@ -213,6 +213,21 @@ def _snap_cell(result):
     return f"{result['precision']:.3f}/{result['recall']:.3f}/{result['f1']:.3f}"
 
 
+def _require_replayable(rows):
+    """Refuse a public projection, or pair ids repeated across one invocation's artifacts."""
+    seen = set()
+    for row in rows:
+        if "trial" in row and "stages" not in (row.get("got") or {}):
+            raise ValueError(
+                f"{row.get('id')}: artifact is a public projection, which carries no stage "
+                "outputs; decision replay needs the frozen trial artifact"
+            )
+        pair_id = row.get("id")
+        if pair_id is not None and pair_id in seen:
+            raise ValueError(f"replay artifacts contain duplicate pair ids, first: {pair_id}")
+        seen.add(pair_id)
+
+
 def _replay_main(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("artifacts", nargs="+")
@@ -227,6 +242,7 @@ def _replay_main(argv):
         document, digest = artifact_snapshot(path)
         rows.extend(artifact_rows(document))
         hashes.append(digest)
+    _require_replayable(rows)
     replayed = replay_rows(rows, args.resolver, expect_stored=args.expect_stored)
     completed = sum(row["got"]["final_status"] == "complete" for row in replayed)
     abstained = len(replayed) - completed

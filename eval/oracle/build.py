@@ -1649,7 +1649,8 @@ def load_development_rows(public_manifest, development_package):
         document = _loads_strict(before)
     except (UnicodeError, json.JSONDecodeError, ValueError):
         raise PackageError("public split manifest is invalid") from None
-    if (not isinstance(document, dict) or document.get("schema_version") != 2 or
+    if (not isinstance(document, dict) or
+            type(document.get("schema_version")) is not int or document["schema_version"] != 2 or
             set(document) != {"schema_version", "similarity_policy_sha256",
                               "reference_corpus_sha256", "subject_commit", "subject_tree",
                               "datasets", "rows"}):

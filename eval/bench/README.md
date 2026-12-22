@@ -89,7 +89,9 @@ constant ID `pair`. Consistency comes from machinery, not from the model behavin
 3. **Replay and folding are deterministic code.** Contested cases can receive a synthesis-model
    verdict; [`resolver.py`](resolver.py) validates and folds the stored stage outputs into the
    decision. Every stage output ships in the artifact, and `replay.py --expect-stored` re-derives
-   the stored decision bit-for-bit with no model call.
+   the stored decision bit-for-bit with no model call. The published 0.4.0 files are a projection
+   that keeps structured outcomes without stage outputs, so `replay.py` refuses them;
+   `publication.py verify` and `run_bench.py --rescore` are the checks that run on them.
 4. **Everything that could drift is pinned.** Provider, CLI version, model names, the SHA-256
    of every judge source file, the dataset hashes, and the clean published repo commit are
    stamped into every artifact; the launcher refuses to start otherwise.
