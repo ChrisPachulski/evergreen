@@ -303,6 +303,8 @@ def load_rescore(path):
         validate_benchmark_row(row, require_result=not legacy)
         if legacy and row.get("got") is not None and not isinstance(row["got"], dict):
             raise ValueError("legacy benchmark row result must be an object or null")
+    if len({row["id"] for row in rows}) != len(rows):
+        raise ValueError("rescore artifact contains duplicate pair ids")
     return rows
 
 

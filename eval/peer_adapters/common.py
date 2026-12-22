@@ -75,12 +75,12 @@ def _validate_request_bytes(payload, applicable_languages):
 
 
 def _terminate(process):
-    if process.poll() is not None:
-        return
+    # The group can outlive its leader, so it is killed even when the child has exited.
     try:
         os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    except (PermissionError, ProcessLookupError):
+        if process.poll() is None:
+            process.kill()
     process.wait()
 
 
@@ -152,7 +152,10 @@ def _run_bounded(command, payload, timeout):
                 target.extend(chunk)
                 if len(target) > maximum:
                     raise peers.PeerError(f"peer {key.data} is too large")
-        return_code = process.wait()
+        try:
+            return_code = process.wait(timeout=max(0.01, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired as error:
+            raise peers.PeerError("peer process timed out") from error
         if return_code != 0:
             raise peers.PeerError("peer process failed")
         return bytes(output)

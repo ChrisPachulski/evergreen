@@ -207,6 +207,12 @@ def _snap_rows(rows):
     return snapped
 
 
+def _snap_cell(result):
+    if not result["metrics_available"]:
+        return "unavailable"
+    return f"{result['precision']:.3f}/{result['recall']:.3f}/{result['f1']:.3f}"
+
+
 def _replay_main(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("artifacts", nargs="+")
@@ -237,9 +243,9 @@ def _replay_main(argv):
             language_rows = [row for row in rows if row.get("language", "unknown") == language]
             current = score(rows_from_transcript(language_rows))
             snap = score(rows_from_transcript(_snap_rows(language_rows)))
-            print(f"{language}\tv1={current['precision']:.3f}/{current['recall']:.3f}/"
-                  f"{current['f1']:.3f}\tsnap={snap['precision']:.3f}/"
-                  f"{snap['recall']:.3f}/{snap['f1']:.3f}")
+            reason = "" if current["metrics_available"] and snap["metrics_available"] else \
+                "\tmetrics unavailable: completed core rows must include both label classes"
+            print(f"{language}\tv1={_snap_cell(current)}\tsnap={_snap_cell(snap)}{reason}")
     return 0
 
 

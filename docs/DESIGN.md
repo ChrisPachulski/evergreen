@@ -117,7 +117,8 @@ Its three bounded failures return instead of raising: a timeout returns exit 124
 overflow 125, a command the OS refuses to start 126, and captured output is dropped on failure unless `preserve_partial` keeps the truncated
 prefix. The process-group termination described above is enforced here. The peer adapters do not
 use this gate: they keep their own launcher, `_run_bounded` in `eval/peer_adapters/common.py`,
-which raises `PeerError` on a timeout instead of returning an exit code.
+which raises `PeerError` on a timeout instead of returning an exit code and kills the peer's
+process group on every exit, a successful one included.
 
 CI outcomes are deliberately distinct: **complete and clean**, **complete with findings**, and
 **complete with unverified** all mean the validated review finished; only the first is a clean
