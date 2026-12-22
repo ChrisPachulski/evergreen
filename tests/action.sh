@@ -734,6 +734,22 @@ run_driver dirty-index "$(clean_result)"
 contains "$SUMMARY_FILE" 'docs still match the code' "dirty index caused an incorrect nothing-to-check skip"
 pass "prefilter is bound to the head commit"
 
+make_repo code-renamed-to-doc
+printf '%s\n' 'import argparse' 'parser = argparse.ArgumentParser()' \
+  'parser.add_argument("--workers")' 'parser.parse_args()' > "$REPO/app.py"
+git -C "$REPO" commit -qam parser
+BASE_SHA="$(git -C "$REPO" rev-parse HEAD)"
+git -C "$REPO" mv app.py app.md
+printf '%s\n' 'import argparse' 'parser = argparse.ArgumentParser()' 'parser.parse_args()' > "$REPO/app.md"
+git -C "$REPO" commit -qam rename
+HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
+[[ "$(git -C "$REPO" diff --name-status "$BASE_SHA" "$HEAD_SHA")" = R* ]] || fail "fixture is not a rename"
+run_driver code-renamed-to-doc "$(clean_result)"
+[ "$STATUS" -eq 0 ] || fail "code renamed to a doc name should be reviewed (got $STATUS)"
+not_contains "$SUMMARY_FILE" "No code-with-docs changes" "code renamed to a doc name skipped the review"
+contains "$PROMPT_FILE" 'demo --workers 4' "code renamed to a doc name lost the claim on its removed flag"
+pass "code renamed to a doc name is still reviewed"
+
 make_repo version-timeout
 TEST_CLAUDE_BEHAVIOR=hang-version TEST_CLI_TIMEOUT_SECONDS=0.1 \
   run_driver version-timeout '' true

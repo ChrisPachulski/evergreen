@@ -23,6 +23,7 @@ DIFF_HEADER_ALLOWANCE = 16_384
 DEFAULT_TIMEOUT_SECONDS = 15
 BINARY_SNIFF_BYTES = 8000  # git's own heuristic: a NUL byte in this prefix means binary
 HUNK_RE = re.compile(r"(?ms)^@@ .*?(?=^@@ |\Z)")
+HUNK_HEADER_RE = re.compile(r"@@ -[0-9]+(?:,([0-9]+))? \+[0-9]+(?:,([0-9]+))? @@")
 SEED_RES = (
     re.compile(r"--[A-Za-z0-9][A-Za-z0-9_-]*"),
     re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b"),
@@ -282,14 +283,37 @@ def _unhidden_patch(
     return patch, truncated
 
 
-def _seeds(hunks: list[str]) -> set[str]:
-    seeds = set()
-    for hunk in hunks:
-        changed = "\n".join(
+def _changed_lines(hunk: str) -> list[str]:
+    """Return a hunk's removed and added lines without the file headers of a later section."""
+    header = HUNK_HEADER_RE.match(hunk)
+    if header is None:
+        return [
             line[1:]
             for line in hunk.splitlines()
             if line[:1] in {"+", "-"} and not line.startswith(("+++", "---"))
-        )
+        ]
+    # The header's counts, not a line's first characters, tell "-" + "--flag" from a "---" header.
+    old, new = (1 if count is None else int(count) for count in header.groups())
+    changed = []
+    for line in hunk.split("\n")[1:]:
+        if old <= 0 and new <= 0:
+            break
+        marker = line[:1]
+        if marker == "\\":  # "\ No newline at end of file" is on neither side
+            continue
+        if marker != "+":
+            old -= 1
+        if marker != "-":
+            new -= 1
+        if marker in {"+", "-"}:
+            changed.append(line[1:])
+    return changed
+
+
+def _seeds(hunks: list[str]) -> set[str]:
+    seeds = set()
+    for hunk in hunks:
+        changed = "\n".join(_changed_lines(hunk))
         for pattern in SEED_RES:
             seeds.update(pattern.findall(changed))
     return seeds

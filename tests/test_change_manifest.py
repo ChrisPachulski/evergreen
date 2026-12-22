@@ -346,6 +346,38 @@ class ChangeManifestTests(unittest.TestCase):
         self.assertIn("DEFAULT_ALPHA", manifest["contract_seeds"])
         self.assertNotIn(".hidden", manifest["contract_seeds"])
 
+    def test_changed_lines_that_start_with_two_dashes_seed(self):
+        self.write("usage.txt", "Usage: tool\n--force-write   write files\n")
+        base = self.commit("base")
+        self.write("usage.txt", "Usage: tool\n--allow-write   write files\n++KEEP_GOING")
+        head = self.commit("changes")
+
+        manifest = change_manifest.build_manifest(self.repo, base, head)
+
+        self.assertEqual(
+            manifest["contract_seeds"], ["--allow-write", "--force-write", "KEEP_GOING"]
+        )
+
+    @unittest.skipUnless(os.name == "posix", "symlinks need no privilege only on POSIX")
+    def test_a_type_change_does_not_seed_its_file_header_paths(self):
+        self.write("src/cli.js", "--force-write\nstep(1);")
+        base = self.commit("base")
+        (self.repo / "src/cli.js").unlink()
+        (self.repo / "src/cli.js").symlink_to("other.js")
+        head = self.commit("changes")
+
+        manifest = change_manifest.build_manifest(self.repo, base, head)
+
+        file = manifest["files"][0]
+        self.assertEqual((file["status"], len(file["hunks"])), ("T", 2))
+        self.assertIn("+++ b/src/cli.js", file["hunks"][0])
+        self.assertEqual(manifest["contract_seeds"], ["--force-write"])
+
+    def test_a_hunk_without_a_readable_header_still_skips_file_headers(self):
+        hunk = "@@ unreadable @@\n--- a/src/cli.js\n+++ b/src/cli.js\n-MAX_RETRIES\n"
+
+        self.assertEqual(change_manifest._seeds([hunk]), {"MAX_RETRIES"})
+
     def test_attributes_added_by_the_head_cannot_hide_a_change(self):
         for rule in ("*.js -diff\n", "*.js binary\n"):
             for attributes in (".gitattributes", "src/.gitattributes"):
