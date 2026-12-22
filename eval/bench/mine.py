@@ -99,10 +99,15 @@ def coupled_changes(before, after, lang):
             yield name, db, cb, da, ca
 
 
+def owner_and_project(url):
+    """The last two path parts of a repo URL, without a trailing ".git"."""
+    return url.rstrip("/").removesuffix(".git").split("/")[-2:]
+
+
 def mine_repo(url, lang, max_per_repo):
     from pydriller import Repository
     exts = SRC_EXTS[lang]
-    owner, project = url.rstrip("/").replace(".git", "").split("/")[-2:]
+    owner, project = owner_and_project(url)
     rows, n = [], 0
     for commit in Repository(url, only_modifications_with_file_types=list(exts)).traverse_commits():
         for mf in commit.modified_files:
@@ -149,6 +154,14 @@ def selftest():
         # body-only change (doc identical) must NOT be coupled
         body_only = before.split("\n", 1)[0] + "\n" + after.split("\n", 1)[1]
         assert not list(coupled_changes(before, body_only, lang)), (lang, "body-only leaked")
+    for url, expected in (
+        ("https://github.com/acme/widgets.git", ["acme", "widgets"]),
+        ("https://github.com/acme/widgets.git/", ["acme", "widgets"]),
+        ("https://github.com/acme/widgets", ["acme", "widgets"]),
+        ("https://github.com/acme/widgets.github.io", ["acme", "widgets.github.io"]),
+        ("https://gitlab.com/team.gitops/adder", ["team.gitops", "adder"]),
+    ):
+        assert owner_and_project(url) == expected, (url, owner_and_project(url))
     print("mine selftest ok — coupled detection fires only when doc AND body both change")
 
 

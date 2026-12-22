@@ -324,7 +324,8 @@ def gate_owner(rows: list[dict[str, Any]], docs: list[dict[str, Any]],
     first_doc = next((order[id(row)] for row in rows if row.get("type") == "doc"), None)
     listed_first = bool(recommendations) and (
         first_doc is None or order[id(recommendations[0])] < first_doc)
-    worthy_list = recommendations[0].get("worthy", []) if recommendations else []
+    raw_worthy = recommendations[0].get("worthy", []) if recommendations else []
+    worthy_list = raw_worthy if isinstance(raw_worthy, list) else []
     recommended = as_int(recommendations[0].get("recommend")) if recommendations else None
     chosen = approve if approve is not None else (
         as_int(owners[0].get("chosen")) if owners else None)
@@ -339,6 +340,8 @@ def gate_owner(rows: list[dict[str, Any]], docs: list[dict[str, Any]],
         why.append(f"coverage says written={stated}, but {written} doc paths were written")
     if recommendations:
         why += bad_counts(recommendations[0], ("recommend",))
+    if not isinstance(raw_worthy, list):
+        why.append(f"worthy is {raw_worthy!r}, not a list")
     # A null or absent `chosen` is no owner answer; any other non-integer is a bad count.
     if approve is None and owners and owners[0].get("chosen") is not None:
         why += bad_counts(owners[0], ("chosen",))
@@ -976,6 +979,9 @@ def selftest(manifest_path: Path) -> int:
     mutate("goal 2 — a rank given as 1.5", with_value("candidate", "rank", 1.5, rank=1))
     mutate("goal 7 — written given as 2.9", with_value("coverage", "written", 2.9))
     mutate("goal 7 — chosen given as 2.9", with_value("owner", "chosen", 2.9))
+    for value in (2, None, "ab"):
+        mutate(f"goal 7 — the worthy list given as {value!r}",
+               with_value("recommendation", "worthy", value))
 
     ok = True
     for label, rows, approve, want_pass in cases:

@@ -2,8 +2,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -77,6 +79,64 @@ class PeerAdapterTests(unittest.TestCase):
             output = common._run_bounded(command, payload, timeout=10)
 
         self.assertEqual(output, payload)
+
+    def descendant_pidfile(self):
+        """A path for a descendant's pid; a pid still recorded there at cleanup is killed."""
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        pidfile = Path(directory.name) / "descendant.pid"
+
+        def kill_recorded():
+            if pidfile.exists():
+                try:
+                    os.kill(int(pidfile.read_text()), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+        self.addCleanup(kill_recorded)
+        return pidfile
+
+    def assert_descendant_gone(self, pidfile):
+        pid = int(pidfile.read_text())
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                pidfile.unlink()
+                return
+            time.sleep(0.02)
+        self.fail("a descendant in the peer's process group survived the launcher")
+
+    def test_timeout_kills_group_descendant_after_the_peer_has_exited(self):
+        from eval import peers
+        from eval.peer_adapters import common
+
+        pidfile = self.descendant_pidfile()
+        command = ["/bin/sh", "-c", 'sleep 9 & echo $! > "$1"', "peer", str(pidfile)]
+        with self.assertRaisesRegex(peers.PeerError, "timed out"):
+            common._run_bounded(command, b"x", timeout=0.6)
+        self.assert_descendant_gone(pidfile)
+
+    def test_successful_peer_leaves_no_background_descendant(self):
+        from eval.peer_adapters import common
+
+        pidfile = self.descendant_pidfile()
+        command = ["/bin/sh", "-c",
+                   'sleep 9 </dev/null >/dev/null 2>&1 & echo $! > "$1"; echo ok',
+                   "peer", str(pidfile)]
+        self.assertEqual(common._run_bounded(command, b"x", timeout=10), b"ok\n")
+        self.assert_descendant_gone(pidfile)
+
+    def test_timeout_covers_a_peer_that_closed_its_stdio(self):
+        from eval import peers
+        from eval.peer_adapters import common
+
+        command = ["/bin/sh", "-c", "exec 0<&- 1>&- 2>&-; exec sleep 5"]
+        started = time.monotonic()
+        with self.assertRaisesRegex(peers.PeerError, "timed out"):
+            common._run_bounded(command, b"x", timeout=0.5)
+        self.assertLess(time.monotonic() - started, 2)
 
     def test_drift_guardian_invokes_pinned_api_and_emits_exact_bound_decisions(self):
         from eval import peers

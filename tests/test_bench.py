@@ -1557,6 +1557,26 @@ class ScoringTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "empty"):
                 runner.subset_rows(rows, ids_path)
 
+    def test_rescore_refuses_duplicate_pair_ids(self):
+        rows = self.transcript(("inconsistent", "inconsistent", 1), ("consistent", "consistent", 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "artifact.json"
+            ids_path = Path(tmp) / "ids.txt"
+            ids_path.write_text(rows[0]["id"] + "\n")
+            command = ["run_bench.py", "--rescore", str(path)]
+            for wrap in (lambda value: value, lambda value: {"schema_version": 1, "rows": value}):
+                path.write_text(json.dumps(wrap([*rows, rows[0]])))
+                for arguments in (command, [*command, "--ids", str(ids_path)]):
+                    output = StringIO()
+                    with self.subTest(arguments=arguments), \
+                         mock.patch.object(runner.sys, "argv", arguments), \
+                         redirect_stdout(output), \
+                         self.assertRaisesRegex(ValueError, "duplicate pair ids"):
+                        runner.main()
+                    self.assertEqual(output.getvalue(), "")
+                path.write_text(json.dumps(wrap(rows)))
+                self.assertEqual(runner.load_rescore(path), rows)
+
     def transcript(self, *cells):
         """Completed rows from (label, verdict, count) cells."""
         return [

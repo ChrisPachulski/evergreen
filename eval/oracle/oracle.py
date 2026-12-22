@@ -253,6 +253,22 @@ def _control_spec(seed, source_bytes):
     return spec
 
 
+def canonical_https_origin(origin):
+    """Return whether an origin is credential-free HTTPS in its one accepted spelling."""
+    if (type(origin) is not str or not re.fullmatch(r"https://[!-~]+", origin) or
+            "%" in origin):
+        return False
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        return False
+    # An authority equal to its parsed host is lower case, with no credentials and no port.
+    return bool(parsed.hostname and parsed.netloc == parsed.hostname and
+                not parsed.hostname.endswith(".") and
+                not parsed.query and not parsed.fragment and parsed.geturl() == origin and
+                all(part not in ("", ".", "..") for part in parsed.path.split("/")[1:]))
+
+
 def validate_seed(seed):
     """Validate every seed field and every derived byte identity."""
     if not isinstance(seed, dict):
@@ -273,9 +289,7 @@ def validate_seed(seed):
 
     source = seed["source"]
     _exact_keys(source, _SOURCE_KEYS, "oracle source")
-    parsed = urlsplit(_text(source["origin"], "source origin", 4096))
-    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or
-            parsed.password is not None or parsed.query or parsed.fragment):
+    if not canonical_https_origin(_text(source["origin"], "source origin", 4096)):
         raise OracleError("source origin must be a credential-free HTTPS URL")
     if type(source["commit"]) is not str or not _COMMIT.fullmatch(source["commit"]):
         raise OracleError("source commit is invalid")

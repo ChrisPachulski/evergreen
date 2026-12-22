@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import argparse
 import fnmatch
+import functools
 import hashlib
 import hmac
 import json
@@ -14,11 +15,10 @@ import secrets
 import stat
 import subprocess
 import sys
-from urllib.parse import urlsplit
 
 from .oracle import (
     LANGUAGE_ADAPTERS, MUTATION_OPERATORS, ORACLE_KINDS, OracleError, _mutated_source, _row,
-    run_seed, semantic_noop_suffix, validate_seed,
+    canonical_https_origin, run_seed, semantic_noop_suffix, validate_seed,
 )
 from .split import (
     LANGUAGES, REFERENCE_CATEGORIES, SimilarityError, assign_split, load_similarity_policy,
@@ -129,6 +129,21 @@ _REFERENCE_POLICY = {
 }
 
 
+def _malformed_input(message):
+    """Turn a type or shape error that escapes an entry point into a clean package error."""
+    def decorate(function):
+        @functools.wraps(function)
+        def checked(*arguments, **options):
+            try:
+                return function(*arguments, **options)
+            except PackageError:
+                raise
+            except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
+                raise PackageError(message) from error
+        return checked
+    return decorate
+
+
 def _canonical(value):
     try:
         return json.dumps(
@@ -156,10 +171,13 @@ def _unique_object(pairs):
 
 
 def _loads_strict(raw):
-    return json.loads(
-        raw, parse_constant=lambda item: (_ for _ in ()).throw(ValueError(item)),
-        object_pairs_hook=_unique_object,
-    )
+    try:
+        return json.loads(
+            raw, parse_constant=lambda item: (_ for _ in ()).throw(ValueError(item)),
+            object_pairs_hook=_unique_object,
+        )
+    except RecursionError as error:
+        raise ValueError("JSON nesting is too deep") from error
 
 
 def _sha256_file(path, label):
@@ -192,7 +210,8 @@ def _public_recipe(manifest_path, language, extraction):
     if type(relative) is not str:
         raise PackageError("oracle source provenance extraction recipe is invalid")
     pure = PurePosixPath(relative)
-    if (pure.is_absolute() or pure.as_posix() != relative or len(pure.parts) != 2 or
+    if (not re.fullmatch(r"[a-z]+/[A-Za-z0-9_.-]+\.json", relative) or
+            pure.is_absolute() or pure.as_posix() != relative or len(pure.parts) != 2 or
             pure.parts[0] != language or pure.suffix != ".json" or
             any(part in ("", ".", "..") or part.startswith(".") for part in pure.parts)):
         raise PackageError("oracle source provenance extraction recipe path is invalid")
@@ -211,7 +230,7 @@ def _public_recipe(manifest_path, language, extraction):
         "language": language,
         "steps": [{"argv": ["git", "show", "--no-ext-diff", "COMMIT:PATH"]}],
     }
-    if recipe != expected_recipe:
+    if _canonical(recipe) != _canonical(expected_recipe):
         raise PackageError("public extraction recipe is invalid")
 
 
@@ -282,16 +301,13 @@ def _validate_public_sources(manifest_path, sources, toolchains):
         if not isinstance(source, dict) or set(source) != source_keys:
             raise PackageError("oracle source provenance source fields are invalid")
         language = source["language"]
-        parsed = urlsplit(source["origin"]) if type(source["origin"]) is str else None
         if (language not in LANGUAGES or type(source["source_id"]) is not str or
                 not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", source["source_id"]) or
                 source["source_id"] in seen_ids or type(source["project"]) is not str or
                 not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", source["project"]) or
                 type(source["lineage_id"]) is not str or
                 not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", source["lineage_id"]) or
-                parsed is None or parsed.scheme != "https" or not parsed.hostname or
-                parsed.username is not None or parsed.password is not None or
-                parsed.query or parsed.fragment or
+                not canonical_https_origin(source["origin"]) or
                 type(source["commit"]) is not str or
                 not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", source["commit"]) or
                 type(source["tree"]) is not str or
@@ -302,6 +318,7 @@ def _validate_public_sources(manifest_path, sources, toolchains):
         license_record = source["license"]
         if (not isinstance(license_record, dict) or set(license_record) != {
                 "spdx", "path", "sha256"} or
+                type(license_record["spdx"]) is not str or
                 license_record["spdx"] not in PUBLIC_SOURCE_LICENSES or
                 not _public_source_path(license_record["path"]) or
                 type(license_record["sha256"]) is not str or
@@ -320,10 +337,11 @@ def _validate_public_sources(manifest_path, sources, toolchains):
 
         blobs = source["source_blobs"]
         blob_keys = {"repository_path", "input_path", "blob_oid", "sha256", "oracle_kind"}
-        if not isinstance(blobs, list) or not blobs or len(blobs) > MAX_SOURCE_SEEDS:
+        if (not isinstance(blobs, list) or not blobs or len(blobs) > MAX_SOURCE_SEEDS or
+                any(not isinstance(item, dict) or type(item.get("input_path")) is not str
+                    for item in blobs)):
             raise PackageError("oracle source provenance blob inventory is invalid")
-        if blobs != sorted(blobs, key=lambda item: item.get("input_path", "")
-                           if isinstance(item, dict) else ""):
+        if blobs != sorted(blobs, key=lambda item: item["input_path"]):
             raise PackageError("oracle source provenance blob inventory is not canonical")
         local_paths = set()
         local_repository_paths = set()
@@ -425,6 +443,7 @@ def _source_aggregates(sources):
     return aggregates
 
 
+@_malformed_input("oracle source provenance is malformed")
 def validate_provenance(path, *, require_ready=True):
     """Validate the public source contract without opening any private corpus artifact."""
     document = _load_json(path, "oracle source provenance")
@@ -436,7 +455,7 @@ def validate_provenance(path, *, require_ready=True):
     if (type(document["schema_version"]) is not int or document["schema_version"] != 1 or
             document["kind"] != "evergreen-oracle-source-pack-provenance" or
             document["source_pack_id"] != SOURCE_PACK_ID or
-            document["requirements"] != PROVENANCE_REQUIREMENTS):
+            _canonical(document["requirements"]) != _canonical(PROVENANCE_REQUIREMENTS)):
         raise PackageError("oracle source provenance contract is invalid")
     expected_policy = {
         "provenance_schema_sha256": _sha256_file(
@@ -503,7 +522,9 @@ def validate_provenance(path, *, require_ready=True):
     for aggregate in aggregates:
         if not isinstance(aggregate, dict) or set(aggregate) != {
                 "language", "projects", "seed_claims", "oracle_kind_counts",
-                "oracle_kind_projects"}:
+                "oracle_kind_projects"} or not all(
+                    isinstance(aggregate[key], dict)
+                    for key in ("oracle_kind_counts", "oracle_kind_projects")):
             raise PackageError("oracle source provenance aggregate is invalid")
         language = aggregate["language"]
         values = [aggregate["projects"], aggregate["seed_claims"],
@@ -578,6 +599,7 @@ def _git_object(repository, *arguments, maximum=MAX_PUBLIC_SOURCE_BLOB_BYTES):
     return completed.stdout
 
 
+@_malformed_input("public source checkout input is malformed")
 def verify_public_source_checkout(manifest_path, source_id, repository):
     """Recompute one public source witness from an exact local Git object database."""
     validate_provenance(manifest_path, require_ready=False)
@@ -706,6 +728,7 @@ def _validate_custody_artifact_semantics(provenance, artifact_paths, artifact_ra
         for source in provenance["sources"]
     }
     expected_rows = {}
+    witnessed_blobs = set()
     for seed_hash, lineage, seed in entries:
         candidates = []
         for candidate in provenance["sources"]:
@@ -728,6 +751,10 @@ def _validate_custody_artifact_semantics(provenance, artifact_paths, artifact_ra
         if len(candidates) != 1:
             raise PackageError("private custody seed manifest does not match public inventory")
         source, blob = candidates[0]
+        witness = (source["source_id"], blob["input_path"])
+        if witness in witnessed_blobs:
+            raise PackageError("private custody seed manifest does not match public inventory")
+        witnessed_blobs.add(witness)
         expected_argv = [
             LANGUAGE_ADAPTERS[source["language"]], f"/input/{blob['input_path']}",
             "/control/oracle-v1.json",
@@ -788,6 +815,7 @@ def _validate_custody_artifact_semantics(provenance, artifact_paths, artifact_ra
     return expected_aggregates
 
 
+@_malformed_input("private custody input is malformed")
 def validate_private_custody(path, provenance_path):
     """Validate a private receipt and bounded artifact semantics without disclosing rows."""
     resolved = Path(path).resolve()
@@ -847,6 +875,7 @@ def validate_private_custody(path, provenance_path):
     for artifact in artifacts:
         if (not isinstance(artifact, dict) or set(artifact) != {
                 "role", "relative_path", "sha256", "bytes"} or
+                type(artifact["role"]) is not str or
                 artifact["role"] not in expected_artifacts or artifact["role"] in artifact_map or
                 artifact["sha256"] != expected_artifacts[artifact["role"]] or
                 type(artifact["bytes"]) is not int or artifact["bytes"] < 1):
@@ -863,7 +892,7 @@ def validate_private_custody(path, provenance_path):
         try:
             file_identity = (os.stat(absolute_asset, follow_symlinks=False).st_dev,
                              os.stat(absolute_asset, follow_symlinks=False).st_ino)
-        except OSError:
+        except (OSError, ValueError):
             raise PackageError("private custody artifact path is invalid") from None
         if absolute_asset in distinct_paths or file_identity in distinct_files:
             raise PackageError("private custody requires distinct artifact paths")
@@ -904,13 +933,14 @@ def validate_private_custody(path, provenance_path):
         if not isinstance(receipt, dict) or set(receipt) != receipt_keys:
             raise PackageError("private custody toolchain receipt is invalid")
         language = receipt["language"]
-        expected = toolchains.get(language)
+        expected = toolchains.get(language) if type(language) is str else None
         if (expected is None or language in seen_languages or
                 receipt["toolchain_id"] != expected["toolchain_id"] or
                 receipt["identity_sha256"] != expected["identity_sha256"] or
                 any(type(receipt[key]) is not str or
                     not re.fullmatch(r"[0-9a-f]{64}", receipt[key])
                     for key in ("executable_sha256", "adapter_sha256")) or
+                type(receipt["sandbox_image"]) is not str or
                 source_adapters[language] != {receipt["adapter_sha256"]} or
                 source_images[language] != {receipt["sandbox_image"]}):
             raise PackageError("private custody toolchain receipt is invalid")
@@ -922,7 +952,7 @@ def validate_private_custody(path, provenance_path):
     recomputed_aggregates = _validate_custody_artifact_semantics(
         provenance, artifact_paths, artifact_raw,
     )
-    if split_aggregates != recomputed_aggregates:
+    if _canonical(split_aggregates) != _canonical(recomputed_aggregates):
         raise PackageError("private custody split capacity does not match artifact semantics")
     if not isinstance(split_aggregates, list) or len(split_aggregates) != 2:
         raise PackageError("private custody split capacity is invalid")
@@ -1607,6 +1637,7 @@ def _read_private_rows(path, maximum=64 * 1024 * 1024):
     return raw, rows
 
 
+@_malformed_input("oracle development input is malformed")
 def load_development_rows(public_manifest, development_package):
     """Load only a caller-supplied development package; no holdout path is accepted."""
     from eval.bench.split_manifest import _manifest_v2
@@ -1625,7 +1656,7 @@ def load_development_rows(public_manifest, development_package):
         raise PackageError("public split manifest is invalid")
     try:
         assignments = _manifest_v2(document)[0]
-    except ValueError as error:
+    except (TypeError, ValueError) as error:
         raise PackageError("public split manifest is invalid") from error
     _policy, policy_hash = load_similarity_policy()
     if document["similarity_policy_sha256"] != policy_hash:
@@ -1649,7 +1680,8 @@ def load_development_rows(public_manifest, development_package):
     if hashlib.sha256(raw).hexdigest() != declarations[0].get("sha256"):
         raise PackageError("development package hash does not match the public manifest")
     expected_ids = {row_id for row_id, split in assignments.items() if split == "dev"}
-    if (len(assignments) != len(document["rows"]) or
+    if (any(not isinstance(row, dict) or type(row.get("id")) is not str for row in rows) or
+            len(assignments) != len(document["rows"]) or
             {row.get("id") for row in rows} != expected_ids or
             any(row.get("split") != "dev" or
                 row.get("similarity_policy_sha256") != policy_hash or
@@ -1689,9 +1721,13 @@ def main(argv=None):
     source_checkout.add_argument("--repository", required=True)
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if arguments.command == "development":
-        rows = load_development_rows(Path(arguments.manifest), Path(arguments.package))
-        for row in sorted(rows, key=lambda item: item["id"]):
-            sys.stdout.buffer.write(_canonical(row) + b"\n")
+        try:
+            package = _package_bytes(
+                load_development_rows(Path(arguments.manifest), Path(arguments.package))
+            )
+        except PackageError as error:
+            parser.exit(2, f"oracle development package invalid: {error}\n")
+        sys.stdout.buffer.write(package)
         return 0
     if arguments.command == "validate-provenance":
         try:

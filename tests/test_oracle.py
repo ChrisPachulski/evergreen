@@ -544,6 +544,26 @@ class OracleTests(unittest.TestCase):
         with self.assertRaisesRegex(oracle.OracleError, "SHA-256"):
             oracle.validate_seed(seed)
 
+    def test_source_origin_is_accepted_in_one_canonical_spelling_only(self):
+        from eval.oracle.oracle import OracleError, seed_sha256, validate_seed
+
+        seed = self.seed()
+        origin = seed["source"]["origin"]
+        validate_seed(seed)
+        for spelling in (
+            "HTTPS" + origin[5:], origin.replace("example.invalid", "Example.invalid"),
+            origin + "\t", " " + origin, origin + "/", origin + "?", origin + "#",
+            origin.replace("https://", "https://user@"), "https://[example.invalid/x.git",
+            origin.replace(".invalid/", ".invalid:443/"), origin.replace(".invalid/", ".invalid:/"),
+            origin.replace(".invalid/", ".invalid./"), origin.replace("/example/", "//example/"),
+            origin.replace("/example/", "/./example/"), origin.replace("/example/", "/x/../example/"),
+            origin.replace("/example/", "/%65xample/"),
+        ):
+            seed["source"]["origin"] = spelling
+            seed["seed_sha256"] = seed_sha256(seed)
+            with self.subTest(spelling=spelling), self.assertRaisesRegex(OracleError, "origin"):
+                validate_seed(seed)
+
     def test_unknown_or_ambiguous_mutation_and_observable_are_invalid(self):
         from eval.oracle import oracle
 

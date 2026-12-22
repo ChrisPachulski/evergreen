@@ -128,6 +128,22 @@ class ReplayTests(unittest.TestCase):
                 self.assertIn("not compared with the stored decisions", replayed)
                 self.assertIn("--expect-stored", replayed)
 
+    def test_compare_snap_reports_unavailable_metrics_for_one_label_class(self):
+        reason = "metrics unavailable: completed core rows must include both label classes"
+        consistent = self.row()
+        single = self.replay_output([consistent], "--compare-snap")
+        self.assertIn(f"Python\tv1=unavailable\tsnap=unavailable\t{reason}\n", single)
+
+        drifted = {**self.row("inconsistent"), "id": "org/repo/g#1", "label": "inconsistent",
+                   "category": "direct-mismatch"}
+        drifted["got"]["stages"] = stages("inconsistent")
+        both = self.replay_output([consistent, drifted], "--compare-snap")
+        self.assertIn("Python\tv1=1.000/1.000/1.000\tsnap=1.000/1.000/1.000\n", both)
+
+        drifted["got"].update({"final_status": "abstain", "final_verdict": None})
+        snap_only = self.replay_output([consistent, drifted], "--compare-snap")
+        self.assertIn(f"Python\tv1=unavailable\tsnap=1.000/1.000/1.000\t{reason}\n", snap_only)
+
     def test_v2_expect_stored_preserves_early_snap_abstention(self):
         reason = "snap response is missing required fields"
         trial_stages = {
