@@ -206,9 +206,10 @@ def eval_settings(provider, strong, cheap, workers, policy, max_provider_attempt
 
 
 def checkpoint_interval(resolver):
-    """v3 checkpoints (and, via write_artifact, synchronously mirrors) every completed row so a
-    crash never loses more than one row's worth of provider-attempt spend; v1/v2 keep the
-    coarser interval that predates the ceiling and its per-row accounting."""
+    """v3 checkpoints (and, via write_artifact, synchronously mirrors) every row, in submission
+    order, so a crash loses at most the provider-attempt spend of the rows in flight: up to the
+    concurrency, one row at concurrency 1. v1/v2 keep the coarser interval that predates the
+    ceiling and its per-row accounting."""
     return 1 if resolver == "v3" else 25
 
 
