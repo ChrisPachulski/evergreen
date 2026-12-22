@@ -943,8 +943,16 @@ GH_VIEWER_FAIL=true GH_LOGIN=octo-dev run_driver rest-identity "$(clean_result)"
 comments_are 'len(c) == 1 and "docs still match the code" in c[0]["body"]' "REST identity fallback did not find its own comment"
 pass "comment identity falls back to REST"
 
+# An Enterprise Managed User login is handle_shortcode.
+make_repo managed-user
+seed_comments managed-user 123 mona-lisa_acme User "$OLD_REPORT"
+GH_LOGIN=mona-lisa_acme run_driver managed-user "$(clean_result)"
+[ "$STATUS" -eq 0 ] || fail "managed user case should exit 0"
+comments_are 'len(c) == 1 and "docs still match the code" in c[0]["body"]' "managed user login did not update its own comment"
+pass "a login with an underscore updates its own comment"
+
 make_repo unsafe-login
-for unsafe in 'x" or true or "x' 'two words' '-lead' 'evil[bot]x' $'octo-dev\nother'; do
+for unsafe in 'x" or true or "x' 'two words' '-lead' '_lead' 'evil[bot]x' $'octo-dev\nother'; do
   GH_LOGIN="$unsafe" run_driver unsafe-login "$(clean_result)"
   [ "$STATUS" -eq 0 ] || fail "unsafe login must remain nonfatal"
   not_contains "$GH_LOG_FILE" '/comments' "unsafe login reached the comment filter: $unsafe"

@@ -298,6 +298,25 @@ TYPE_DECLARATION_KEYWORDS = frozenset(
     (b"class", b"struct", b"enum", b"protocol", b"interface", b"trait", b"actor", b"type",
      b"record")
 )
+SCOPE_BRACE_RE = re.compile(rb"[{}]")
+CONTAINER_WORD_RE = re.compile(rb"extension|impl|mod|extern|namespace|global|![ \t]*\Z|if[ \t]+#\[")
+# The header of a block that groups declarations instead of enclosing them: Swift `extension`, Rust
+# `impl`/`mod`/`extern` and an item macro (`cfg_rt! {`, `if #[cfg(unix)] {`), TypeScript
+# `namespace`/`module`/`declare global` (an ambient module's or an ABI's quoted name is already
+# blanked). The declaration patterns read none of them. A private extension stays out, because its
+# members are private by default.
+CONTAINER_HEADER_RE = re.compile(
+    rb"(?m)^[ \t]*(?:"
+    + SWIFT_ATTRIBUTES + rb"(?:(?:public|open|package|internal|nonisolated)[ \t]+)*"
+    rb"extension[ \t]+(?P<extended>[A-Za-z0-9_.`]+)"
+    rb"|(?:#\[[^\r\n]*\][ \t]*)?(?:(?:pub(?:\([^\r\n)]*\))?|unsafe|default)[ \t]+)*"
+    rb"(?:impl(?![A-Za-z0-9_])(?P<implemented>(?s:.*))"
+    rb"|mod[ \t]+(?:r#)?[A-Za-z0-9_]+\s*\Z|extern\s*\Z)"
+    rb"|(?:[A-Za-z_][A-Za-z0-9_:]*!|(?:else[ \t]+)?if[ \t]+#\[[^\r\n]*\])[ \t]*\Z"
+    rb"|(?:(?:export|declare)[ \t]+)*"
+    rb"(?:(?:namespace|module)(?:[ \t]+[A-Za-z0-9_$.]*)?|global)\s*\Z"
+    rb")"
+)
 # Visibility itself is only decided outright where a compiler decides it. Go exports on an
 # uppercase initial and Rust on `pub`, with no exceptions to be wrong about. TypeScript's `export`
 # and Java's `public` are not on this list: a `.ts` script file has no module boundary and a
@@ -840,6 +859,16 @@ def _masked_literals(payload, suffix):
     return payload
 
 
+def _groups_declarations(header, private_types):
+    """Whether a brace after this header opens a block whose members its surroundings can reach."""
+    # The plain word test keeps long blanked comments away from the header pattern.
+    match = CONTAINER_WORD_RE.search(header) and CONTAINER_HEADER_RE.search(header)
+    if match is None:
+        return False
+    subject = match.group("extended") or match.group("implemented") or b""
+    return private_types.isdisjoint(RECEIVER_IDENTIFIER_RE.findall(subject))
+
+
 def _go_group_declarations(payload):
     """Yield (offset, keyword, name) for each entry of a grouped const/var/type declaration."""
     for header in GO_GROUP_HEADER_RE.finditer(payload):
@@ -987,13 +1016,26 @@ def _reachable_declarations(payload, suffix):
     # where a brace is data).
     braces = suffix != ".py"
     brace_depth = 0
+    # One entry per open brace: the offset of the innermost open brace, itself included, that
+    # encloses its contents rather than grouping them (-1 when there is none).
+    enclosing_braces = []
+    header_start = 0
+    private_types = set()
     scopes = []
     line, consumed = 1, 0
     for start, flavor, item in matches:
         line += payload.count(b"\n", consumed, start)
-        if braces:
-            brace_depth += (payload.count(b"{", consumed, start) -
-                            payload.count(b"}", consumed, start))
+        for brace in SCOPE_BRACE_RE.finditer(payload, consumed, start) if braces else ():
+            if brace.group() == b"{":
+                brace_depth += 1
+                groups = _groups_declarations(payload[header_start:brace.start()], private_types)
+                outer = enclosing_braces[-1] if enclosing_braces else -1
+                enclosing_braces.append(outer if groups else brace.start())
+            else:
+                brace_depth -= 1
+                if enclosing_braces:
+                    enclosing_braces.pop()
+            header_start = brace.end()
         consumed = start
         if flavor == "group":
             keyword, name = item
@@ -1020,14 +1062,21 @@ def _reachable_declarations(payload, suffix):
                       name in exported)
         while scopes and (scopes[-1][0] >= len(indent) or scopes[-1][3] >= brace_depth):
             scopes.pop()
+        # A declaration that ended before the extension, impl or namespace block around this one
+        # opened is still on the stack, being less indented, but it encloses nothing here: a real
+        # encloser starts before an enclosing brace that is still open.
+        encloser = scopes[-1] if scopes else None
+        if braces:
+            innermost = enclosing_braces[-1] if enclosing_braces else -1
+            encloser = next((scope for scope in reversed(scopes) if scope[4] < innermost), None)
         # Reachability outranks whatever a declaration calls itself: a closure cannot be imported
         # however loudly it is exported, and a member of a private type is private with it.
         if is_member:
             # A member is API only through a public type; anywhere else the same shape is a
             # call statement or a closure body.
-            if not (scopes and scopes[-1][1] and scopes[-1][2]):
+            if not (encloser and encloser[1] and encloser[2]):
                 public = False
-        elif scopes and not (scopes[-1][1] and scopes[-1][2]):
+        elif encloser and not (encloser[1] and encloser[2]):
             public = False
         elif script and brace_depth > 0 and indent:
             # Accepted loss: a `var` in a top-level block is hoisted to global scope, yet unlisted.
@@ -1037,13 +1086,13 @@ def _reachable_declarations(payload, suffix):
             public = False
         # A Java member sits directly in its type's braces; one level deeper is an initializer
         # block, a lambda, or a method body whose signature the patterns missed.
-        if java and scopes and brace_depth != scopes[-1][3] + 1:
+        if java and encloser and brace_depth != encloser[3] + 1:
             public = False
         depth = len(scopes)
-        scopes.append((
-            len(indent), not is_member and keyword in TYPE_DECLARATION_KEYWORDS, public,
-            brace_depth if braces else -1,
-        ))
+        is_type = not is_member and keyword in TYPE_DECLARATION_KEYWORDS
+        if is_type:
+            (private_types.discard if public else private_types.add)(name)
+        scopes.append((len(indent), is_type, public, brace_depth if braces else -1, start))
         if public:
             name = aliases.get(name, name)
             yield line, depth, keyword.decode("ascii"), name.decode("ascii")

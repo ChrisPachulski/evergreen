@@ -1075,6 +1075,81 @@ class JudgeCLITests(CLIHarness):
                     judge.wait()
                     stop_leftovers()
 
+    def test_a_signal_during_provider_startup_still_stops_the_provider(self):
+        environment, prompt = self.fake_codex("")
+        document = self.write_document("doc\n")
+        pids = prompt.parent / "pids"
+        (prompt.parent / "codex").write_text(
+            f'#!/bin/sh\nsleep 45 &\necho "$$ $!" > "{pids}"\nwait\n', encoding="utf-8"
+        )
+        # Holds the judge where a loaded machine can deschedule it: the provider is running and
+        # Popen has not handed it over yet. The signal then arrives at exactly that point.
+        widened = (
+            "import os, runpy, signal, subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "script, pids, signum = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3])\n"
+            "popen = subprocess.Popen\n"
+            "def interrupted(*args, **kwargs):\n"
+            "    process = popen(*args, **kwargs)\n"
+            "    if args[0][0] == 'codex':\n"
+            "        deadline = time.monotonic() + 10\n"
+            "        while time.monotonic() < deadline:\n"
+            "            if pids.exists() and len(pids.read_text().split()) == 2:\n"
+            "                break\n"
+            "            time.sleep(0.02)\n"
+            "        os.kill(os.getpid(), signum)\n"
+            "    return process\n"
+            "subprocess.Popen = interrupted\n"
+            "sys.argv = [script, *sys.argv[4:]]\n"
+            "runpy.run_path(script, run_name='__main__')\n"
+        )
+
+        def recorded():
+            return [int(pid) for pid in pids.read_text().split()] if pids.exists() else []
+
+        def running():
+            alive = []
+            for pid in recorded():
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    continue
+                alive.append(pid)
+            return alive
+
+        def stop_leftovers():
+            for pid in running():
+                os.kill(pid, signal.SIGKILL)
+
+        self.addCleanup(stop_leftovers)
+
+        def default_signals():
+            # A test run started in the background inherits an ignored SIGINT.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            signal.signal(signal.SIGHUP, signal.SIG_DFL)
+
+        for signum, status in (
+            (signal.SIGINT, -signal.SIGINT),
+            (signal.SIGTERM, 128 + signal.SIGTERM),
+            (signal.SIGHUP, 128 + signal.SIGHUP),
+        ):
+            with self.subTest(signal=signum.name):
+                pids.unlink(missing_ok=True)
+                judge = subprocess.run(
+                    [sys.executable, "-c", widened, str(SCRIPT), str(pids), str(int(signum)),
+                     "judge", "--repo", str(self.repo), "--doc", document],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment,
+                    preexec_fn=default_signals, timeout=60,
+                )
+                self.assertEqual(len(recorded()), 2, "the stand-in provider never started")
+                self.assertEqual(judge.returncode, status)
+                deadline = time.monotonic() + 5
+                while running() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                left = running()
+                stop_leftovers()
+                self.assertEqual(left, [], "a provider process outlived the judge")
+
     def test_an_unavailable_codex_abstains_rather_than_certifying_nothing(self):
         environment = dict(os.environ)
         environment["PATH"] = str(self.repo / "no-such-directory")
