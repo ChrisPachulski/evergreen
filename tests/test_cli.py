@@ -5,9 +5,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import runpy
 
@@ -937,6 +939,142 @@ class JudgeCLITests(CLIHarness):
         self.assertEqual(bad_timeout.returncode, 2, bad_timeout.stdout)
         self.assertFalse(prompt.exists(), "the model was called on bad input")
 
+    def test_a_timeout_outside_its_bound_exits_two_without_calling_the_model(self):
+        environment, prompt = self.fake_codex(codex_events({"findings": [], "summary": "x"}))
+        document = self.write_document("doc\n")
+
+        for value in ("0", "-1", "3601", "1" + "0" * 30, "1" * 5000, "nan", "inf", "soon"):
+            with self.subTest(value=value[:40]):
+                result = self.run_cli(
+                    "judge", "--repo", str(self.repo), "--doc", document, f"--timeout={value}",
+                    env=environment,
+                )
+
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("from 1 to 3600", result.stderr)
+        self.assertFalse(prompt.exists(), "the model was called on bad input")
+
+        longest = self.run_cli(
+            "judge", "--repo", str(self.repo), "--doc", document, "--timeout", "3600",
+            env=environment,
+        )
+        self.assertEqual(longest.returncode, 0, longest.stderr)
+
+    def test_a_document_spelled_another_way_is_refused_and_never_its_own_evidence(self):
+        environment, prompt = self.fake_codex(codex_events({"findings": [], "summary": "x"}))
+        (self.repo / "docs").mkdir()
+        document = self.repo / "docs" / "GUIDE.md"
+        document.write_text("This guide is docs/GUIDE.md.\n", encoding="utf-8")
+
+        # On a case-sensitive volume the case variants name no file, which is exit 2 as well.
+        for spelling in ("docs//GUIDE.md", "docs/./GUIDE.md", "docs/guide.md", "DOCS/GUIDE.md",
+                         f"{self.repo}//docs/GUIDE.md", f"{self.repo}/docs/guide.md"):
+            with self.subTest(spelling=spelling):
+                refused = self.run_cli("judge", "--repo", ".", "--doc", spelling, env=environment)
+                self.assertEqual(refused.returncode, 2, refused.stdout)
+                self.assertEqual(refused.stderr.count("\n"), 1, refused.stderr)
+        self.assertFalse(prompt.exists(), "the model was called on bad input")
+
+        spellings = [("docs/GUIDE.md", "."), ("./docs/GUIDE.md", "."), (str(document), "."),
+                     (f"../{self.repo.name}/docs/GUIDE.md", ".")]
+        # The repository itself spelled another way still has to know the document as its own.
+        alias = self.repo.with_name(self.repo.name.upper())
+        spellings += [(str(document), str(alias))] if alias.exists() else []
+        for spelling, repo in spellings:
+            with self.subTest(spelling=spelling, repo=repo):
+                judged = self.run_cli("judge", "--repo", repo, "--doc", spelling, env=environment)
+                self.assertEqual(judged.returncode, 0, judged.stderr)
+                self.assertNotIn("BEGIN FILE", prompt.read_text(encoding="utf-8"))
+
+    def test_a_lone_surrogate_is_malformed_wherever_it_arrives(self):
+        value = {"findings": [{"verdict": "certified", "claim": chr(0xDC80),
+                               "evidence": "a.py:1"}], "summary": "x"}
+        environment, prompt = self.fake_codex(codex_events(value))
+        document = self.write_document("doc\n")
+
+        answered = self.run_cli(
+            "judge", "--repo", str(self.repo), "--doc", document, "--json", env=environment
+        )
+        self.assertEqual(answered.returncode, 3, answered.stderr)
+        self.assertEqual(json.loads(answered.stdout)["status"], "abstain")
+
+        prompt.unlink()
+        inventory = self.write_inventory([self.row("one", "b" + chr(0xDC80) + ".py")])
+        listed = self.run_cli(
+            "judge", "--repo", str(self.repo), "--inventory", inventory, env=environment
+        )
+        self.assertEqual(listed.returncode, 2, listed.stdout)
+        self.assertTrue(listed.stderr.startswith("evergreen: "), listed.stderr)
+        self.assertEqual(listed.stderr.count("\n"), 1, listed.stderr)
+        self.assertFalse(prompt.exists(), "the model was called on bad input")
+
+    def test_an_interrupted_judge_leaves_no_provider_process_running(self):
+        environment, prompt = self.fake_codex("")
+        document = self.write_document("doc\n")
+        pids = prompt.parent / "pids"
+        # A launcher whose real work is a child, as the CLI on PATH may be.
+        (prompt.parent / "codex").write_text(
+            f'#!/bin/sh\nsleep 45 &\necho "$$ $!" > "{pids}"\nwait\n', encoding="utf-8"
+        )
+
+        def recorded():
+            return [int(pid) for pid in pids.read_text().split()] if pids.exists() else []
+
+        def running():
+            alive = []
+            for pid in recorded():
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    continue
+                alive.append(pid)
+            return alive
+
+        def stop_leftovers():
+            for pid in running():
+                os.kill(pid, signal.SIGKILL)
+
+        self.addCleanup(stop_leftovers)
+
+        def child_signals(hangup):
+            # A test run started in the background inherits an ignored SIGINT.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            signal.signal(signal.SIGHUP, hangup)
+
+        for signum, status, hangup in (
+            (signal.SIGINT, -signal.SIGINT, signal.SIG_DFL),
+            (signal.SIGTERM, 128 + signal.SIGTERM, signal.SIG_DFL),
+            (signal.SIGHUP, 128 + signal.SIGHUP, signal.SIG_DFL),
+            (signal.SIGTERM, 128 + signal.SIGTERM, signal.SIG_IGN),        # under nohup
+        ):
+            with self.subTest(signal=signum.name, hangup=hangup.name):
+                pids.unlink(missing_ok=True)
+                judge = subprocess.Popen(
+                    [sys.executable, str(SCRIPT), "judge", "--repo", str(self.repo),
+                     "--doc", document],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment,
+                    preexec_fn=lambda hangup=hangup: child_signals(hangup),
+                )
+                try:
+                    deadline = time.monotonic() + 10
+                    while len(recorded()) < 2 and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertEqual(len(running()), 2, "the stand-in provider never started")
+                    if hangup == signal.SIG_IGN:
+                        judge.send_signal(signal.SIGHUP)
+                        time.sleep(0.2)
+                        self.assertIsNone(judge.poll(), "an ignored hangup ended the judge")
+                    judge.send_signal(signum)
+                    self.assertEqual(judge.wait(timeout=10), status)
+                    deadline = time.monotonic() + 5
+                    while running() and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertEqual(running(), [], "a provider process outlived the judge")
+                finally:
+                    judge.kill()
+                    judge.wait()
+                    stop_leftovers()
+
     def test_an_unavailable_codex_abstains_rather_than_certifying_nothing(self):
         environment = dict(os.environ)
         environment["PATH"] = str(self.repo / "no-such-directory")
@@ -1234,6 +1372,25 @@ class JudgeAccountingCLITests(CLIHarness):
                                    "unsettled"}, payload["findings"])
         self.assertTrue(any("withheld config/.env" in w for w in payload["warnings"]),
                         payload["warnings"])
+
+    def test_an_answer_repeating_a_key_cannot_turn_drift_into_certified(
+        self: unittest.TestCase,
+    ) -> None:
+        claim = "one (function) a.py:1"
+        answer = ('{"findings":[{"verdict":"drift","claim":"' + claim + '","evidence":"a.py:1",'
+                  '"verdict":"certified"}],"summary":"1 drift"}')
+        environment, _prompt = self.fake_codex(json.dumps(
+            {"type": "item.completed",
+             "item": {"type": "agent_message", "text": json.dumps({"payload": answer})}}
+        ) + "\n" + json.dumps({"type": "turn.completed"}) + "\n")
+        (self.repo / "a.py").write_text("def one():\n    pass\n", encoding="utf-8")
+        inventory = self.write_inventory([self.row("one", "a.py")])
+
+        result, payload = self.judge("--inventory", inventory, env=environment)
+
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertEqual((payload["status"], payload["certified"]), ("abstain", 0))
+        self.assertIn("repeated JSON key 'verdict'", payload["reason"])
 
     def test_an_allowance_sends_a_sanitized_fixture(self: unittest.TestCase) -> None:
         environment, prompt = self.fake_codex(codex_events({"findings": [], "summary": "none"}))

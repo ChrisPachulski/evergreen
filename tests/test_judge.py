@@ -16,6 +16,7 @@ from evergreen.judge import (
     MAX_JUDGE_BYTES,
     MAX_JUDGE_FILES,
     _bounded_cli_run,
+    _spelled_as_listed,
     collect_referenced_files,
     collect_repo_file_index,
     inventory_batches,
@@ -74,6 +75,11 @@ class ResolveJudgeModelTest(unittest.TestCase):
 
     def test_malformed_config_returns_no_model_and_medium_effort(self):
         self.write_config('model = [\n')
+
+        self.assertEqual(resolve_judge_model(), (None, "medium"))
+
+    def test_config_that_is_not_utf8_returns_no_model_and_medium_effort(self):
+        (self.codex_home / "config.toml").write_bytes(b'model = "' + bytes([255]) + b'"\n')
 
         self.assertEqual(resolve_judge_model(), (None, "medium"))
 
@@ -296,6 +302,16 @@ class LoadInventoryTest(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 load_inventory(payload)
 
+    def test_an_undecodable_inventory_is_refused_as_bad_input(self):
+        # The nesting raises RecursionError on Python 3.11 and decodes to a list on newer ones.
+        unprintable = json.dumps({"candidates": [
+            {"symbol": "s", "kind": "function", "path": "b" + chr(0xDC80) + ".py", "line": 1}]})
+        for payload in ("[" * 100000 + "]" * 100000, '{"candidates": ' + "1" * 5000 + "}",
+                        unprintable):
+            with self.subTest(size=len(payload)), self.assertRaises(ValueError) as caught:
+                load_inventory(payload)
+            self.assertIn("inventory", str(caught.exception))
+
 
 class JudgeReportTest(unittest.TestCase):
     @staticmethod
@@ -460,6 +476,63 @@ class JudgeJsonEndToEndTest(unittest.TestCase):
 
         self.assertEqual(result["status"], "abstain")
 
+    @staticmethod
+    def message_events(message):
+        return json.dumps(
+            {"type": "item.completed", "item": {"type": "agent_message", "text": message}}
+        ) + "\n" + json.dumps({"type": "turn.completed"}) + "\n"
+
+    def test_an_undecodable_answer_abstains_instead_of_raising(self):
+        good = self.message_events(json.dumps({"payload": '{"findings":[],"summary":"s"}'}))
+        # Over Python's 4300-digit limit json raises a plain ValueError; the nesting raises
+        # RecursionError on 3.11 and decodes on newer versions, so both must end the same way.
+        digits, nested = "1" * 5000, "[" * 100000 + "]" * 100000
+        answers = {
+            "payload digits": self.message_events(
+                json.dumps({"payload": '{"findings":[],"summary":' + digits + "}"})),
+            "payload nesting": self.message_events(json.dumps({"payload": nested})),
+            "message digits": self.message_events(digits),
+            "message nesting": self.message_events(nested),
+            "event digits": digits + "\n" + good,
+            "event nesting": nested + "\n" + good,
+            "event type null": '{"type": null}\n' + good,
+            "event type number": '{"type": 7}\n' + good,
+            "payload lone surrogate": self.message_events(json.dumps(
+                {"payload": json.dumps({"findings": [], "summary": chr(0xDC80)})})),
+            "event lone surrogate": json.dumps({"type": "turn.started", "id": chr(0xDC80)})
+            + "\n" + good,
+        }
+        for label, answer in answers.items():
+            with self.subTest(label):
+                self.fake_codex(answer)
+
+                result = judge_json("judge this", timeout=30, max_retries=0)
+
+                self.assertEqual(result, {
+                    "status": "abstain", "attempts": 1,
+                    "reason": "malformed or incomplete Codex response",
+                })
+
+    def test_a_repeated_key_abstains_and_is_named(self):
+        finding = '{"verdict":"drift","claim":"c","evidence":"e"%s}'
+        verdict_twice = '{"findings":[' + finding % ',"verdict":"certified"' + '],"summary":"s"}'
+        findings_twice = '{"findings":[' + finding % "" + '],"findings":[],"summary":"s"}'
+        good = json.dumps({"payload": '{"findings":[],"summary":"s"}'})
+        answers = {
+            "verdict": self.message_events(json.dumps({"payload": verdict_twice})),
+            "findings": self.message_events(json.dumps({"payload": findings_twice})),
+            "payload": self.message_events('{"payload":"x",' + good[1:]),
+            "type": '{"type":"item.started","type":"turn.started"}\n' + self.message_events(good),
+        }
+        for key, answer in answers.items():
+            with self.subTest(key):
+                self.fake_codex(answer)
+
+                result = judge_json("judge this", timeout=30, max_retries=0)
+
+                self.assertEqual(result["status"], "abstain")
+                self.assertIn(f"repeated JSON key '{key}'", result["reason"])
+
 
 class IntakeSafetyTest(unittest.TestCase):
     """What a judge prompt is allowed to carry out of the repository, and what it is not."""
@@ -542,6 +615,81 @@ class IntakeSafetyTest(unittest.TestCase):
             blocked = withheld_paths(self.repo, ["cli.py"])
 
         self.assertIn("could not classify", blocked["cli.py"])
+
+    def test_another_spelling_of_a_withheld_file_names_no_file(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        (self.repo / ".gitignore").write_text("local/\n", encoding="utf-8")
+        for name in ("local/notes.txt", "keys/deploy.keystore", "docs/GUIDE.md"):
+            (self.repo / name).parent.mkdir()
+            (self.repo / name).write_text("private\n", encoding="utf-8")
+        (self.repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+
+        # The case variants open the same files only on a case-insensitive volume; on any other
+        # they are already absent, and the answer has to be the same.
+        for spelling in ("local//notes.txt", "local/./notes.txt", "keys/../local/notes.txt",
+                         "LOCAL/notes.txt", "local/NOTES.txt", "keys//deploy.keystore",
+                         "keys/deploy.KEYSTORE", "docs//GUIDE.md", "docs/guide.md"):
+            with self.subTest(spelling=spelling):
+                collected, warnings, withheld = collect_referenced_files(
+                    self.repo, f"see {spelling} and app.py", exclude_path="docs/GUIDE.md"
+                )
+                self.assertEqual((collected, warnings, withheld),
+                                 ([("app.py", "x = 1\n")], [], []))
+
+                row = {"symbol": "s", "kind": "function", "path": spelling, "line": 1}
+                batches, _warnings, dropped = inventory_batches(self.repo, [row])
+                self.assertEqual((batches, dropped), ([], [row]))
+
+        _collected, warnings, withheld = collect_referenced_files(
+            self.repo, "see local/notes.txt and keys/deploy.keystore"
+        )
+        self.assertEqual(withheld, ["keys/deploy.keystore", "local/notes.txt"])
+        self.assertEqual(len(warnings), 2)
+
+    def test_a_spelling_is_checked_against_the_listing_not_the_volume(
+        self: unittest.TestCase,
+    ) -> None:
+        (self.repo / "Src").mkdir()
+        (self.repo / "Src" / "App.py").write_text("x = 1\n", encoding="utf-8")
+
+        self.assertTrue(_spelled_as_listed(self.repo, "Src/App.py"))
+        for spelling in ("src/App.py", "Src/app.py", "Src//App.py", "./Src/App.py", "Src\\App.py",
+                         "Src/App.py/", "Src/../Src/App.py", "/Src/App.py", ""):
+            with self.subTest(spelling=spelling):
+                self.assertFalse(_spelled_as_listed(self.repo, spelling))
+
+    def test_an_ignored_name_matches_git_in_either_unicode_form(self: unittest.TestCase) -> None:
+        # Git on macOS composes the names it prints, while the disk keeps what was written.
+        composed = "caf\N{LATIN SMALL LETTER E WITH ACUTE}.py"
+        decomposed = "cafe\N{COMBINING ACUTE ACCENT}.py"
+        self.git("init", "-q")
+
+        with mock.patch("evergreen.judge._bounded_git_output",
+                        return_value=(composed.encode() + b"\0", False)):
+            blocked = withheld_paths(self.repo, [decomposed, "cli.py"])
+
+        self.assertEqual(list(blocked), [decomposed])
+
+    def test_a_file_named_like_pathspec_magic_cannot_hide_an_ignored_one(
+        self: unittest.TestCase,
+    ) -> None:
+        self.git("init", "-q")
+        (self.repo / ".gitignore").write_text("local/\n", encoding="utf-8")
+        (self.repo / "local").mkdir()
+        (self.repo / "local" / "s.py").write_text("private\n", encoding="utf-8")
+        (self.repo / ":!local").write_text("x = 1\n", encoding="utf-8")
+
+        blocked = withheld_paths(self.repo, ["local/s.py", ":!local"])
+
+        self.assertEqual(blocked, {"local/s.py": "Git ignores it"})
+
+    def test_a_path_the_system_cannot_take_is_not_a_file(self: unittest.TestCase) -> None:
+        row = {"symbol": "s", "kind": "function", "path": "a\0.py", "line": 1}
+
+        batches, warnings, dropped = inventory_batches(self.repo, [row])
+
+        self.assertEqual((batches, dropped), ([], [row]))
+        self.assertTrue(any("no readable file" in warning for warning in warnings), warnings)
 
     def test_a_decode_expanded_file_cannot_pass_the_byte_bound(self: unittest.TestCase) -> None:
         # Every invalid byte decodes to U+FFFD, three UTF-8 bytes, so a payload that fits the
@@ -837,6 +985,26 @@ class JudgePackingAndProviderTest(unittest.TestCase):
             )
             abstained = judge_json("judge this", timeout=30, max_retries=0, provider="claude")
             self.assertEqual(abstained["status"], "abstain")
+
+            twice = '{"findings":[],"findings":[],"summary":"s"}'
+            unprintable = json.dumps({"findings": [], "summary": chr(0xDC80)})
+            for answer, reason in (
+                (unprintable, ""), (json.dumps({"result": unprintable}), ""),
+                ("1" * 5000, ""), ("[" * 100000 + "]" * 100000, ""),
+                (json.dumps({"result": "1" * 5000}), ""),
+                (json.dumps({"result": "```json\n" + "1" * 5000 + "\n```"}), ""),
+                (twice, ": repeated JSON key 'findings'"),
+                (json.dumps({"result": twice}), ": repeated JSON key 'findings'"),
+                (json.dumps({"result": "```json\n" + twice + "\n```"}),
+                 ": repeated JSON key 'findings'"),
+            ):
+                with self.subTest(answer=answer[:40]):
+                    payload_file.write_text(answer, encoding="utf-8")
+                    self.assertEqual(
+                        judge_json("judge this", timeout=30, max_retries=0, provider="claude"),
+                        {"status": "abstain", "attempts": 1,
+                         "reason": "malformed or incomplete Claude response" + reason},
+                    )
             self.assertEqual(judge_report("docs", 1, [ok], provider="claude")["provider"], "claude")
 
     def test_repo_file_index_respects_gitignore_sensitivity_and_bounds(self: unittest.TestCase) -> None:
