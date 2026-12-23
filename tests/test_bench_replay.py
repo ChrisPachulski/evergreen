@@ -2,7 +2,7 @@ import copy
 import hashlib
 import json
 import tempfile
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 import unittest
@@ -135,6 +135,16 @@ class ReplayTests(unittest.TestCase):
         self.assertIn(f"artifact sha256: {digest}", output.getvalue())
         return output.getvalue()
 
+    def assert_refused(self, arguments, reason):
+        """The command ends in one stderr line and exit status 2, with nothing on stdout."""
+        from eval.bench import replay
+
+        output, errors = StringIO(), StringIO()
+        with redirect_stdout(output), redirect_stderr(errors):
+            self.assertEqual(replay.main([str(argument) for argument in arguments]), 2)
+        self.assertEqual(output.getvalue(), "")
+        self.assertRegex(errors.getvalue(), rf"\Areplay error: [^\n]*{reason}[^\n]*\n\Z")
+
     def test_cli_claims_parity_only_when_stored_decisions_were_compared(self):
         compared = self.replay_output([self.row()], "--expect-stored")
         self.assertIn("v1 parity: 1 completed rows reproduced; 0 differences", compared)
@@ -154,11 +164,13 @@ class ReplayTests(unittest.TestCase):
         projection = publication.project_row(self.row())
         self.assertIn("trial", projection)
         self.assertNotIn("stages", projection["got"])
-        for flags in ((), ("--expect-stored",)):
-            with self.subTest(flags=flags), \
-                 mock.patch.object(replay, "resolve", side_effect=AssertionError("resolved")), \
-                 self.assertRaisesRegex(ValueError, "public projection.*frozen trial artifact"):
-                self.replay_output([projection], *flags)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "artifact.json"
+            path.write_text(json.dumps({"schema_version": 1, "rows": [projection]}))
+            for flags in ((), ("--expect-stored",)):
+                with self.subTest(flags=flags), \
+                     mock.patch.object(replay, "resolve", side_effect=AssertionError("resolved")):
+                    self.assert_refused([path, *flags], "public projection.*frozen trial artifact")
 
     def test_cli_still_abstains_on_an_ordinary_row_without_stages(self):
         for stored in ({"stages": {}}, {}):
@@ -175,13 +187,41 @@ class ReplayTests(unittest.TestCase):
             first.write_text(json.dumps({"schema_version": 1, "rows": [self.row()]}))
             second.write_text(json.dumps({"schema_version": 1, "rows": [other]}))
             for flags in ((), ("--expect-stored",), ("--compare-snap",)):
-                with self.subTest(flags=flags), self.assertRaisesRegex(
-                        ValueError, "duplicate pair ids, first: org/repo/f#1"):
-                    replay.main([str(first), str(second), str(first), *flags])
+                with self.subTest(flags=flags):
+                    self.assert_refused([first, second, first, *flags],
+                                        "duplicate pair ids, first: org/repo/f#1")
             output = StringIO()
             with redirect_stdout(output):
                 self.assertEqual(replay.main([str(first), str(second), "--expect-stored"]), 0)
         self.assertIn("v1 parity: 2 completed rows reproduced", output.getvalue())
+
+    def test_cli_reports_every_input_refusal_in_one_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, text in (("prose.json", "not json"), ("shape.json", '{"rows": 1}'),
+                               ("deep.json", "[" * 200_000), ("labels.jsonl", "")):
+                (root / name).write_text(text)
+            (root / "stored.json").write_text(json.dumps({"rows": [self.row("inconsistent")]}))
+            select = ["select-split", "--manifest", root / "prose.json", "--split", "dev",
+                      "--labels", root / "labels.jsonl", "--dataset", root / "labels.jsonl",
+                      "--output-dir", root / "out"]
+            cases = [([root / "missing.json"], "No such file"), ([root], "regular file"),
+                     ([root / "prose.json"], "Expecting value"),
+                     ([root / "shape.json"], "rows list"), ([root / "deep.json"], "JSON array"),
+                     ([root / "stored.json", "--expect-stored"], "stored=inconsistent"),
+                     (select, "split manifest"),
+                     ([*select, "--context-dataset", "Java"], "LANGUAGE=PATH")]
+            for arguments, reason in cases:
+                with self.subTest(reason=reason):
+                    self.assert_refused(arguments, reason)
+
+    def test_cli_lets_a_bug_surface(self):
+        from eval.bench import replay
+
+        for bug in (TypeError("bug"), KeyError("bug"), AssertionError("bug")):
+            with self.subTest(bug=bug), mock.patch.object(replay, "resolve", side_effect=bug), \
+                 self.assertRaises(type(bug)):
+                self.replay_output([self.row()])
 
     def test_compare_snap_reports_unavailable_metrics_for_one_label_class(self):
         reason = "metrics unavailable: completed core rows must include both label classes"

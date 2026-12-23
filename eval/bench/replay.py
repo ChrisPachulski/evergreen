@@ -294,9 +294,14 @@ def _select_main(argv):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] == "select-split":
-        return _select_main(args[1:])
-    return _replay_main(args)
+    try:
+        if args and args[0] == "select-split":
+            return _select_main(args[1:])
+        return _replay_main(args)
+    except (OSError, ValueError, RecursionError) as error:  # Anything else is a bug: traceback.
+        message = " ".join(str(error).split())[:500] or error.__class__.__name__
+        print(f"replay error: {message}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

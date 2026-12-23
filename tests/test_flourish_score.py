@@ -985,6 +985,37 @@ class FlourishReportGateTests(unittest.TestCase):
                 assert doc["gates"]["claim_counts"] is ok
                 assert code == (0 if ok else 2)
 
+    def test_goal5_a_total_beside_the_counts_beats_a_mention_of_claims(self):
+        """A narrative "3 claims were cut" is not the total when a line with a count states one."""
+        fixture = make_fixture(self.tmp_path)
+        stated = "claims: 6 — certified: 4, cut: 1, markered: 1"
+        cut = "3 claims were cut because the code does not back them.\n\n"
+        cases = [(cut + "14 claims: 11 certified, 2 cut, 1 markered", 14, True),
+                 (cut + "11 certified + 2 cut + 1 markered = 14 claims", 14, True),
+                 (cut + "14 claims: 11 certified\n2 cut\n1 markered", 14, True),
+                 (cut + "- 11 certified\n- 2 cut\n- 1 markered, 14 claims in all", 14, True),
+                 ("Claims 1 through 14 are on the ledger.\n\nclaims 14 certified 11 cut 2 markered 1", 14, True),
+                 ("14 claims: 11 certified, 2 cut, 1 markered\n\nThe old README made 20 claims.", 14, True),
+                 # The mention matches the sum by coincidence, the stated total does not.
+                 ("14 claims were read.\n\n15 claims: 11 certified, 2 cut, 1 markered", 15, False),
+                 (cut + "4 claims: 0 certified, 3 cut, 0 markered", 4, False),
+                 # A detail of one count is not the total either.
+                 ("claims: 14\n- certified: 11\n- cut: 2 (claims 3 and 7)\n- markered: 1 (claim 9)", 14, True),
+                 ("claims: 14\n- certified: 11\n- cut: 2 of the 5 claims about speed\n- markered: 1", 14, True),
+                 ("14 claims in all\n- certified: 11\n- cut: 2 (the 2 claims about TLS)\n- markered: 1", 14, True),
+                 ("14 claims in all\n- certified: 11\n- cut: 2 of the 5 claims about speed\n- markered: 1", 14, True),
+                 # With the counts spread over lines, the first number of claims is the total.
+                 ("14 claims: 11 certified\n2 cut\n1 markered\n\nThe old README made 20 claims.", 14, True),
+                 # With no total beside a count, the mention is all there is.
+                 ("14 claims were read.\n\n11 certified\n2 cut\n1 markered", 14, True)]
+        for line, total, ok in cases:
+            with self.subTest(line=line):
+                code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                                          report=REPORT.replace(stated, line))
+                assert doc["claim_counts"]["claim_total"] == total
+                assert doc["gates"]["claim_counts"] is ok
+                assert code == (0 if ok else 2)
+
     def test_goal5_the_claim_total_must_be_stated(self):
         fixture = make_fixture(self.tmp_path)
         untotalled = REPORT.replace("claims: 6 — certified: 4, cut: 1, markered: 1",

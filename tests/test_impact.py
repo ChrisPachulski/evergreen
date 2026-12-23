@@ -1516,6 +1516,22 @@ class DeclarationScanTests(unittest.TestCase):
              [("func", "boot"), ("func", "helper")])
             for header in (b"public\n", b"internal\n@objc\n", b"setUp(.private)\n", b"use(\n  .private)\n")
         ])
+
+    def test_a_private_swift_extension_hides_its_members_in_any_position(self):
+        members = (b"extension Screen {\n  func helper() {\n    go()\n  }\n  struct Key {\n    var id = 1\n  }\n}\n"
+                   b"extension Screen {\n  func draw() {}\n}\n")
+        hidden = [("func", "draw")]
+        shown = [("func", "helper"), ("struct", "Key"), ("var", "id"), *hidden]
+        leads = [(b"", []), (b"import UIKit\n\n", []), (b"public struct Screen {}\n", [("struct", "Screen")]),
+                 (b"public struct Screen {\n  var size = 1\n}\n", [("struct", "Screen"), ("var", "size")]),
+                 (b"private extension Row {\n  func early() {}\n}\n", [])]
+        self.assert_declares(".swift", [
+            (lead + header + members, before + after)
+            for lead, before in leads
+            for headers, after in (((b"private ", b"fileprivate ", b"private\n@objc\n"), hidden),
+                                   ((b"", b"internal ", b"public ", b"package\n"), shown))
+            for header in headers
+        ])
         self.assert_declares(".rs", [
             # A member of a private type is private with it, whatever stands between the two.
             (b"struct Hidden;\npub fn free() {}\nimpl Hidden {\n    pub fn method(&self) {}\n}\n",
@@ -1525,6 +1541,26 @@ class DeclarationScanTests(unittest.TestCase):
             (b"export class Pair extends mixin({ a: 1 }) {\n  sum({ a }: Row) {\n    log(a);\n  }\n}\n"
              b"function run({ b }: Row) {\n  const local = 1;\n}\n",
              [("class", "Pair"), ("method", "sum")]),
+        ])
+
+    def test_a_call_after_a_closed_type_is_not_its_method(self):
+        calls = b"\ndescribe('x', () => {\n  it('y', () => {\n    go();\n  });\n});\ntry {\n  main();\n} catch (e) {\n  fail();\n}\n"
+        members = b"{\n  run(): void {\n    go();\n  }\n  stop(): void {}\n}\n"
+        both = [("method", "run"), ("method", "stop")]
+        self.assert_declares(".js", [
+            (b"export class A {}\n" + calls, [("class", "A")]),
+            (b"export class A {\n  run() {}\n}\n" + calls, [("class", "A"), ("method", "run")]),
+        ])
+        self.assert_declares(".ts", [
+            (header + members + calls, [(kind, "A"), *both])
+            for kind, header in (("class", b"export class A "), ("interface", b"export interface A "), ("type", b"export type A = "),
+                                 # A brace that closes inside the header does not end the type.
+                                 ("class", b"export class A<T = {}> extends mix({ a: 1 }) "),
+                                 ("type", b"export type A = {\n  a: 1;\n} & "))
+        ] + [
+            # The scan has no name for these types, so their members still ride the type before them.
+            (b"export class A {}\n" + header + members + calls, [("class", "A"), *both])
+            for header in (b"export interface $B ", b"export type $B = ", b"export default class ", b"export default ")
         ])
 
     def test_a_grouping_keyword_used_as_an_identifier_leaves_the_block_enclosing(self):

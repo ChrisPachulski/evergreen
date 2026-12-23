@@ -190,20 +190,22 @@ ledger here.
 Run the cascade end to end:
 
 ```sh
-python3 eval/bench/make_probe.py screened-dev.jsonl \
+DATA="${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-data"  # outside the repository: the launcher refuses an unclean tree
+mkdir -p "$DATA"
+python3 eval/bench/make_probe.py "$DATA/screened-dev.jsonl" \
   --positive-count 50 --control-count 50 \
-  --out probe.jsonl --receipt-out probe-receipt.json
+  --out "$DATA/probe.jsonl" --receipt-out "$DATA/probe-receipt.json"
 
-python3 eval/bench/frozen_run.py --dataset probe.jsonl \
+python3 eval/bench/frozen_run.py --dataset "$DATA/probe.jsonl" \
   --archive-dir "${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-archive" \
   --resolver v3 --max-provider-attempts <N> \
   --provider codex --strong-model gpt-6.2-astra --cheap-model gpt-6.2-astra
 
 python3 eval/bench/cascade_gate.py \
   --artifact eval/bench/out/bench-probe-trial-codex-gpt-6.2-astra-resolver-v3.json \
-  --dataset probe.jsonl --receipt probe-receipt.json \
-  --adjudicated probe-adjudication.json \
-  --json cascade-gate-decision.json --table cascade-gate-decision.txt
+  --dataset "$DATA/probe.jsonl" --receipt "$DATA/probe-receipt.json" \
+  --adjudicated "$DATA/probe-adjudication.json" \
+  --json "$DATA/cascade-gate-decision.json" --table "$DATA/cascade-gate-decision.txt"
 ```
 
 `<N>` is a deliberately unfilled placeholder: this repository does not declare a chosen probe
@@ -235,10 +237,12 @@ than the paper's table, the same release-vs-paper off-by-one visible in its 70/8
 Convert and run:
 
 ```sh
-git clone https://github.com/TobiasKiecker/CASCADE
-unzip CASCADE/PaperEvaluation/dataset.zip -d cascade_dataset
-python3 eval/bench/cascade_to_jsonl.py cascade_dataset > cascade.jsonl
-python3 eval/bench/frozen_run.py --dataset cascade.jsonl \
+DATA="${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-data"  # outside the repository: the launcher refuses an unclean tree
+mkdir -p "$DATA"
+git clone https://github.com/TobiasKiecker/CASCADE "$DATA/CASCADE"
+unzip "$DATA/CASCADE/PaperEvaluation/dataset.zip" -d "$DATA/cascade_dataset"
+python3 eval/bench/cascade_to_jsonl.py "$DATA/cascade_dataset" > "$DATA/cascade.jsonl"
+python3 eval/bench/frozen_run.py --dataset "$DATA/cascade.jsonl" \
   --archive-dir "${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-archive"
 ```
 
@@ -275,11 +279,13 @@ evidence and are not resumable by the current fail-closed screener:
 Both the historical and current protocols use LLM screening, not independent human validation:
 
 ```sh
-git clone https://github.com/kunpai/codocbench
-python3 eval/bench/codocbench_to_jsonl.py codocbench/dataset/codocbench.jsonl \
-    --pos 40 --neg 360 --seed 0 > derived.jsonl
-EVAL_CONCURRENCY=6 python3 eval/bench/validate_labels.py derived.jsonl --out validated.jsonl
-python3 eval/bench/frozen_run.py --dataset validated.jsonl \
+DATA="${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-data"  # outside the repository: the launcher refuses an unclean tree
+mkdir -p "$DATA"
+git clone https://github.com/kunpai/codocbench "$DATA/codocbench"
+python3 eval/bench/codocbench_to_jsonl.py "$DATA/codocbench/dataset/codocbench.jsonl" \
+    --pos 40 --neg 360 --seed 0 > "$DATA/derived.jsonl"
+EVAL_CONCURRENCY=6 python3 eval/bench/validate_labels.py "$DATA/derived.jsonl" --out "$DATA/validated.jsonl"
+python3 eval/bench/frozen_run.py --dataset "$DATA/validated.jsonl" \
   --archive-dir "${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-archive"
 ```
 
@@ -354,19 +360,21 @@ files, and requires the same dataset and receipt digests in artifact metadata.
 For example, after screening the frozen Python development parent:
 
 ```sh
-python3 -m eval.bench.bind_subset screened-dev.jsonl \
-  --parent-dataset python-derived-v2-dev-eligible.jsonl \
+DATA="${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-data"  # outside the repository: the launcher refuses an unclean tree
+mkdir -p "$DATA"
+python3 -m eval.bench.bind_subset "$DATA/screened-dev.jsonl" \
+  --parent-dataset "$DATA/python-derived-v2-dev-eligible.jsonl" \
   --parent-manifest eval/bench/codocbench-python-v2-dev-eligible-manifest.json \
-  --vote-ledger screened-dev.votes.json --split dev \
+  --vote-ledger "$DATA/screened-dev.votes.json" --split dev \
   --out eval/bench/codocbench-python-v2-screened-dev-manifest.json \
   --receipt-out eval/bench/codocbench-python-v2-selection-receipt.json
 # Commit and push both generated JSON files before the paid lane.
-python3 eval/bench/frozen_run.py --dataset screened-dev.jsonl \
+python3 eval/bench/frozen_run.py --dataset "$DATA/screened-dev.jsonl" \
   --resolver v2 --context-protocol none --split dev \
   --split-manifest eval/bench/codocbench-python-v2-screened-dev-manifest.json \
-  --selection-parent-dataset python-derived-v2-dev-eligible.jsonl \
+  --selection-parent-dataset "$DATA/python-derived-v2-dev-eligible.jsonl" \
   --selection-parent-manifest eval/bench/codocbench-python-v2-dev-eligible-manifest.json \
-  --selection-vote-ledger screened-dev.votes.json \
+  --selection-vote-ledger "$DATA/screened-dev.votes.json" \
   --selection-receipt eval/bench/codocbench-python-v2-selection-receipt.json \
   --archive-dir "${EVERGREEN_WORK_DIR:-$HOME/.local/share/evergreen}/benchmark-archive"
 ```
