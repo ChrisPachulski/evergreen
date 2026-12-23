@@ -312,7 +312,7 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `cli/evergreen judge --repo . --doc <doc> --json` hands the doc plus
-the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, spelled exactly as the file is listed on disk, letter case included, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive list of tracked and non-ignored regular repository files (marked incomplete when it is truncated or a sensitive path is withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled (choosing the provider that did not write the verdict is the caller's job; the CLI does not check) and a 600-second default `--timeout`, returning a certified, drift, or
+the in-repo files it names by a path-shaped token (one carrying a `/` or a `.` after its first character, spelled exactly as the file is listed on disk, letter case included, falling back to unique tracked non-test/non-fixture basenames), any `.evergreen-map.json` sources mapped to that doc, any explicit `--source <path>` arguments, `NAMESPACE` and `DESCRIPTION` automatically for R packages, and a bounded non-sensitive list of tracked and non-ignored regular repository files (marked incomplete when it is truncated or a sensitive path is withheld) to an isolated `codex` (default) or `claude` (`--provider claude`) session with tools disabled (choosing the provider that did not write the verdict is the caller's job; the CLI does not check) and a 600-second default `--timeout` (whole seconds, 1 to 3600), returning a certified, drift, or
 unverified verdict for each claim the provider reports, resolving the Codex model from `EVERGREEN_JUDGE_MODEL` when set, else the host's own codex configuration. The judged document itself is not re-packed as source evidence unless named with `--source`, and explicit sources plus code/config files pack ahead of prose docs inside the 40-file / 256 KiB cap. The
 report carries the summed block verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the
 trial before the run reports. No provider CLI, or an abstention, is reported as `judge: abstain —
@@ -320,7 +320,7 @@ trial before the run reports. No provider CLI, or an abstention, is reported as 
 is missing, abstained, or reports drift. The per-turn reflex stays single-provider, because a paid
 call on every turn would end the ride-along; in CI the tool-less model behind the deterministic
 validator is its second provider. It is plumbing, not a command to reach for: exit 0 on a verdict,
-3 when the provider CLI is unavailable or abstains, 2 on bad input. The plugin itself opens no network
+3 when the provider CLI is unavailable or abstains, 2 on bad input; a SIGTERM or SIGHUP stops the provider first and ends it with 143 or 129. The plugin itself opens no network
 connection: the judge runs the user's own `claude` or `codex` CLI, and the hosts declared under
 `network.hosts` in `.claude-plugin/plugin.json` are those CLIs' documented defaults
 (`api.anthropic.com` and `platform.claude.com` for Claude Code, `chatgpt.com` for Codex signed in
@@ -456,7 +456,7 @@ filenames like `.env`/`*.pem`, OS cruft, AI-slop report names) — a secret or s
 that list, such as `config.yaml`, isn't inspected or blocked. It also conservatively rejects a Bash tool call that combines
 `git add` and `git commit`, because it cannot inspect the finalized index between them. The same rule covers every index-writing subcommand (`mv`, `rm`, `apply`, `stash`, `restore`, `checkout`, `reset`, `update-index`, `read-tree`, `cherry-pick`, `revert`, `merge`, `rebase`, `am`) paired with a commit in one call. It also
 rejects commit modes such as `-a`/`--all`, `--include`, `--only`, and pathspec commits because they
-can source unstaged working-tree content after inspection. Use a **separately staged plain commit**;
+can source unstaged working-tree content after inspection. A commit whose repository or index it cannot determine (a `cd` or `git -C` to a computed path, a shell directory outside any repository, `GIT_DIR` or `--git-dir`) is refused rather than inspected in the wrong place. Use a **separately staged plain commit**;
 run staging and commit in **separate tool calls**. Deletion-only cleanup is allowed, and
 `EVERGREEN_GUARD=off` is the explicit bypass.
 

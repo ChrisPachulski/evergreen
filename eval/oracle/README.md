@@ -3,8 +3,9 @@
 This directory contains the frozen synthetic v1 source-pack contract and pinned candidate source
 catalogs. It does not contain a completed five-language corpus, authorized holdout, v2
 certification system, or detector-quality result. The package under `eval/bench/public/0.4.0` is a
-replayable historical execution record whose metrics are contaminated by canonical-ID label
-proxies; the catalogs do not update or supersede it.
+historical execution record whose metrics are contaminated by canonical-ID label proxies; it
+verifies and rescores offline, and `eval/bench/replay.py` refuses it because it carries no stage
+outputs. The catalogs do not update or supersede it.
 
 ## Frozen v1 contract
 

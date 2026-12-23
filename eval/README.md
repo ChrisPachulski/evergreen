@@ -96,4 +96,6 @@ Evergreen 0.4.0 five-language run reached at least 99% coverage per language fro
 implementation and provider identity, but canonical IDs leaked label proxies to both the judge and
 the pre-fix label screen. Its metrics are therefore contaminated and unverified, not detector-quality
 evidence. [`bench/results-0.4.0.md`](bench/results-0.4.0.md) and the checked-in
-[public decision package](bench/public/0.4.0/manifest.json) remain replayable historical records.
+[public decision package](bench/public/0.4.0/manifest.json) remain historical records:
+`bench/publication.py verify` and `bench/run_bench.py --rescore` check the package offline, and
+`bench/replay.py` refuses it because it carries no stage outputs.

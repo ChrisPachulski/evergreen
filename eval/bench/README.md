@@ -620,8 +620,8 @@ abstain if a tool event appears.
 `frozen_run.py` is mandatory for paid runs; `run_bench.py` requires the launcher's one-time inherited
 handshake and refuses ordinary direct execution except for self-test and rescore. The launcher fails
 before spending model calls unless the repository is clean, contains exactly one dataset language,
-lives outside every managed plugin marketplace/cache path, and its exact commit is already a remote
-ref tip. Split manifests, parent manifests, and selection receipts must be tracked files whose
+lives outside every managed plugin marketplace/cache path, its exact commit is already a remote
+ref tip, and the provider CLI reports its version. Split manifests, parent manifests, and selection receipts must be tracked files whose
 working bytes exactly match that commit's `HEAD`. A user-global lock permits only one language lane.
 Every runner checkpoint is mirrored
 synchronously to the absolute external archive with its row count and SHA-256 in the filename.
