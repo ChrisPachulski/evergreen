@@ -74,7 +74,7 @@ GIT_WORD='(^|[^[:alnum:]_.-])git'
 
 fallback_has_git_intent() {
   local wanted="$1"
-  printf '%s' "$FALLBACK_TEXT" | grep -Eq \
+  printf '%s' "$FALLBACK_TEXT" 2>/dev/null | grep -Eq \
     "${GIT_WORD}${GIT_OPTION_GAP}[[:space:]]+${wanted}([^[:alnum:]_-]|\$)"
 }
 
@@ -142,9 +142,9 @@ fallback_intent() {
   # Residual false positive (this degraded path only, fail-closed): prose carrying the words
   # git, tag, and an evergreen--v ref in one command. The release gate itself needs python3,
   # so everything this classifies is refused with the standing certification message.
-  if printf '%s' "$FALLBACK_CMD" | grep -q 'evergreen--v' \
-     && printf '%s' "$FALLBACK_CMD" | grep -Eq "${GIT_WORD}([^[:alnum:]_-]|\$)" \
-     && printf '%s' "$FALLBACK_CMD" | grep -Eq '(^|[^[:alnum:]_-])tag([^[:alnum:]_-]|$)'; then
+  if printf '%s' "$FALLBACK_CMD" 2>/dev/null | grep -q 'evergreen--v' \
+     && printf '%s' "$FALLBACK_CMD" 2>/dev/null | grep -Eq "${GIT_WORD}([^[:alnum:]_-]|\$)" \
+     && printf '%s' "$FALLBACK_CMD" 2>/dev/null | grep -Eq '(^|[^[:alnum:]_-])tag([^[:alnum:]_-]|$)'; then
     echo release-tag
     return
   fi
@@ -155,9 +155,9 @@ fallback_intent() {
   # Wrapper rescan: quoted eval/sh -c bodies vanished with the quoted spans above, so a coarse
   # raw-text match must conservatively block what the stripped text can no longer see.
   if ! $staging && ! $commit \
-     && printf '%s' "$FALLBACK_CMD" | grep -Eq \
+     && printf '%s' "$FALLBACK_CMD" 2>/dev/null | grep -Eq \
        '(^|[^[:alnum:]_-])(eval|(ba|z)?sh[[:space:]]+-c)([^[:alnum:]_-]|$)' \
-     && printf '%s' "$FALLBACK_CMD" | grep -Eq \
+     && printf '%s' "$FALLBACK_CMD" 2>/dev/null | grep -Eq \
        "${GIT_WORD}(-(${GIT_STAGING}|commit)([[:space:]\\\\\"';&|)]|\$)|[^[:alnum:]_-](.*[^[:alnum:]_-])?(${GIT_STAGING}|commit)([^[:alnum:]_-]|\$))"; then
     echo compound
     return
@@ -167,7 +167,7 @@ fallback_intent() {
   # An option must OPEN a token. Without the leading boundary the short-flag branch also matched
   # the tail of any hyphenated word — `identifier-shaped` in a commit-message body read as a
   # cluster containing `a`/`p` — so ordinary prose blocked a safe commit on this degraded path.
-  elif $commit && { printf '%s' "$FALLBACK_TEXT" | grep -Eq \
+  elif $commit && { printf '%s' "$FALLBACK_TEXT" 2>/dev/null | grep -Eq \
       'commit([^[:alnum:]_-]|$)(.*[[:space:]])?(--(all|include|only|interactive|patch|pathspec-from-file|pathspec-file-nul)([=[:space:]]|$)|-[[:alpha:]]*[aiop][[:alpha:]]*([[:space:]]|$))' \
       || fallback_commit_has_pathspec; }; then
     echo unsafe
@@ -189,7 +189,7 @@ python3_works() {
 
 classified=""
 if command -v python3 >/dev/null 2>&1; then
-  classified="$(printf '%s' "$STDIN" | python3 "$SCRIPT_DIR/evergreen-guard-command.py" 2>/dev/null)" || classified=""
+  classified="$(printf '%s' "$STDIN" 2>/dev/null | python3 "$SCRIPT_DIR/evergreen-guard-command.py" 2>/dev/null)" || classified=""
 fi
 # Line one is the intent: `git` is a commit and `add` a lone `git add`. Any further lines name every
 # directory the command may run git in, the root only if it is one; none means the root.
@@ -290,7 +290,7 @@ case "$intent" in git|add) ;; *) exit 0 ;; esac
 # Without the classifier only the shell's starting directory is read: a plain absolute `cwd`, or the
 # root when the payload names none and the hook runs there. Anything else refuses a commit.
 if $degraded; then
-  if printf '%s' "$STDIN" | grep -q '"cwd"[[:space:]]*:'; then
+  if printf '%s' "$STDIN" 2>/dev/null | grep -q '"cwd"[[:space:]]*:'; then
     targets="$(printf '%s' "$STDIN" | tr '\n' ' ' \
       | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"(\/[^"\]*)".*/\1/p')"
     [ -n "$targets" ] || [ "$intent" = "add" ] || refuse_unresolved
