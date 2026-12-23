@@ -1474,6 +1474,12 @@ if [ -x /bin/bash ]; then
     "guard: without python3 a commit in 600 KB of commands is refused"
   empty "$(printf '%s cat .github/x"}}' "$long_payload" | PATH="$NOPY:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1)" \
     "guard: without python3 600 KB of commands without git pass through"
+  # A python3 that exits without reading its input closes the pipe under a 600 KB payload. Where
+  # SIGPIPE is ignored, as on a CI runner, the writer then reports the broken pipe instead of dying.
+  empty "$(trap '' PIPE; printf '%s cat .github/x"}}' "$long_payload" | PATH="$NOPY:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1)" \
+    "guard: a reader that closes the pipe early leaves no broken-pipe noise"
+  hasnt "$(trap '' PIPE; printf '%s git commit -m x"}}' "$long_payload" | PATH="$NOPY:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1)" \
+    "Broken pipe" "guard: a refusal under a closed pipe carries no broken-pipe noise"
 else
   printf 'SKIP - %s\n' "guard: /bin/bash is absent, so the 320-line heredoc timing checks did not run"
 fi
