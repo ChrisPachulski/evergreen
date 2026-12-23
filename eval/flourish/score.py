@@ -744,12 +744,18 @@ NUMBER = r"\d+(?:\.\d+)*(?:e[+-]?\d+)?"
 # A number a count key owns ("Cut 2 claims", "claims: 11 certified") is never the total. A
 # key with a value of its own owns no number before it: "claims=14 certified=11".
 COUNT_KEY = rf"\b(?:{'|'.join(COUNT_KEYS)})\b"
+COUNT_KEY_RE = re.compile(COUNT_KEY, re.I)
 CLAIM_TOTAL_RES = (
     re.compile(rf"\bclaims?\b[ \t]*[:=]?[ \t]*(?P<total>{NUMBER})"
                rf"(?P<owner>[ \t]+{COUNT_KEY}(?![ \t]*[:=]?[ \t]*\d))?", re.I),
     re.compile(rf"(?P<owner>{COUNT_KEY}[ \t]*[:=]?[ \t]*)?"
                rf"(?<![\w.])(?P<total>{NUMBER})[ \t]+claims?\b", re.I),
 )
+# A bare "claims 3" may name claim number 3; "claims: 14" and "claims=14" always state a total.
+LABELLED_TOTAL_RE = re.compile(CLAIM_TOTAL_RES[0].pattern.replace("[:=]?", "[:=]", 1), re.I)
+# The text before the second 2 in "2 cut (the 2 claims about TLS)": that 2 repeats the count.
+COUNT_ASIDE_RE = re.compile(rf"(?:{COUNT_KEY}[ \t]*[:=]?[ \t]*(?P<after>{NUMBER})"
+                            rf"|(?P<before>{NUMBER})[ \t]+{COUNT_KEY})[ \t]*\([^()\n]*\Z", re.I)
 # "1 markered = 14 claims" states a sum: the key already has a value, so 14 is the total. A number
 # another key owns is not that value: in "claims: 14 certified: 11 claims" 11 is the count.
 SUM_RE = re.compile(rf"(?P<owner>(?:{COUNT_KEY}|\bclaims?\b)[ \t]*(?:[:=][ \t]*)?)?"
@@ -844,9 +850,28 @@ def count_token(report_text, key):
 
 
 def claim_total_token(report_text):
-    """The first number stated as the claim total that no count key owns."""
-    return next((m.group("total") for pattern in CLAIM_TOTAL_RES
-                 for m in pattern.finditer(report_text) if not m.group("owner")), None)
+    """The first number stated as the claim total that no count key owns.
+
+    A total on a line with all three counts wins, then "claims: 14" on any line, then the first
+    "14 claims". "3 claims were cut" has a count key and no count: it is read last.
+    """
+    held = [(line, sum(count_token(line, k) is not None for k in COUNT_KEYS))
+            for line in report_text.splitlines()]
+    full = "\n".join(line for line, n in held if n == len(COUNT_KEYS))
+    plain = "\n".join(line for line, n in held if n or not COUNT_KEY_RE.search(line))
+    after, before = CLAIM_TOTAL_RES
+    order = ((LABELLED_TOTAL_RE, full), (before, full), (LABELLED_TOTAL_RE, report_text),
+             (after, full), (before, plain), (after, report_text), (before, report_text))
+    return next((m.group("total") for pattern, text in order for m in pattern.finditer(text)
+                 if not m.group("owner")
+                 and (text == report_text or not repeats_count(m))), None)
+
+
+def repeats_count(match):
+    """True for the "2 claims" of "2 cut (the 2 claims about TLS)", which is no total."""
+    line_start = match.string.rfind("\n", 0, match.start("total")) + 1
+    aside = COUNT_ASIDE_RE.search(match.string[line_start:match.start("total")])
+    return bool(aside) and match.group("total") in aside.groups()
 
 
 def gate_claim_counts(report_text):

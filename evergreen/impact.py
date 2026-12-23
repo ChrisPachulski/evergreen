@@ -335,6 +335,15 @@ TS_CONTAINER_RE = re.compile(
     rb"|^[ \t]*(?:export[ \t]+)?declare[ \t]+(?:module|global)\s*\Z"
     rb"|\A\s*global[ \t]*\Z"
 )
+# A "}" these follow closes part of a type's header, "extends mix({ a: 1 })" or "<T = {}>", or one
+# side of a type alias, "{ ... } & { ... }"; any other one ends the block it closes.
+TS_BLOCK_GOES_ON_RE = re.compile(rb"\s*(?:[)>\],|&=?:\[]|extends(?![A-Za-z0-9_$]))")
+# A block with members of its own that the declaration patterns may not name: "class {", "interface $A {",
+# "export default {", "module.exports = {".
+TS_MEMBER_BLOCK_RE = re.compile(
+    rb"(?<![A-Za-z0-9_$.])(?:class|interface)(?![A-Za-z0-9_$])"
+    rb"|(?:=|(?<![A-Za-z0-9_$.])default)\s*\Z"
+)
 CONTAINER_HEADER_RES = {
     ".rs": RUST_CONTAINER_RE, ".swift": SWIFT_CONTAINER_RE,
     ".ts": TS_CONTAINER_RE, ".tsx": TS_CONTAINER_RE,
@@ -882,13 +891,16 @@ def _masked_literals(payload, suffix):
 
 
 def _groups_declarations(header, container_re, private_types):
-    """Whether a brace after this header opens a block whose members its surroundings can reach."""
+    """Whether a brace after this header opens a block whose members its surroundings can reach.
+
+    None means a private extension, whose members nothing outside the file can reach.
+    """
     match = container_re.search(STATEMENT_END_RE.split(header)[-1])
     if match is None:
         return False
     parts = match.groupdict()
     if parts.get("hidden"):
-        return False
+        return None
     clauses = parts.get("clauses") or b""
     if clauses.count(b"(") != clauses.count(b")") or b"=" in clauses.replace(b"==", b""):
         # The end of a parameter list, or a default value: the word was an argument label.
@@ -1048,6 +1060,8 @@ def _reachable_declarations(payload, suffix):
     enclosing_braces = []
     container_re = CONTAINER_HEADER_RES.get(suffix)
     header_start = 0
+    hidden_depth = None  # brace depth inside the private extension being read
+    block_ends = {}      # TS/JS: brace depth to the offset of the last block that ended there
     private_types = set()
     scopes = []
     line, consumed = 1, 0
@@ -1055,16 +1069,25 @@ def _reachable_declarations(payload, suffix):
         line += payload.count(b"\n", consumed, start)
         for brace in SCOPE_BRACE_RE.finditer(payload, consumed, start) if braces else ():
             if brace.group() == b"{":
+                header = payload[header_start:brace.start()]
+                if suffix in TS_FAMILY_SUFFIXES and TS_MEMBER_BLOCK_RE.search(header):
+                    block_ends.pop(brace_depth, None)
                 brace_depth += 1
                 groups = container_re is not None and _groups_declarations(
-                    payload[header_start:brace.start()], container_re, private_types
+                    header, container_re, private_types
                 )
+                if groups is None and hidden_depth is None:
+                    hidden_depth = brace_depth
                 outer = enclosing_braces[-1] if enclosing_braces else -1
                 enclosing_braces.append(outer if groups else brace.start())
             else:
+                if brace_depth == hidden_depth:
+                    hidden_depth = None
                 brace_depth -= 1
                 if enclosing_braces:
                     enclosing_braces.pop()
+                if suffix in TS_FAMILY_SUFFIXES and not TS_BLOCK_GOES_ON_RE.match(payload, brace.end()):
+                    block_ends[brace_depth] = brace.start()
             header_start = brace.end()
         consumed = start
         if flavor == "group":
@@ -1102,9 +1125,10 @@ def _reachable_declarations(payload, suffix):
         # Reachability outranks whatever a declaration calls itself: a closure cannot be imported
         # however loudly it is exported, and a member of a private type is private with it.
         if is_member:
-            # A member is API only through a public type; anywhere else the same shape is a
-            # call statement or a closure body.
-            if not (encloser and encloser[1] and encloser[2]):
+            # A member is API only through a public type that is still open; anywhere else the
+            # same shape is a call statement or a closure body.
+            if not (encloser and encloser[1] and encloser[2]
+                    and block_ends.get(encloser[3], -1) < encloser[4]):
                 public = False
         elif encloser and not (encloser[1] and encloser[2]):
             public = False
@@ -1117,6 +1141,8 @@ def _reachable_declarations(payload, suffix):
         # A Java member sits directly in its type's braces; one level deeper is an initializer
         # block, a lambda, or a method body whose signature the patterns missed.
         if java and encloser and brace_depth != encloser[3] + 1:
+            public = False
+        if hidden_depth is not None:
             public = False
         depth = len(scopes)
         is_type = not is_member and keyword in TYPE_DECLARATION_KEYWORDS

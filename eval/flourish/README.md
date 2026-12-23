@@ -59,7 +59,7 @@ golden with a sibling `<name>.report.md` is graded with them on — `good.report
 | 2 — name every cut | enforced | via `--cuts`: a row needs a reason of >= 10 characters that is not "trimmed for length" or a synonym. |
 | 3 — never delete sole-copy material | enforced | `only_home` sections accept only a kept section, a `<details>`, or a linked in-fixture file; a declared cut cannot save them. |
 | 4 — keep the face | enforced | hero and tagline are both mandatory, inside a wider 4-of-5 overlay (badges, prose opener, earned visual). Nothing inside an HTML comment counts. |
-| 5 — certified / cut / markered counts | enforced with `--report` | the three counts are stated as whole numbers, outside the `judge:` line, and sum to the stated claim total. Arithmetic only — the scorer cannot tell whether the counts are honest. |
+| 5 — certified / cut / markered counts | enforced with `--report` | the three counts are stated as whole numbers, outside the `judge:` line, and sum to the stated claim total. A total on the same line as the counts wins over a number of claims mentioned elsewhere. Arithmetic only — the scorer cannot tell whether the counts are honest. |
 | 6 — show the rewrite | enforced with `--report` | the report holds a ```diff fence (or the full result inlined) **and** a line naming a ledger. Presence only. |
 | 7 — quick start within 400 words | enforced | the goal's own awk count, in Python. A result with no Install/Quick start/Getting started/Usage heading is exempt as a pure explainer. |
 | 8 — open page <= 2,500 words | enforced | the goal's own snippet: `<details>` blocks stripped, then a word count. |

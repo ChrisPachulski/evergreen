@@ -563,6 +563,20 @@ class OracleTests(unittest.TestCase):
             seed["seed_sha256"] = seed_sha256(seed)
             with self.subTest(spelling=spelling), self.assertRaisesRegex(OracleError, "origin"):
                 validate_seed(seed)
+        # The refusal states every rule, so a credential-free HTTPS origin learns which one it broke.
+        for rule, spelling in (
+            ("lower-case host", origin.replace("example.invalid", "Example.invalid")),
+            ("port", origin.replace(".invalid/", ".invalid:443/")), ('no "%"', origin + "%2Fx"),
+            ("trailing slash", origin + "/"), ("trailing dot", origin.replace(".invalid/", ".invalid./")),
+            ("IPv6 literal", origin.replace("example.invalid", "[2001:db8::1]")),
+            ("credentials", origin.replace("https://", "https://user@")), ("query", origin + "?a=1"),
+            ("fragment", origin + "#a"), ('"." or ".."', origin.replace("/example/", "/x/../example/")),
+            ("https://", origin.replace("https://", "http://")),
+        ):
+            seed["source"]["origin"] = spelling
+            seed["seed_sha256"] = seed_sha256(seed)
+            with self.subTest(rule=rule), self.assertRaisesRegex(OracleError, rule):
+                validate_seed(seed)
 
     def test_unknown_or_ambiguous_mutation_and_observable_are_invalid(self):
         from eval.oracle import oracle

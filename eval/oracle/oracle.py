@@ -290,7 +290,11 @@ def validate_seed(seed):
     source = seed["source"]
     _exact_keys(source, _SOURCE_KEYS, "oracle source")
     if not canonical_https_origin(_text(source["origin"], "source origin", 4096)):
-        raise OracleError("source origin must be a credential-free HTTPS URL")
+        raise OracleError(
+            "source origin must be printable ASCII https://host/path with a lower-case host, no "
+            "credentials, port, IPv6 literal, query or fragment, no \"%\", no trailing dot on the "
+            "host, and no trailing slash or empty, \".\" or \"..\" segment in the path"
+        )
     if type(source["commit"]) is not str or not _COMMIT.fullmatch(source["commit"]):
         raise OracleError("source commit is invalid")
     _text(source["license"], "source license", 256)
