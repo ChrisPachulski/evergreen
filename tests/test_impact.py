@@ -1505,8 +1505,16 @@ class DeclarationScanTests(unittest.TestCase):
              b"  public func draw(done: () -> Void = {}) {\n    let inner = 1\n  }\n}\n"
              b"setUp {\n  let captured = 1\n}\n",
              [("func", "boot"), ("func", "draw")]),
-            (b"public func boot() {}\nprivate extension Screen {\n  func helper() {}\n}\n",
-             [("func", "boot")]),
+        ] + [
+            # The access word may sit on a line above, with attributes on either side of it.
+            (b"public func boot() {}\n" + header + b"extension Screen {\n  func helper() {}\n}\n",
+             [("func", "boot")])
+            for header in (b"private ", b"private\n", b"fileprivate\n\n", b"@objc private // note\n",
+                           b"private\n@available(iOS 13,\n  *)\n", b"@objc\nfileprivate nonisolated\n")
+        ] + [
+            (b"public func boot() {}\n" + header + b"extension Screen {\n  func helper() {}\n}\n",
+             [("func", "boot"), ("func", "helper")])
+            for header in (b"public\n", b"internal\n@objc\n", b"setUp(.private)\n", b"use(\n  .private)\n")
         ])
         self.assert_declares(".rs", [
             # A member of a private type is private with it, whatever stands between the two.

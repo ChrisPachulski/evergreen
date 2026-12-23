@@ -25,6 +25,10 @@ DIFF_HEADER_ALLOWANCE = 16_384
 DEFAULT_TIMEOUT_SECONDS = 15
 BINARY_SNIFF_BYTES = 8000  # git's own heuristic: a NUL byte in this prefix means binary
 GITLINK_MODE = b"160000"
+# The binary check names the files it asks Git about while no more than this many patches have to be
+# read ahead to find them, and their names stay well under the 128 KiB Linux takes in one argument.
+MAX_READ_AHEAD = 128
+MAX_NAMED_BYTES = 65_536
 # run_bounded gives a command no standard input, so this child feeds `git cat-file --batch` itself:
 # one answer a blob, "b" when its first bytes hold a NUL and "t" when not, "?" when Git has no such
 # blob. The rest of a blob is read and dropped, which keeps a large asset out of memory.
@@ -212,16 +216,10 @@ def _attributes_from(base: str) -> list[str]:
     return ["-c", f"attr.tree={base}"]
 
 
-def _patch(
-    repo: Path,
-    base: str,
-    head: str,
-    file: dict,
-    limit: int,
-    errors: list[str],
-    deadline: float,
-    *options: str,
-) -> tuple[str, bool]:
+def _read_patch(
+    repo: Path, base: str, head: str, file: dict, limit: int, deadline: float, *options: str
+) -> tuple[bytes, bool, str | None]:
+    """At most limit bytes of one file's diff, whether that cut it short, and any failure."""
     output, returncode, truncated, failure = _git_limited(
         repo,
         deadline,
@@ -240,9 +238,26 @@ def _patch(
     )
     if returncode and not truncated:
         display = file["_path"].decode("utf-8", errors="replace")
-        errors.append(failure or f"git diff failed for {display}")
-        return "", truncated
-    return output.decode("utf-8", errors="replace"), truncated
+        return b"", truncated, failure or f"git diff failed for {display}"
+    return output, truncated, None
+
+
+def _fitting(patch: str, truncated: bool, remaining: int) -> tuple[list[str], int, bool]:
+    """The patch's leading hunks that fit in remaining bytes, what they leave, whether one did not."""
+    hunks = HUNK_RE.findall(patch)
+    if truncated and hunks:
+        hunks.pop()  # the final captured hunk may be partial
+    for index, hunk in enumerate(hunks):
+        size = len(hunk.encode("utf-8"))
+        if size > remaining:
+            return hunks[:index], remaining, True
+        remaining -= size
+    return hunks, remaining, False
+
+
+def _may_hide_text(file: dict, patch: str, truncated: bool) -> bool:
+    # A type change has two sections; one can be binary while the other carries a hunk.
+    return bool(patch) and not truncated and (file["status"] == "T" or not HUNK_RE.search(patch))
 
 
 def _changes_attributes(files: list[dict]) -> bool:
@@ -254,10 +269,11 @@ def _changes_attributes(files: list[dict]) -> bool:
     )
 
 
-def _whole_diff(
-    repo: Path, base: str, head: str, limit: int, deadline: float, option: str
+def _listing(
+    repo: Path, base: str, head: str, limit: int, deadline: float, option: str, pathspecs: list[str]
 ) -> tuple[list[bytes], bool, str | None]:
-    """Fields of one -z listing of every changed file, whether it was cut short, and any failure."""
+    """Fields of one -z listing of the named files, or of every changed file when none is named,
+    whether it was cut short, and any failure."""
     output, returncode, truncated, failure = _git_limited(
         repo,
         deadline,
@@ -272,15 +288,17 @@ def _whole_diff(
         "--find-renames",
         base,
         head,
+        "--",
+        *pathspecs,
     )
     if returncode and not truncated:
         return [], truncated, failure or f"git diff {option} failed"
     return output.split(b"\0")[:-1], truncated, None
 
 
-def _numstat_paths(fields: list[bytes]) -> tuple[set[bytes], list[bytes]]:
-    """Every path a numstat listing names, and the sorted paths of the files it calls binary."""
-    listed, binary = set(), []
+def _numstat_paths(fields: list[bytes]) -> tuple[list[list[bytes]], list[bytes]]:
+    """The paths of each numstat entry, and the sorted paths of the files it calls binary."""
+    listed, binary = [], []
     index = 0
     while index < len(fields):
         counts = fields[index].split(b"\t", 2)
@@ -289,7 +307,7 @@ def _numstat_paths(fields: list[bytes]) -> tuple[set[bytes], list[bytes]]:
         if not counts[-1]:  # a rename: an empty name, then the old path and the new one
             paths = fields[index : index + 2]
             index += 2
-        listed.update(paths)
+        listed.append(paths)
         # The "Binary files differ" message is translated; numstat's "-\t-\t" is not.
         if counts[:2] == [b"-", b"-"]:
             binary.extend(paths)
@@ -345,39 +363,56 @@ def _sniffed(repo: Path, blobs: list[str], deadline: float) -> tuple[dict[str, s
 
 
 def _binary_checks(
-    repo: Path, base: str, head: str, files: list[dict], max_bytes: int, deadline: float
-) -> dict[bytes, list[bool] | str]:
-    """What the binary check needs, for all files in three commands however many there are.
+    repo: Path,
+    base: str,
+    head: str,
+    hunkless: list[dict],
+    files: list[dict],
+    max_bytes: int,
+    deadline: float,
+) -> dict[bytes, list[bool] | str | None]:
+    """What the binary check needs, in three commands however many files there are.
 
     A file Git calls binary maps to whether each blob it has is text by content, or to the reason
-    that could not be read; any other file is absent.
+    that could not be read; any other file maps to None. Only the hunkless files are listed and
+    answered for, unless there are none, too many to name, or Git pairs a rename differently when
+    it sees nothing else (which costs a fourth command); then all files are.
     """
-    if not files:
-        return {}
     # The listings keep the order of --name-status, and these allowances cover what an entry adds to
     # its paths there, so a cut listing still holds every file the cut --name-status named.
     limit = _names_limit(max_bytes)
-    fields, truncated, failure = _whole_diff(
-        repo, base, head, limit + 32 * MAX_FILES, deadline, "--numstat"
-    )
-    if failure:
-        return {file["_path"]: failure for file in files}
-    listed, binary = _numstat_paths(fields)
-    checks: dict[bytes, list[bool] | str] = {
+    pathspecs = [pathspec for file in hunkless for pathspec in _pathspecs(file)]
+    named_bytes = sum(len(os.fsencode(pathspec)) + 1 for pathspec in pathspecs)
+    nameable = 0 < named_bytes <= MAX_NAMED_BYTES
+    for asked, pathspecs in [(hunkless, pathspecs)] * nameable + [(files, [])]:
+        fields, truncated, failure = _listing(
+            repo, base, head, limit + 32 * MAX_FILES, deadline, "--numstat", pathspecs
+        )
+        if failure:
+            return {file["_path"]: failure for file in asked}
+        listed, binary = _numstat_paths(fields)
+        # The same pairs mean the same blobs under the same attributes, so the same answers.
+        if sorted(listed) == sorted(
+            [file[side] for side in ("_old_path", "_path") if side in file] for file in asked
+        ):
+            break
+    named = {path for paths in listed for path in paths}
+    checks: dict[bytes, list[bool] | str | None] = {
         file["_path"]: "git diff --numstat was cut short"
-        for file in files
-        if truncated and file["_path"] not in listed
+        if truncated and file["_path"] not in named
+        else None
+        for file in asked
     }
     suspects = [
         file["_path"]
-        for file in files
+        for file in asked
         if _holds_binary(file["_path"], binary)
         or _holds_binary(file.get("_old_path", file["_path"]), binary)
     ]
     if not suspects:
         return checks
-    fields, _truncated, failure = _whole_diff(
-        repo, base, head, limit + 160 * MAX_FILES, deadline, "--raw"
+    fields, _truncated, failure = _listing(
+        repo, base, head, limit + 160 * MAX_FILES, deadline, "--raw", pathspecs
     )
     sides = _raw_sides(fields)
     wanted = sorted({blob for path in suspects for blob in sides.get(path, ())})
@@ -406,7 +441,7 @@ def _unhidden_patch(
 ) -> tuple[str, bool] | None:
     """Re-read as text a file git calls binary because of the head; None keeps the first patch.
 
-    is_text is the file's entry from _binary_checks, None when it has none.
+    is_text is the file's entry from _binary_checks.
     """
     display = file["_path"].decode("utf-8", errors="replace")
     if isinstance(is_text, str):
@@ -420,10 +455,38 @@ def _unhidden_patch(
     if not gained_nul and not (head_chose_rule and all(is_text)):
         return None
 
-    failures: list[str] = []
-    patch, truncated = _patch(repo, base, head, file, limit, failures, deadline, "--text")
-    errors.extend(f"text diff failed for {display}: {failure}" for failure in failures)
-    return patch, truncated
+    output, truncated, failure = _read_patch(repo, base, head, file, limit, deadline, "--text")
+    if failure:
+        errors.append(f"text diff failed for {display}: {failure}")
+    return output.decode("utf-8", errors="replace"), truncated
+
+
+def _read_ahead(
+    repo: Path,
+    base: str,
+    head: str,
+    files: list[dict],
+    remaining: int,
+    deadline: float,
+) -> tuple[list[dict] | None, dict[bytes, tuple[int, bytes, bool, str | None]]]:
+    """The files whose patch may hide text, None when finding them all would take too many reads,
+    and every patch read with its limit, spending the budget as if none did."""
+    hunkless, patches = [], {}
+    for file in files:
+        if len(patches) == MAX_READ_AHEAD:
+            return None, patches
+        limit = remaining + DIFF_HEADER_ALLOWANCE
+        output, truncated, failure = _read_patch(repo, base, head, file, limit, deadline)
+        if truncated:  # its last hunk is dropped, so the start of that hunk is all that is kept
+            output = output[: output.rfind(b"\n@@ ") + 4]
+        patches[file["_path"]] = limit, output, truncated, failure
+        patch = output.decode("utf-8", errors="replace")
+        if _may_hide_text(file, patch, truncated):
+            hunkless.append(file)
+        _hunks, remaining, exhausted = _fitting(patch, truncated, remaining)
+        if exhausted:
+            break
+    return hunkless, patches
 
 
 def _changed_lines(hunk: str) -> list[str]:
@@ -510,53 +573,58 @@ def build_manifest(
     attrs_changed = _changes_attributes(files)
     # A file added or deleted while the attributes stayed the same is a real asset, new or old.
     checkable = [file for file in files if attrs_changed or file["status"] not in {"A", "D"}]
-    binary_checks: dict[bytes, list[bool] | str] | None = None
-    for file in files:
+    checkable_paths = {file["_path"] for file in checkable}
+    binary_checks: dict[bytes, list[bool] | str | None] = {}
+    ahead: dict[bytes, tuple[int, bytes, bool, str | None]] = {}
+    for index, file in enumerate(files):
         if exhausted:
             manifest["truncated"] = True
             continue
-        patch, capture_truncated = _patch(
-            repo,
-            base_sha,
-            head_sha,
-            file,
-            remaining + DIFF_HEADER_ALLOWANCE,
-            errors,
-            deadline,
-        )
-        hunks = HUNK_RE.findall(patch)
-        # A type change has two sections; one can be binary while the other carries a hunk.
-        if patch and not capture_truncated and (not hunks or file["status"] == "T"):
-            if binary_checks is None:
-                binary_checks = _binary_checks(
-                    repo, base_sha, head_sha, checkable, max_bytes, deadline
+        path = file["_path"]
+        limit = remaining + DIFF_HEADER_ALLOWANCE
+        read_limit, output, capture_truncated, failure = ahead.pop(path, (0, b"", True, None))
+        if capture_truncated and read_limit < limit:
+            output, capture_truncated, failure = _read_patch(
+                repo, base_sha, head_sha, file, limit, deadline
+            )
+        if failure:
+            errors.append(failure)
+        capture_truncated = capture_truncated or len(output) > limit
+        patch = output[:limit].decode("utf-8", errors="replace")
+        if path in checkable_paths and _may_hide_text(file, patch, capture_truncated):
+            if path not in binary_checks:
+                hunkless = []
+                # A second gap means the budget moved in a way reading ahead did not foresee.
+                if not binary_checks:
+                    _hunks, left, full = _fitting(patch, capture_truncated, remaining)
+                    later, ahead = _read_ahead(
+                        repo, base_sha, head_sha, [] if full else files[index + 1 :], left, deadline
+                    )
+                    if later is not None:
+                        hunkless = [
+                            item for item in [file, *later] if item["_path"] in checkable_paths
+                        ]
+                binary_checks.update(
+                    _binary_checks(
+                        repo, base_sha, head_sha, hunkless, checkable, max_bytes, deadline
+                    )
                 )
             unhidden = _unhidden_patch(
                 repo,
                 base_sha,
                 head_sha,
                 file,
-                remaining + DIFF_HEADER_ALLOWANCE,
+                limit,
                 errors,
                 deadline,
                 attrs_changed,
-                binary_checks.get(file["_path"]),
+                binary_checks[path],
             )
             if unhidden is not None:
                 patch, capture_truncated = unhidden
-                hunks = HUNK_RE.findall(patch)
-        if capture_truncated and hunks:
-            hunks.pop()  # the final captured hunk may be partial
-        manifest["truncated"] = manifest["truncated"] or capture_truncated
-        for hunk in hunks:
-            size = len(hunk.encode("utf-8"))
-            if size > remaining:
-                manifest["truncated"] = True
-                exhausted = True
-                break
-            file["hunks"].append(hunk)
-            seed_candidates.update(_seeds([hunk]))
-            remaining -= size
+        file["hunks"], remaining, exhausted = _fitting(patch, capture_truncated, remaining)
+        manifest["truncated"] = manifest["truncated"] or capture_truncated or exhausted
+        seed_candidates.update(_seeds(file["hunks"]))
 
     seen_paths: dict[str, bytes] = {}
     for file in files:
