@@ -38,8 +38,9 @@ written result and always gate.
                            words.
   goal 9   verification  — a verification command and a verdict line after it,
                            or the stated "declares no verification entry point"
-                           escape. A known runner with an argument counts
-                           anywhere (VERIFY_CMD_RE). Under a heading that says
+                           escape. A known runner with an argument counts in
+                           any section (VERIFY_CMD_RE: at the start of a line,
+                           after a backtick or a "$"). Under a heading that says
                            "Verification" any program does, as a whole line: one
                            in a shell or untagged fence, a `$ ` line, or a single
                            inline-code span, alone or after a label of up to
@@ -129,8 +130,8 @@ hard goal's own commands do.
    first prose line, tagline/epigraph line distinct from the value-prop
    sentence, badge row in the first 30 lines, prose opener before any
    architecture-ish heading, an earned visual (non-badge image, ascii diagram
-   in a fence, or a <details> block). Gate passes at >= 4 of 5 AND hero must
-   be one of them.
+   in a fence, or a <details> block). Gate passes at >= 4 of 5 AND hero and
+   tagline must both be among them.
 4. voice (ADVISORY, never gates): if the source had a hook, report whether it
    survived the first 5 non-blank lines (kept / flattened at >= 60% token
    overlap / absent), plus a crude proxy (first/second-person sentence count,
@@ -749,6 +750,11 @@ CLAIM_TOTAL_RES = (
     re.compile(rf"(?P<owner>{COUNT_KEY}[ \t]*[:=]?[ \t]*)?"
                rf"(?<![\w.])(?P<total>{NUMBER})[ \t]+claims?\b", re.I),
 )
+# "1 markered = 14 claims" states a sum: the key already has a value, so 14 is the total. A number
+# another key owns is not that value: in "claims: 14 certified: 11 claims" 11 is the count.
+SUM_RE = re.compile(rf"(?P<owner>(?:{COUNT_KEY}|\bclaims?\b)[ \t]*(?:[:=][ \t]*)?)?"
+                    rf"(?P<count>(?<![\w.]){NUMBER}[ \t]+{COUNT_KEY})[ \t]*[:=][ \t]*"
+                    rf"(?={NUMBER}[ \t]+claims?\b)", re.I)
 LEDGER_RE = re.compile(r"\bledger\b", re.I)
 DIFF_FENCE_RE = re.compile(r"^```+\s*diff\b", re.I | re.M)
 NO_VERIFY_RE = re.compile(
@@ -848,6 +854,7 @@ def gate_claim_counts(report_text):
     # The judge line has a "certified N" of its own, which counts another provider's claims.
     own_text = "\n".join(line for line in report_text.splitlines()
                          if not line.strip().lower().startswith("judge:"))
+    own_text = SUM_RE.sub(lambda m: m[0] if m["owner"] else f"{m['count']}; ", own_text)
     stated = {k: count_token(own_text, k) for k in COUNT_KEYS}
     stated["claims"] = claim_total_token(own_text)
     why = [f"{k} is {token[:40]}, not a whole number" for k, token in stated.items()
@@ -915,7 +922,8 @@ def whole_line_command(line, tag):
 def stated_command(line, tag, in_section):
     """The command the line states, else None.
 
-    A known runner with an argument counts anywhere, in prose too. Any other
+    A known runner with an argument counts in any section when it opens the line or
+    follows a backtick or a "$"; a bare runner word in mid-sentence does not. Any other
     program counts only as a whole line of a verification section: elsewhere a
     word count in a fence or "Cut: `docs/old.md`" is no verification.
     """

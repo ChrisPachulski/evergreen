@@ -315,10 +315,13 @@ RUST_CONTAINER_RE = re.compile(
     rb"|(?:else\s+)?if\s+" + RUST_ATTRIBUTE + rb"\s*\Z"
     rb")"
 )
-# A private extension stays out, because its members are private by default. "extension" is also a
-# legal argument label ("extension ext: String" on a line of its own), which the clauses give away.
+# A private extension stays out, because its members are private by default, and Swift lets the access
+# word sit on a line above. "extension" is also a legal argument label ("extension ext: String" on a
+# line of its own), which the clauses give away.
 SWIFT_CONTAINER_RE = re.compile(
-    rb"(?m)^[ \t]*" + SWIFT_ATTRIBUTES +
+    rb"(?m)(?P<hidden>(?<![A-Za-z0-9_.`])(?:file)?private\s+(?:(?:nonisolated"
+    rb"|@[A-Za-z_][A-Za-z0-9_.]*(?:\((?:[^()]|\([^()]*\))*\))?)\s+)*extension(?![A-Za-z0-9_]))"
+    rb"|^[ \t]*" + SWIFT_ATTRIBUTES +
     rb"(?:(?:public|open|package|internal|nonisolated)[ \t]+)*"
     rb"extension[ \t]+(?P<subject>[A-Za-z0-9_.`]+)(?P<clauses>(?s:.*))"
 )
@@ -884,6 +887,8 @@ def _groups_declarations(header, container_re, private_types):
     if match is None:
         return False
     parts = match.groupdict()
+    if parts.get("hidden"):
+        return False
     clauses = parts.get("clauses") or b""
     if clauses.count(b"(") != clauses.count(b")") or b"=" in clauses.replace(b"==", b""):
         # The end of a parameter list, or a default value: the word was an argument label.

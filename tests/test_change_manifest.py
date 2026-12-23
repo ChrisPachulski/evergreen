@@ -633,6 +633,101 @@ class ChangeManifestTests(unittest.TestCase):
             counts.append(run_bounded.call_count - total)  # every file has a patch of its own
         self.assertEqual(counts[0], counts[1])
 
+    def listings(self, base, head, max_bytes=120000):
+        """The manifest, checked against the whole-tree form, and the paths each listing named."""
+        run_bounded = change_manifest.run_bounded
+        named = []
+
+        def recorded(command, **options):
+            if "--numstat" in command or "--raw" in command:
+                named.append(command[command.index("--") + 1 :])
+            return run_bounded(command, **options)
+
+        with mock.patch.object(change_manifest, "MAX_NAMED_BYTES", 0):
+            whole = change_manifest.build_manifest(self.repo, base, head, max_bytes)
+        with mock.patch.object(change_manifest, "run_bounded", side_effect=recorded):
+            manifest = change_manifest.build_manifest(self.repo, base, head, max_bytes)
+        self.assertEqual(manifest, whole)
+        return manifest, named
+
+    @unittest.skipUnless(os.name == "posix", "these names are legal only on POSIX")
+    def test_the_binary_check_asks_git_only_about_files_without_hunks(self):
+        names = ["star*.bin", "-dash.bin", ":(literal)x.bin", 'quo"te.bin', " lead.bin", "[a].bin"]
+        for name in names:
+            self.write_bytes(name, b"\x89PNG\0one\n")
+        self.write_bytes("old.bin", b"\x89PNG\0" + b"moved\n" * 40)
+        self.write("star-one.bin", "text\n")
+        self.write("src/cli.js", CLI_BASE)
+        base = self.commit("base")
+        for name in names:
+            self.write_bytes(name, b"\x89PNG\0two\n")
+        self.git("mv", "old.bin", "new.bin")
+        self.write_bytes("new.bin", b"\x89PNG\0" + b"moved\n" * 41)
+        self.write("star-one.bin", "edited\n")
+        self.write("src/cli.js", CLI_HEAD)
+        head = self.commit("changes")
+
+        manifest, named = self.listings(base, head)
+
+        paths = sorted(f":(literal){name}" for name in [*names, "old.bin", "new.bin"])
+        self.assertEqual([sorted(pathspecs) for pathspecs in named], [paths, paths])
+        self.assert_stays_binary(manifest, "new.bin")
+        self.assertEqual(sum(bool(file["hunks"]) for file in manifest["files"]), 2)
+
+    def test_a_rename_git_pairs_only_among_the_named_files_is_read_from_the_whole_diff(self):
+        self.git("config", "diff.renameLimit", "1")
+        self.write(".gitattributes", "*.zz text\n")
+        self.write_bytes("a.bin", b"\0" + b"moved\n" * 40)
+        self.write("b.txt", "one\n" * 40)
+        base = self.commit("base")
+        for name in ("a.bin", "b.txt"):
+            (self.repo / name).unlink()
+        self.write(".gitattributes", "*.yy text\n")
+        self.write_bytes("c.bin", b"\0" + b"moved\n" * 41)
+        self.write("d.txt", "one\n" * 41)
+        head = self.commit("changes")
+
+        manifest, named = self.listings(base, head)
+
+        self.assertEqual([file["status"] for file in manifest["files"]], ["M", "D", "D", "A", "A"])
+        self.assertEqual([len(pathspecs) for pathspecs in named], [2, 0, 0])
+        self.assert_stays_binary(manifest, "c.bin")
+
+    def test_hidden_text_that_spends_the_budget_gives_the_same_manifest_as_reading_in_order(self):
+        gap = "same\n" * 20
+        sizes = {"0.js": (30_000,), "1.txt": (50_000,), "2.txt": (28_000, 40_000)}
+        for name, hunks in sizes.items():
+            self.write(name, gap + "".join("old\n" + gap for _ in hunks))
+        self.write_bytes("3.bin", b"\0one\n")
+        base = self.commit("base")
+        for name, hunks in sizes.items():
+            self.write(name, gap + "".join("n" * size + "\n" + gap for size in hunks))
+        self.write_bytes("0.js", b"\0" + (self.repo / "0.js").read_bytes())
+        self.write_bytes("3.bin", b"\0two\n")
+        head = self.commit("changes")
+
+        for max_bytes, listed in ((60_000, [2, 2]), (62_000, [1, 1, 0, 0])):
+            with self.subTest(max_bytes=max_bytes):
+                manifest, named = self.listings(base, head, max_bytes)
+
+                # Read in order, the budget left after 0.js cuts 1.txt short and still fits 2.txt.
+                self.assertEqual([len(file["hunks"]) for file in manifest["files"]], [2, 0, 1, 0])
+                self.assertEqual([len(pathspecs) for pathspecs in named], listed)
+
+    def test_the_whole_diff_is_listed_when_finding_the_files_takes_too_many_reads(self):
+        for number in range(4):
+            self.write_bytes(f"{number}.bin", b"\0one\n")
+        base = self.commit("base")
+        for number in range(4):
+            self.write_bytes(f"{number}.bin", b"\0two\n")
+        head = self.commit("changes")
+
+        for reads, listed in ((3, 4), (2, 0)):
+            with self.subTest(reads=reads):
+                with mock.patch.object(change_manifest, "MAX_READ_AHEAD", reads):
+                    _manifest, named = self.listings(base, head)
+                self.assertEqual([len(pathspecs) for pathspecs in named], [listed, listed])
+
     def test_a_blob_longer_than_the_sniffed_prefix_does_not_shift_the_next_answer(self):
         tail = b"x" * (2 * change_manifest.BINARY_SNIFF_BYTES)
         for name in ("a.js", "b.js", "c.js"):

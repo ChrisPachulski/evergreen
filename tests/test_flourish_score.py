@@ -960,6 +960,31 @@ class FlourishReportGateTests(unittest.TestCase):
                 assert doc["gates"]["claim_counts"] is ok
                 assert code == (0 if ok else 2)
 
+    def test_goal5_a_sum_names_the_total_not_the_last_count(self):
+        fixture = make_fixture(self.tmp_path)
+        stated = "claims: 6 — certified: 4, cut: 1, markered: 1"
+        cases = [("11 certified + 2 cut + 1 markered = 14 claims", [11, 2, 1], 14, True),
+                 ("0 certified + 0 cut + 0 markered = 0 claims", [0, 0, 0], 0, True),
+                 ("1 markered + 2 cut + 11 certified: 14 claims", [11, 2, 1], 14, True),
+                 ("0 cut + 0 markered + 1 certified = 1 claim", [1, 0, 0], 1, True),
+                 ("11 certified + 2 cut + 1 markered = 15 claims", [11, 2, 1], 15, False),
+                 ("11 certified + 1 markered = 12 claims", [11, None, 1], 12, False),
+                 # A key with no number before it still owns "N claims".
+                 ("certified: 11 claims\ncut: 2 claims\nmarkered: 1 claim\ntotal: 14 claims",
+                  [11, 2, 1], 14, True),
+                 ("claims: 14 certified: 11 claims cut: 2 claims markered: 1 claim",
+                  [11, 2, 1], 14, True),
+                 ("certified 11 cut: 2 claims markered: 1 claim claims: 14", [11, 2, 1], 14, True),
+                 ("certified: 7 claims, cut: 0, markered: 0", [7, 0, 0], None, False)]
+        for line, counts, total, ok in cases:
+            with self.subTest(line=line):
+                code, doc, _ = run_scorer(fixture, GOOD, self.tmp_path,
+                                          report=REPORT.replace(stated, line))
+                assert list(doc["claim_counts"]["counts"].values()) == counts
+                assert doc["claim_counts"]["claim_total"] == total
+                assert doc["gates"]["claim_counts"] is ok
+                assert code == (0 if ok else 2)
+
     def test_goal5_the_claim_total_must_be_stated(self):
         fixture = make_fixture(self.tmp_path)
         untotalled = REPORT.replace("claims: 6 — certified: 4, cut: 1, markered: 1",

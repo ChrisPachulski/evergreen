@@ -38,7 +38,7 @@ JSON_FENCE_RE = re.compile(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", re.DOTALL)
 MAX_JUDGE_INVENTORY_BYTES = 16 * 1024 * 1024
 # The one word every `till` bounded-work warning uses for work it did not finish.
 TRUNCATION_WORD = "truncated"
-# The credential basenames hooks/evergreen-guard.sh:178 refuses to let anyone commit, reused here
+# The credential basenames hooks/evergreen-guard.sh refuses to let anyone commit, reused here
 # because a judge prompt leaves the machine the same way a push does. Basename globs only: this is
 # a filename policy, not a content scanner, and a secret in `settings.json` still goes out.
 SENSITIVE_BASENAME_PATTERNS = (
