@@ -344,7 +344,8 @@ The reflex is the *truth* axis. Three on-demand commands, same prove-or-drop cre
   invented. Flourish is **content-conserving**: it rearranges and rehomes, it never shrinks the
   truth — demote means move verbatim into `<details>` or a linked file, every cut is named on a
   ledger with its destination, and sole-copy reference material is never deleted
-  (`hard-goals/flourish.md` makes each of those binary).
+  (`hard-goals/flourish.md` makes each of those binary). For a root README on GitHub it also proposes
+  the repository's About description, website, and topics as a `gh repo edit` command; it never runs it.
 - **`/evergreen:cultivate` — hygiene.** Repo tidiness: files nothing references, local-only leaks,
   gitignore gaps, misplaced cross-repo artifacts, and the repo's own exposure (public when something
   in it assumes private — checked against `gh`, never the prose). Reference graph first (on disk, not

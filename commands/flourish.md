@@ -112,6 +112,28 @@ The "why" is auto-derived from code by default. With `--manual`, never invent ra
 
 5. **Emit the rewrite for approval.** Show it; never write silently. With `--all`, one per doc.
 
+6. **About pass — the GitHub sidebar, proposed and never applied.** Run it once per run, only when the
+   target is the repository's root README and `origin` is on github.com. Any other host, no remote, or
+   no working `gh` skips the pass with one line, `about: skipped — <reason>`. Read the live state first:
+   ```sh
+   git remote get-url origin   # take <owner/repo> from here; a bare gh call in a fork can pick the parent
+   gh repo view <owner/repo> --json nameWithOwner,description,homepageUrl,repositoryTopics
+   gh api 'repos/<owner/repo>/deployments?per_page=1' --jq '.[0] | {id, environment, created_at}'
+   gh api 'repos/<owner/repo>/deployments/<id>/statuses?per_page=1' --jq '.[0].state'   # if one exists
+   ```
+   - **Fill what is empty.** Take the description from the verified value proposition (plain text, 350
+     characters at most), topics from the stack and platforms the code proves (lowercase letters,
+     digits, and hyphens), and a website only from a URL the repository already documents as its own.
+     No such URL means no website.
+   - **Leave what a person wrote.** A description, website, or topic already set stays, unless the code
+     contradicts it; then show the old and new text side by side with the citation.
+   - **Hand over one command.** Print `gh repo edit <owner/repo>` with only the flags that change
+     something (`--description`, `--homepage`, `--add-topic`), values single-quoted for the shell.
+     The owner approves it separately from the diff; approving the rewrite does not approve this.
+   - **Report, don't repair.** A latest deployment in `failure` or `error` gets one line with its
+     environment and date. Never redeploy, delete a deployment, or publish a release or package; an
+     empty Releases or Packages box is not a finding.
+
 ## The monstrosity test (before you call it done)
 
 Hold the result against `readme-style.md`. Five floors — **structure, conservation, voice, the
@@ -216,4 +238,5 @@ while the stranger ledger and the caveat list that follow have no goal and stay 
 stranger ledger (concepts a first-time reader must bring — each either introduced in place or named
 as assumed-with-reason), the **visitor counts** (words-to-quick-start and open-page words, both
 printed from the commands above, with the repeated-caveat list), the repository check command
-and its verdict line (hard goal 9), then the diff.
+and its verdict line (hard goal 9), the About pass result (the proposed command, `about: no change`, or
+`about: skipped — <reason>`), then the diff.
