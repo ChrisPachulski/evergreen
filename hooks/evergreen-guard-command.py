@@ -4,16 +4,20 @@
 The threat boundary is recognizable Git intent in shlex-tokenized subcommand position — the
 first non-option token after a `git` word — not arbitrary commands computed through variables,
 the output of substitutions, aliases, or shell evaluation. A command written literally inside a
-`$(...)` or backtick substitution runs, so its body is scanned like any other command. Words
+`$(...)` or backtick substitution runs, so its body is scanned like any other command, and so is
+the text a shell, `eval`, or `source` is handed when it is written in the call and only printed on
+the way (`bash -c "$(cat <<'EOF' ... EOF)"`, `eval "$(printf ...)"`, `bash <<< '...'`). Words
 inside quoted arguments (commit messages, pathspecs) are single tokens and never create intent.
 Unparseable input (unbalanced quotes) degrades to coarse quote-stripped splitting, which may fail
 closed. Beyond add/commit, a `git tag` creation whose refname begins `evergreen--v` is
 classified for the release certification gate, and refused beside any other git invocation; tag
 deletion, listing, and verification stay unclassified. A literal `cd` or `git -C` names further
-directories the staged-index inspection must cover; a location the guard cannot follow (computed
+directories the staged-index inspection must cover, each resolved as the command will resolve it, or
+both ways where links make a difference this file cannot decide; a location the guard cannot follow (computed
 paths, GIT_DIR or GIT_INDEX_FILE, `--git-dir`) is reported as unresolved, as is nesting too deep or
 too wide to read, a substitution whose end a `case` pattern or comment obscures, or a heredoc
-delimiter this file does not read. Such a command is refused only when it names git as a word.
+delimiter this file does not read. Such a command, like one that takes more than MAX_STEPS to read,
+is refused only when it names git as a word.
 
 shlex knows nothing of shell grammar beyond quoting, so four constructs must be separated from
 the argument list before a command's options are read, or their words are misread as positional
@@ -143,9 +147,12 @@ ARITHMETIC_OPENER_RE = re.compile(
     r"|(?:\A|(?<![\\<>])[;&|\n])[ \t]*(?P<subscript>[A-Za-z_][A-Za-z0-9_]*\[)"
 )
 SHIFT_RE = re.compile(r"<<<|<<-?(?:[ \t]|\\\n)*")
-# Characters one walk may look ahead for the ends of such regions, about a second's work. Past it the
-# command is ambiguous, or many unclosed openers would outrun the hook's timeout, which allows.
-MAX_LOOKAHEAD = 1_500_000
+# Steps one call may spend reading a command, 1 to 2.5 s of CPU by the Python in use. A walk spends one at each
+# character it stops at, a loop over words one for each, and long plain runs one for every 64 characters, so
+# a long message costs next to nothing and text read over and over runs out. Past it a command that
+# names git is refused as too large: a hook that outruns its timeout does not block.
+MAX_STEPS = 1_500_000
+STEPS = [0]
 # A comment naming none of these can add no intent, so it costs none of the MAX_SCANS bodies.
 COMMENT_INTENT_RE = re.compile(r"git|GIT_|cd|pushd|popd|\$'")
 # `git` as a word, or as the last component of a path, that bash could run; `.github`, `digit`, and
@@ -159,11 +166,8 @@ PARAMETER_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])")
 # duplication keeps its target word, whatever it is (`>&1`, `>&-`, `>&"$fd"`), as the target of the
 # plain redirection it becomes.
 AMPERSAND_REDIRECT_RE = re.compile(r"(?<![&|])&(>>?)")
-FD_DUPLICATION_RE = re.compile(r"(\d*[<>])&")
+FD_DUPLICATION_RE = re.compile(r"([<>])&")
 FORCED_WRITE_RE = re.compile(r">\|")
-# Process substitution puts a command inside an argument list. Its parentheses split the token
-# stream, so the arguments after it cannot be scanned; a commit carrying one is refused instead.
-PROCESS_SUBSTITUTION = ("<(", ">(")
 # Commands whose stdin is a script in a language that is not the shell. Words in a body they read
 # are never shell words, so they create no Git intent — the reasoning that makes a quoted `-m`
 # message inert. Anything NOT listed here is scanned, so an unknown interpreter fails closed.
@@ -247,10 +251,67 @@ ANSI_C_LETTERS = {
     "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t",
     "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?",
 }
+# The runs each walk takes in one step, and the characters that end them.
+SPACES_AND_SIGNS = r"\s\\$`}\"';|&<>()"
+PLAIN_WORD_RE = re.compile(rf"[^{SPACES_AND_SIGNS}]+")
+UNMARKED_WORD_RE = re.compile(rf"[^{SPACES_AND_SIGNS}{{0-9]+")
+DOUBLE_QUOTED_RUN_RE = re.compile(r'[^"\\$`}]+')
+SINGLE_QUOTE_RE = re.compile("'")
+DOUBLE_QUOTE_SIGN_RE = re.compile(r'[\\"]')
+BACKTICK_SIGN_RE = re.compile(r"[\\`]")
+SUBSTITUTION_SIGN_RE = re.compile(r"[\\$}`'\"\n]")
+QUOTE_OR_REDIRECT_RE = re.compile("['\">]")
+# Process substitution puts a command inside an argument list. Its parentheses split the token
+# stream, so the arguments after it cannot be scanned; a commit carrying one is refused instead.
+QUOTE_OR_PROCESS_RE = re.compile(r"['\"]|[<>]\(")
+PAIR_SIGNS = {opener: re.compile(rf"[\\$`\"'\{opener}\{closer}]") for opener, closer in ("()", "[]", "{}")}
+# One piece of a word as shlex reads it in posix mode, a run of spaces, or a run of operators.
+WORD_PIECE_RE = re.compile(
+    r"""([ \t\r\n]+)|([;&|(){}]+)|([^ \t\r\n;&|(){}'"\\]+)|'([^']*)'|"([^"\\]*(?:\\.[^"\\]*)*)"|\\(.)""",
+    re.DOTALL,
+)
+# A lone surrogate cannot be written out; the host sends the shell U+FFFD in its place.
+LONE_SURROGATE_RE = re.compile(f"[{chr(0xD800)}-{chr(0xDFFF)}]")
+# What may make a plain `cd` follow links: `set -P` or `-o physical`, and zsh's CHASE_LINKS (-w) and
+# CHASE_DOTS. A shell started with one counts too.
+PHYSICAL_FLAG_RE = re.compile(r"[-+][A-Za-z]*[Pw][A-Za-z]*|-?\$.*", re.DOTALL)
+PHYSICAL_NAMES = {"physical", "chaselinks", "chasedots", "nochaselinks", "nochasedots"}
+# The `<` of `<(...)`, or the `=` of zsh's `=(...)`, which stands before the parenthesis as a word.
+PROCESS_OPENER_RE = re.compile(r"\d*<|=")
+# A printf conversion this file can carry out. One with a precision or a `*` is not read.
+PRINTF_RE = re.compile(r"%(?:%|([-+ #0]*)(\d{0,3})([A-Za-z]))")
+GUARDED_WORD_RE = re.compile(rf"(?<![\w-])(?:commit|tag)(?![\w-])|{RELEASE_TAG_PREFIX}")
 
 
 class AmbiguousSubstitution(Exception):
     """Text whose end this file cannot place: a substitution body, a heredoc, or an arithmetic."""
+
+
+class TooLarge(Exception):
+    """A command that takes more than MAX_STEPS to read."""
+
+
+def _spend(steps: int) -> None:
+    """Count steps against MAX_STEPS."""
+    STEPS[0] += steps
+    if STEPS[0] > MAX_STEPS:
+        raise TooLarge
+
+
+def _next(signs: "re.Pattern[str]", text: str, index: int) -> int:
+    """Where the first of signs stands in text from index on, or len(text) when none does."""
+    found = signs.search(text, index)
+    stop = found.start() if found else len(text)
+    _spend(1 + (stop - index) // 64)
+    return stop
+
+
+def _run_end(plain: "re.Pattern[str]", text: str, index: int) -> int:
+    """Where the plain run at index ends, or index itself when none begins there."""
+    run = plain.match(text, index)
+    stop = run.end() if run else index
+    _spend(1 + (stop - index) // 64)
+    return stop
 
 
 def _basename(token: str) -> str:
@@ -309,6 +370,7 @@ def _last_lines(text: str, expands: bool) -> "dict[str, int]":
     joins it from there. A line longer than MAX_DELIMITER is left out."""
     last: "dict[str, int]" = {}
     pieces = text.split("\n")
+    _spend(len(pieces))
     start = len(text) + 1
     line: "str | None" = None
     for number in range(len(pieces) - 1, -1, -1):
@@ -339,6 +401,7 @@ def _heredoc_body(
     body = []
     line = ""
     while index < len(text):
+        _spend(1)
         end = text.find("\n", index)
         end = len(text) if end < 0 else end
         piece = text[index:end]
@@ -402,14 +465,12 @@ def _command_word(
 
 def _redirects_to_file(line: str) -> bool:
     """True when an unquoted `>` sends this line's output somewhere other than the terminal."""
-    quote = None
-    for character in line:
-        if quote is not None:
-            quote = None if character == quote else quote
-        elif character in "'\"":
-            quote = character
-        elif character == ">":
+    index = _next(QUOTE_OR_REDIRECT_RE, line, 0)
+    while index < len(line):
+        if line[index] == ">":
             return True
+        end = line.find(line[index], index + 1)
+        index = _next(QUOTE_OR_REDIRECT_RE, line, end + 1 or len(line))
     return False
 
 
@@ -450,7 +511,7 @@ def _matched_end(text: str, start: int, opener: str, closer: str) -> "int | None
     depth = 1
     double_quoted = False
     index = start
-    while index < len(text):
+    while (index := _next(PAIR_SIGNS[opener], text, index)) < len(text):
         character = text[index]
         end = index + 1
         if character == "\\":
@@ -499,14 +560,6 @@ def _region(text: str, index: int, opens_word: bool) -> "tuple[int, int | None, 
     return None
 
 
-def _looked(before: int, region: "tuple[int, int | None, int]") -> int:
-    """The characters one walk has looked ahead, this region's added."""
-    total = before + region[2] - region[0]
-    if total > MAX_LOOKAHEAD:
-        raise AmbiguousSubstitution
-    return total
-
-
 def _arithmetic_end(text: str, index: int) -> "int | None":
     """Index of the last `)` of the `((...))` opening at index, or None when it is not one."""
     region = _region(text, index, False) if text.startswith("((", index) else None
@@ -527,11 +580,17 @@ def _without_unread_shifts(arithmetic: str) -> str:
     return SHIFT_RE.sub(spelled, arithmetic)
 
 
+@functools.lru_cache(maxsize=16)
+def _may_doubt(text: str) -> bool:
+    """True when text holds a `#` or `<<`, which arithmetic and the shell around it read differently."""
+    return "#" in text or "<<" in text
+
+
 def _backtick_end(text: str, start: int) -> int:
     """Index of the backtick closing the one at start, or len(text) if none does."""
     end = start + 1
-    while end < len(text) and text[end] != "`":
-        end += 2 if text[end] == "\\" else 1
+    while (end := _next(BACKTICK_SIGN_RE, text, end)) < len(text) and text[end] != "`":
+        end += 2
     return min(end, len(text))
 
 
@@ -548,13 +607,21 @@ def _substitution_end(text: str, start: int) -> int:
     arithmetic = _arithmetic_end(text, start - 1)
     if arithmetic is not None:
         return arithmetic
-    looked = 0
     depth = 1
     quote = None
     pending: "list[tuple[str, bool, bool]]" = []
-    may_doubt = "#" in text or "<<" in text
+    may_doubt = _may_doubt(text)
     index = start
     while index < len(text):
+        opens_word = index == start or text[index - 1] in WORD_ENDS
+        if quote:
+            index = _next(SINGLE_QUOTE_RE if quote == "'" else DOUBLE_QUOTE_SIGN_RE, text, index)
+        elif not opens_word:
+            index = _run_end(PLAIN_WORD_RE, text, index)
+        else:
+            _spend(1)
+        if index == len(text):
+            break
         character = text[index]
         opens_word = index == start or text[index - 1] in WORD_ENDS
         if quote == "'":
@@ -592,7 +659,6 @@ def _substitution_end(text: str, start: int) -> int:
         elif text.startswith("$((", index) and (end := _arithmetic_end(text, index + 1)) is not None:
             index = end
         elif may_doubt and (region := _region(text, index, opens_word)):
-            looked = _looked(looked, region)
             if region[1] is not None and REGION_HAZARD_RE.search(text, region[0] - 1, region[1]):
                 if character not in "($" or REGION_COMMENT_RE.search(text, region[0] - 1, region[1]):
                     raise AmbiguousSubstitution
@@ -639,11 +705,14 @@ def _unquoted_syntax(text: str, index: int) -> "tuple[str, int] | None":
     return None
 
 
-def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[str, bool]], str]":
-    """(bodies, rest): the `$(...)` and backtick substitutions in text, which the shell runs, and
+def _substitutions(
+    text: str, honor_quotes: bool = True,
+) -> "tuple[list[tuple[str, bool]], str, dict[int, tuple[str, bool]]]":
+    """(bodies, rest, marks): the `$(...)` and backtick substitutions in text, which the shell runs, and
     the text with each replaced by a quoted COMPUTED mark, as if its output were empty, and with
     the rest of its unquoted syntax put in terms shlex reads (see `_unquoted_syntax`). Each body is
     paired with whether it is quoted, so that its output stays one word and is never a command line.
+    `marks` gives the body that each mark in rest stands for, by its number among all the marks there.
 
     Single quotes make both literal; double quotes do not, which is how `git commit -m "$(git add
     x)"` ran an add the guard never saw. A heredoc body with an unquoted delimiter expands both
@@ -654,12 +723,14 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[st
     operand carrying it is known to be computed.
     """
     bodies = []
+    marks: "dict[int, tuple[str, bool]]" = {}
+    seen = 0
     rest = []
     last = 0
     quote = None
     braces = 0
     index = 0
-    while index < len(text):
+    while (index := _next(SINGLE_QUOTE_RE if quote == "'" else SUBSTITUTION_SIGN_RE, text, index)) < len(text):
         character = text[index]
         if quote == "'":
             quote = None if character == "'" else quote
@@ -673,6 +744,9 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[st
         elif character == "`":
             end = _backtick_end(text, index)
             bodies.append((text[index + 1:end].replace("\\`", "`"), quote is not None or not honor_quotes))
+            seen += text.count(COMPUTED, last, index)
+            marks[seen] = bodies[-1]
+            seen += 1
             rest.append(text[last:index] + '"' + COMPUTED + '"')
             index = last = end + 1
             continue
@@ -682,6 +756,9 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[st
             if _arithmetic_end(text, index + 1) == end:
                 body = _without_unread_shifts(body)
             bodies.append((body, quote is not None or not honor_quotes))
+            seen += text.count(COMPUTED, last, index)
+            marks[seen] = bodies[-1]
+            seen += 1
             rest.append(text[last:index] + '"' + COMPUTED + '"')
             index = last = end + 1
             continue
@@ -689,13 +766,14 @@ def _substitutions(text: str, honor_quotes: bool = True) -> "tuple[list[tuple[st
             syntax := _unquoted_syntax(text, index)
         ):
             rest.append(text[last:index] + syntax[0])
+            seen += rest[-1].count(COMPUTED)
             index = last = syntax[1]
             continue
         elif honor_quotes and character in "'\"" and quote in (None, character):
             quote = None if quote else character
         index += 1
     rest.append(text[last:])
-    return bodies, "".join(rest)
+    return bodies, "".join(rest), marks
 
 
 def _apart(opener: "re.Match[str]") -> str:
@@ -707,15 +785,14 @@ def _plain_reading(command: str, index: int, start: int) -> str:
     """command from start, inside the region opening at index, spelled so that nothing in it is read
     as arithmetic. A `<<` that only arithmetic can hold is no heredoc even so."""
     pieces = []
-    looked = 0
     last = start
     # The separator before a `name[` decides whether it begins a command.
     begins = max(command.rfind(separator, 0, index) for separator in ";&|\n")
     opener = ARITHMETIC_OPENER_RE.search(command, max(begins, 0))
-    while opener and looked <= MAX_LOOKAHEAD:
+    while opener:
+        _spend(1)
         subscript = opener.group("subscript")
         region = _region(command, opener.start("subscript") if subscript else opener.start(), True)
-        looked += region[2] - region[0]
         resume = opener.end()
         if region[1] is not None and (
             not subscript or command.startswith(("]=", "]+="), region[1])
@@ -779,16 +856,24 @@ def read_script(
     # in `kept` each segment of the current line begins.
     pending: "list[tuple[str, bool, bool, int]]" = []
     cuts = [0]
-    may_doubt = "#" in command or "<<" in command
+    may_doubt = _may_doubt(command)
     doubted = False
     unclosed = False
-    looked = 0
     inert_until = 0
     quote = None
     braces = 0
     opens_word = True
     index = 0
     while index < len(command):
+        if quote or not opens_word or not may_doubt:
+            end = _run_end(DOUBLE_QUOTED_RUN_RE if quote else PLAIN_WORD_RE, command, index)
+            if end > index:
+                kept.append(command[index:end])
+                opens_word = False
+                index = end
+                continue
+        else:
+            _spend(1)
         character = command[index]
         end = index + 1
         if command.startswith("\\\n", index):
@@ -823,6 +908,7 @@ def read_script(
             continue
         elif character == "\n":
             line_reaches_a_shell = bool(pending) and _feeds_a_shell("".join(kept[cuts[0]:]))
+            data: "dict[int, bool]" = {}
             for delimiter, strip_tabs, expands, owner in pending:
                 found = _heredoc_body(command, end, delimiter, strip_tabs, expands)
                 if found is None:
@@ -830,9 +916,10 @@ def read_script(
                 body, end = found
                 if expands:
                     expanded += _substitutions(body, honor_quotes=False)[0]
-                bounds = cuts + [len(kept) + 1]
-                segment = "".join(kept[bounds[owner]:bounds[owner + 1] - 1])
-                if line_reaches_a_shell or not _body_is_data(segment, captured):
+                if owner not in data:
+                    after = cuts[owner + 1] if owner + 1 < len(cuts) else len(kept) + 1
+                    data[owner] = _body_is_data("".join(kept[cuts[owner]:after - 1]), captured)
+                if line_reaches_a_shell or not data[owner]:
                     scannable.append(body)
             pending = []
             kept.append(character)
@@ -859,7 +946,6 @@ def read_script(
             if not joins and not command.startswith("&>", index):
                 cuts.append(len(kept) + 1)
         elif may_doubt and (region := _region(command, index, opens_word)):
-            looked = _looked(looked, region)
             start, stop, reached = region
             if stop is not None:
                 inert_until = stop
@@ -879,17 +965,17 @@ def read_script(
 
 def prepare(
     command: str, captured: bool = False,
-) -> "tuple[str, list[str], list[tuple[str, bool]]]":
+) -> "tuple[str, list[str], list[tuple[str, bool]], dict[int, tuple[str, bool]]]":
     """Normalize joined lines, lift heredoc, comment, and substitution bodies out, and make unquoted
     newlines separate commands. Returns (command text, bodies to scan, substitution bodies, each
-    with whether its output is captured as a word)."""
+    with whether its output is captured as a word, and the body each mark in the text stands for)."""
     stripped, scannable, substitutions = read_script(command, captured)
-    bodies, stripped = _substitutions(stripped)
+    bodies, stripped, marks = _substitutions(stripped)
     substitutions += bodies
     stripped = AMPERSAND_REDIRECT_RE.sub(r" \1", stripped)
     stripped = FD_DUPLICATION_RE.sub(r"\1", stripped)
     stripped = FORCED_WRITE_RE.sub(">", stripped)
-    return stripped, scannable, substitutions
+    return stripped, scannable, substitutions, marks
 
 
 def _shell_body_indices(tokens: "list[str]") -> "set[int]":
@@ -925,11 +1011,34 @@ def _shell_body_indices(tokens: "list[str]") -> "set[int]":
 
 
 def _lexed(command: str) -> list[str]:
-    """The words and operator runs of command; ValueError when its quoting is unbalanced."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR_CHARACTERS)
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    return list(lexer)
+    """The words and operator runs of command; ValueError when its quoting is unbalanced.
+
+    These are the tokens of a posix shlex whose punctuation is OPERATOR_CHARACTERS, but for the `\\$`
+    and `\\`` that a double-quoted script keeps for the shell that runs it. shlex itself builds a word
+    one character at a time and copies it at each, so a 1 MB message took it 30 s."""
+    words = []
+    pieces: "list[str] | None" = None
+    index = 0
+    while index < len(command):
+        _spend(1)
+        piece = WORD_PIECE_RE.match(command, index)
+        if piece is None:
+            raise ValueError
+        index = piece.end()
+        kind = piece.lastindex
+        text = piece.group(kind)
+        if kind > 2:
+            if kind == 5 and "\\" in text:
+                text = re.sub(r'\\(["\\$`])', r"\1", text)
+            pieces = [] if pieces is None else pieces
+            pieces.append(text)
+            continue
+        if pieces is not None:
+            words.append("".join(pieces))
+            pieces = None
+        if kind == 2:
+            words.append(text)
+    return words if pieces is None else words + ["".join(pieces)]
 
 
 def shell_tokens(command: str) -> list[str]:
@@ -950,6 +1059,17 @@ def _marked_quotes(text: str) -> str:
     descriptor = True
     index = 0
     while index < len(text):
+        if quote or not braces:
+            plain = UNMARKED_WORD_RE if quote is None else DOUBLE_QUOTED_RUN_RE
+            end = _next(SINGLE_QUOTE_RE, text, index) if quote == "'" else _run_end(plain, text, index)
+            if end > index:
+                piece = text[index:end]
+                descriptor = descriptor and not piece.strip("0123456789")
+                pieces.append(piece.translate(MARK_QUOTED) if quote else piece)
+                index = end
+                continue
+        else:
+            _spend(1)
         character = text[index]
         end = index + 1
         literal = quote is not None or braces > 0
@@ -985,6 +1105,20 @@ def _command_tokens(text: str) -> "tuple[list[str], bool]":
         return _split_operators(_lexed(_marked_quotes(text))), False
     except ValueError:
         return _split_operators(shell_tokens(text)), True
+
+
+@functools.lru_cache(maxsize=512)
+def _parsed(
+    command: str, captured: bool,
+) -> "tuple[str, list[str], bool, list[str], list[tuple[str, bool]], dict[int, tuple[str, bool]], list[int]]":
+    """(prepared text, its tokens as `_command_tokens` gives them, coarse, bodies to scan, substitution
+    bodies, the body each mark stands for, the number of the first mark in each token)."""
+    _spend(len(command) // 16)
+    normalized, bodies, substitutions, marks = prepare(command, captured)
+    tokens, coarse = _command_tokens(normalized)
+    _spend(2 * len(tokens))
+    firsts = list(itertools.accumulate((token.count(COMPUTED) for token in tokens), initial=0))
+    return normalized, tokens, coarse, bodies, substitutions, marks, firsts
 
 
 def _without_redirections(tokens: "list[str]") -> "list[str]":
@@ -1036,13 +1170,13 @@ def _untrusted_tag_intent(segment: list[str], tag_index: int) -> "str | None":
 
     The first `evergreen--v*` token counts as the tag being created. An unknown long option after it
     may or may not take the next token, so whether a commit is named is undecidable, and the command
-    is `release-tag-elsewhere`, which the gate always refuses; the caller can spell the option
+    is `release-tag-inexact`, which the guard always refuses; the caller can spell the option
     exactly. With only exact options after it, what follows decides HEAD or elsewhere as usual.
     """
     for index in range(tag_index + 1, len(segment)):
         if segment[index].startswith(RELEASE_TAG_PREFIX):
             if any(_unknown_long_tag_option(token) for token in segment[index + 1:]):
-                return "release-tag-elsewhere"
+                return "release-tag-inexact"
             return _release_tag_intent(segment, index - 1) or "release-tag"
     return None
 
@@ -1120,8 +1254,8 @@ def _creates_a_tag(segment: list[str], tag_index: int) -> bool:
 def _brace_expands(tokens: "list[str]", start: int, end: int, coarse: bool) -> bool:
     """True when the command at tokens[start:end] runs into a `{a,b}` or `{a..b}` brace expansion.
 
-    The words it becomes are not computed, and one may be a release tag's name, whole or in part.
-    A coarse split leaves the braces inside its words."""
+    The words it becomes are not computed: one may be a release tag's name, whole or in part, or a
+    `-a`. A coarse split leaves the braces inside its words."""
     if coarse and any("{" in token and ("," in token or ".." in token) for token in tokens[start:end]):
         return True
     if tokens[end:end + 1] != ["{"]:
@@ -1131,6 +1265,7 @@ def _brace_expands(tokens: "list[str]", start: int, end: int, coarse: bool) -> b
          if _is_operator(tokens[place]) and tokens[place] not in ("{", "}")),
         len(tokens),
     )
+    _spend((stop - end) // 4)
     words = tokens[end:stop]
     return "}" in words and any("," in word or ".." in word for word in words)
 
@@ -1141,19 +1276,24 @@ def _literal_path(word: str) -> bool:
     return bool(word) and word != "-" and not any(character in word for character in expanding)
 
 
-def _directory_change(arguments: "list[str]", word: str) -> "str | tuple[str, str, int]":
-    """("cd", path, serial) for a `cd`/`pushd` to one literal directory, else "unresolved-target".
+def _directory_change(arguments: "list[str]", word: str) -> "str | tuple[str, str, int, str]":
+    """("cd", path, serial, reading) for a `cd`/`pushd` to one literal directory, else "unresolved-target".
 
-    A bare `cd` goes home; a bare `pushd` goes wherever the directory stack says."""
-    operands = [
-        argument for argument in arguments
-        if not REDIRECTION_RE.match(argument) and not (argument.startswith("-") and argument != "-")
-    ]
+    A bare `cd` goes home; a bare `pushd` goes wherever the directory stack says, as zsh's `cd -1` does.
+    The reading is how the path's `..` resolves (see `_entered`): `-P` follows links first, a plain cd
+    does not, and an option this does not know leaves both open."""
+    words = [argument for argument in arguments if not REDIRECTION_RE.match(argument)]
+    split = words.index("--") if "--" in words else len(words)
+    options = [argument for argument in words[:split] if argument.startswith("-") and argument != "-"]
+    operands = [argument for argument in words[:split] if argument[:1] != "-" or argument == "-"] + words[split + 1:]
+    flags = set("".join(options)) - {"-"}
     if word == "popd" or len(operands) > 1 or (operands and not _literal_path(operands[0])) or (
-        word == "pushd" and not operands
+        not operands and (word == "pushd" or flags.intersection("0123456789"))
     ):
         return "unresolved-target"
-    return "cd", os.path.expanduser(operands[0] if operands else "~"), next(FACT_SERIAL)
+    unsure = not flags <= set("LPeqsn") or {"L", "P"} <= flags
+    reading = "either" if unsure else "physical" if "P" in flags else "logical"
+    return "cd", os.path.expanduser(operands[0] if operands else "~"), next(FACT_SERIAL), reading
 
 
 def _moves_the_shell(segment: "list[str]", changer: int) -> bool:
@@ -1192,6 +1332,19 @@ def _redefines_a_mover(
     after = range(end + 2, len(tokens))
     body = next((tokens[place] for place in after if tokens[place] != ";"), "")
     return bool(body) and len(names) == 1 or (body in ("{", "(") and not names[0].startswith("#"))
+
+
+def _follows_links(segment: "list[str]") -> bool:
+    """True when segment may make a later plain `cd` resolve `..` after following links (PHYSICAL_NAMES),
+    in this shell or in one it starts."""
+    for index, word in enumerate(segment):
+        if word in ("set", "setopt", "unsetopt", "shopt") or _basename(word) in SHELL_INTERPRETERS:
+            return any(
+                PHYSICAL_FLAG_RE.fullmatch(argument)
+                or argument.lower().replace("_", "") in PHYSICAL_NAMES
+                for argument in segment[index + 1:]
+            )
+    return False
 
 
 def _git_location(options: "list[str]") -> set:
@@ -1240,13 +1393,275 @@ def _split_operators(tokens: "list[str]") -> "list[str]":
     return split
 
 
-def _join(base: str, path: str) -> str:
-    """path resolved from base the way `cd` would, with an empty path meaning base itself."""
-    return os.path.join(base, path) if path else base
+def _join(base: "tuple[tuple[str, str], ...]", path: "tuple[tuple[str, str], ...]") -> "tuple[tuple[str, str], ...]":
+    """The directory changes of path made from base, which an absolute path leaves behind. Each change
+    is (path, reading), and no change at all is the directory the command starts in."""
+    return path if path and os.path.isabs(path[0][0]) else base + path
+
+
+def _entered(path: str, reading: str) -> "set[str]":
+    """The directories a change to path may lead to. git and `cd -P` follow each link before the `..`
+    after it ("physical"); a plain cd drops the name before a `..` unread, and takes the path as git
+    would only when what is left does not exist ("logical"). "either" is both, where they exist."""
+    physical = os.path.realpath(path)
+    logical = os.path.normpath(path)
+    if reading == "physical":
+        return {physical}
+    if reading == "logical":
+        return {logical if os.path.isdir(logical) else physical}
+    return {place for place in (logical, physical) if os.path.isdir(place)} or {physical}
+
+
+def _reached(
+    start: str, changes: "tuple[tuple[str, str], ...]", follows_links: bool,
+) -> "set[str]":
+    """The directories a shell in start may be in after changes. Only a `..` can lead to two places, and
+    whether the shell knows start by a path through a link is not known."""
+    path = os.path.join(start, *(change for change, _reading in changes))
+    if ".." not in path.split("/"):
+        return {path}
+    places = {start, os.path.realpath(start)}
+    for change, reading in changes:
+        reading = "either" if follows_links and reading == "logical" else reading
+        places = {
+            place for base in places for place in _entered(os.path.join(base, change), reading)
+        }
+    return {os.path.realpath(place) for place in places}
 
 
 def _is_operator(token: str) -> bool:
     return bool(token) and not token.strip(OPERATOR_CHARACTERS)
+
+
+def _arguments(tokens: "list[str]", start: int, end: int) -> "tuple[list[int], list[tuple[int, int]]]":
+    """(places of the words that are no redirection, (place, offset) of each here-string's text) in the
+    command at tokens[start:end]."""
+    _spend(end - start)
+    words = []
+    strings = []
+    operator = ""
+    for place in range(start, end):
+        redirection = None if operator else REDIRECTION_RE.match(tokens[place])
+        if redirection:
+            operator = tokens[place][:redirection.start(1)]
+        if not operator:
+            words.append(place)
+        elif not redirection or redirection.group(1):
+            if operator.endswith("<<<"):
+                strings.append((place, redirection.start(1) if redirection else 0))
+            operator = ""
+    return words, strings
+
+
+def _spelled(parsed: tuple, place: int, offset: int, decode: bool) -> "tuple[str, list[str]]":
+    """(the word at place in parsed's tokens, from offset on, with the mark of each substitution replaced
+    by what that prints; the bodies whose output is not known, which keep their mark)."""
+    head, *rest = parsed[1][place][offset:].translate(UNMARK_QUOTED).split(COMPUTED)
+    pieces = [head]
+    unknown = []
+    for number, piece in enumerate(rest, start=parsed[6][place]):
+        # A mark that stands for no body belongs to a `$'...'`, which is already decoded.
+        body = parsed[5].get(number, ("", True))[0]
+        printed = _printed(body, decode) if number in parsed[5] else None
+        if printed is None and number in parsed[5]:
+            unknown.append(body)
+        pieces += [COMPUTED if printed is None else printed.rstrip("\n"), piece]
+    return "".join(pieces), unknown
+
+
+def _formatted(arguments: "list[str]") -> "str | None":
+    """What `printf` prints for arguments, or None when that depends on more than their text."""
+    arguments = arguments[2:] if arguments[:1] == ["-v"] else arguments
+    arguments = arguments[1:] if arguments[:1] == ["--"] else arguments
+    template = _ansi_c_text(arguments[0]) if arguments else "$"
+    if "$" in template or "%" in PRINTF_RE.sub("", template):
+        return None
+    values = iter(arguments[1:])
+    left = len(arguments) - 1
+
+    def filled(conversion: "re.Match[str]") -> str:
+        flags, width, kind = conversion.groups()
+        if not kind:
+            return "%"
+        value = next(values, "")
+        value = shlex.quote(value) if kind == "q" else _ansi_c_text(value) if kind == "b" else value
+        return value.ljust(int(width or 0)) if "-" in flags else value.rjust(int(width or 0))
+
+    # printf repeats its format until every argument is used.
+    widths = [int(conversion.group(2) or 0) for conversion in PRINTF_RE.finditer(template) if conversion.group(3)]
+    rounds = max(1, -(-left // len(widths))) if widths else 1
+    _spend(rounds * (1 + len(widths) + (len(template) + sum(widths)) // 16))
+    return "".join(PRINTF_RE.sub(filled, template) for _round in range(rounds))
+
+
+def _expanded(body: str, decode: bool) -> "str | None":
+    """A heredoc body, and after it, when it holds substitutions, the body with each replaced by what it
+    prints: which of the two the heredoc gives depends on its delimiter's quotes. None when that is not
+    known and may be a git command."""
+    _bodies, rest, marks = _substitutions(body, honor_quotes=False)
+    if not marks:
+        return body + "\n"
+    pieces = re.split(f'"{COMPUTED}"', rest)
+    printed = [_printed(marks[number][0], decode) for number in sorted(marks)]
+    if len(pieces) != len(printed) + 1 or any(
+        text is None and _body_may_print_git(marks[number][0]) for number, text in zip(sorted(marks), printed)
+    ):
+        return None
+    outputs = [COMPUTED if text is None else text.rstrip("\n") for text in printed] + [""]
+    return body + "\n" + "".join(piece + output for piece, output in zip(pieces, outputs)) + "\n"
+
+
+def _written(
+    parsed: tuple, bodies: "list[str]", start: int, end: int, decode: bool,
+) -> "str | None":
+    """What the commands at tokens[start:end] of parsed print when all they do is print text written in
+    the call: `cat` of a heredoc (one of bodies) or a here-string, `printf`, or `echo`. None when
+    anything else has a part in it. Shells differ on whether echo decodes a backslash; `decode` does."""
+    tokens = parsed[1]
+    unread = bodies
+    written = []
+    if parsed[2]:
+        return None
+    for stop in range(start, end + 1):
+        if stop < end and not _is_operator(tokens[stop]):
+            continue
+        if stop < end and tokens[stop] not in (";", "&&"):
+            return None
+        words, strings = _arguments(tokens, start, stop)
+        empty, start = start == stop, stop + 1
+        if empty:
+            continue
+        spelled = [_spelled(parsed, place, 0, decode) for place in words]
+        given = [_spelled(parsed, place, offset, decode) for place, offset in strings]
+        found = _command_word([text for text, _unknown in spelled])
+        if found is None or any(unknown for _text, unknown in spelled + given):
+            return None
+        name = _basename(found[1])
+        arguments = [text for text, _unknown in spelled[found[0] + 1:]]
+        if name == "printf":
+            printed = _formatted(arguments)
+            if printed is None:
+                return None
+            written.append(printed)
+        elif name == "echo":
+            text = " ".join(itertools.dropwhile(re.compile(r"-[neE]+").fullmatch, arguments))
+            written.append((_ansi_c_text(text) if decode else text) + "\n")
+        elif name == "cat" and (given or unread) and all(word.startswith("-") for word in arguments):
+            expanded = [_expanded(body, decode) for body in unread]
+            if None in expanded:
+                return None
+            written += expanded + [text + "\n" for text, _unknown in given]
+            unread = []
+        else:
+            return None
+    return "".join(written) if written else None
+
+
+@functools.lru_cache(maxsize=512)
+def _printed(body: str, decode: bool) -> "str | None":
+    """What a substitution's body prints, or None when `_written` cannot tell."""
+    parsed = _parsed(body, False)
+    return _written(parsed, parsed[3], 0, len(parsed[1]), decode)
+
+
+def _may_print_git(parsed: tuple, bodies: "list[str]", start: int, end: int) -> bool:
+    """True when text in the commands at tokens[start:end] of parsed, or in bodies, names a git commit or
+    tag. What those commands print is not known, so it may be that text. The words of a git command are
+    no such text: it runs where it stands."""
+    texts = list(bodies)
+    begin = start
+    for stop in range(start, end + 1):
+        if stop < end and not _is_operator(parsed[1][stop]):
+            continue
+        words = [word.replace(COMPUTED, "").translate(UNMARK_QUOTED) for word in parsed[1][begin:stop]]
+        found = _command_word(words)
+        if found is None or _basename(found[1]) != "git":
+            texts.append(" ".join(words))
+        begin = stop + 1
+    if any(GUARDED_WORD_RE.search(normalize_shell_word_joins(text)) and _names_git(text) for text in texts):
+        return True
+    numbers = range(parsed[6][start], parsed[6][end])
+    return any(_body_may_print_git(parsed[5][number][0]) for number in numbers if number in parsed[5])
+
+
+def _body_may_print_git(body: str) -> bool:
+    """`_may_print_git` for a substitution's whole body."""
+    parsed = _parsed(body, False)
+    return _may_print_git(parsed, parsed[3], 0, len(parsed[1]))
+
+
+def _reaches_a_shell(tokens: "list[str]", start: int) -> bool:
+    """True when the command at start, or one its output is piped to, is a shell, eval, or source."""
+    for place in range(start, len(tokens) + 1):
+        _spend(1)
+        if place < len(tokens) and not _is_operator(tokens[place]):
+            if tokens[place] == "eval" or _basename(tokens[place]) in SHELL_INTERPRETERS:
+                return True
+            continue
+        found = _command_word(tokens[start:place])
+        if found and found[1] in SOURCE_WORDS:
+            return True
+        if place == len(tokens) or tokens[place] not in ("|", "|&"):
+            return False
+        start = place + 1
+    return False
+
+
+@functools.lru_cache(maxsize=512)
+def _shell_scripts(command: str, captured: bool) -> "list[str]":
+    """The text written in command that a shell, eval, or source there runs: a `-c` body, eval's
+    arguments, a here-string, and what a process substitution prints, each substitution in them
+    replaced by what it prints (see `_written`). A script may come in more than one spelling, where
+    shells differ or an unquoted substitution loses its line ends.
+
+    A script whose text depends on output this file cannot tell keeps the mark, as any computed word
+    does, unless that output may be a git command written here: then AmbiguousSubstitution is raised."""
+    parsed = _parsed(command, captured)
+    tokens = [token.replace(COMPUTED, "") for token in parsed[1]]
+    marks, firsts = parsed[5], parsed[6]
+    handed: "list[list[tuple[int, int]]]" = []
+    for index in sorted(_shell_body_indices(tokens)):
+        end = index + 1
+        while tokens[index - 1] == "eval" and end < len(tokens) and not _is_operator(tokens[end]):
+            end += 1
+        _spend(end - index)
+        # eval joins its arguments; read apart, a substitution among them would lose its neighbours.
+        joined = end > index + 1 and any(number in marks for number in range(firsts[index], firsts[end]))
+        handed.append([(place, 0) for place in (_arguments(parsed[1], index, end)[0] if joined else [index])])
+    processes = []
+    start = 0
+    for end, token in enumerate(tokens + [";"]):
+        if not _is_operator(token):
+            continue
+        strings = _arguments(parsed[1], start, end)[1]
+        opens = token == "(" and end > start and PROCESS_OPENER_RE.fullmatch(tokens[end - 1])
+        if (strings or opens) and _reaches_a_shell(tokens, start):
+            handed += [[string] for string in strings]
+            if opens:
+                _spend((len(tokens) - end) // 16)
+                depths = itertools.accumulate((word == "(") - (word == ")") for word in tokens[end:])
+                processes.append((end + 1, next((end + at for at, depth in enumerate(depths) if not depth), len(tokens))))
+        start = end + 1
+    scripts: "list[str]" = []
+    for places in handed:
+        spellings: "dict[str, None]" = {}
+        for decode in (False, True):
+            pieces = [_spelled(parsed, place, offset, decode) for place, offset in places]
+            if any(_body_may_print_git(body) for _text, unknown in pieces for body in unknown):
+                raise AmbiguousSubstitution
+            text = " ".join(text for text, _unknown in pieces)
+            spellings[text] = None
+            numbers = (number for place, _offset in places for number in range(firsts[place], firsts[place + 1]))
+            if any(not marks.get(number, ("", True))[1] for number in numbers):
+                spellings[" ".join(text.split())] = None
+        scripts += spellings
+    for start, end in processes:
+        _spend(end - start)
+        printed = [_written(parsed, [], start, end, decode) for decode in (False, True)]
+        if None in printed and _may_print_git(parsed, [], start, end):
+            raise AmbiguousSubstitution
+        scripts += dict.fromkeys(text for text in printed if text is not None)
+    return scripts
 
 
 def collect_intents(
@@ -1254,10 +1669,12 @@ def collect_intents(
     redefined: bool = False,
 ) -> set:
     """add/commit intents found in git-subcommand position, recursing into eval, sh -c, heredoc,
-    and substitution bodies. Location facts ride along: ("cd", path, serial) per directory change,
-    ("at", directory) per directory an add, a commit, or a release tag may run in, relative to where
-    this text starts, ("git", serial) per git invocation, and "unresolved-target" for a directory the
-    hook cannot follow. "redefines-mover" reports a function or alias named like a builtin a `cd` needs.
+    and substitution bodies, and text those print for a shell to run (see `_shell_scripts`). Location
+    facts ride along: ("cd", path, serial, reading) per directory change, ("at", changes) per
+    directory an add, a commit, or a release tag may run in, as the changes that lead there from where
+    this text starts (see `_join`), ("git", serial) per git invocation, and "unresolved-target" for a
+    directory the hook cannot follow. "redefines-mover" reports a function or alias named like a builtin
+    a `cd` needs, and "follows-links" a setting that may make a plain `cd` physical.
     Past MAX_NESTING levels or MAX_SCANS bodies the answer is "too-deep", which refuses the call.
 
     Directories are tracked in order. `places` holds every directory the text may be in by now,
@@ -1274,24 +1691,22 @@ def collect_intents(
     if depth > MAX_NESTING or scans[0] < 0:
         return {"too-deep"}
     intents = set()
-    normalized, heredoc_bodies, substitutions = prepare(command, captured)
-    marked, coarse = _command_tokens(normalized)
+    _normalized, marked, coarse, heredoc_bodies, substitutions, _marks, _firsts = _parsed(command, captured)
+    _spend(2 * len(marked))
     tokens = [token.replace(COMPUTED, "") for token in marked]
     names_release = any(RELEASE_TAG_PREFIX in token for token in tokens)
     nested = set()
-    for index in _shell_body_indices(tokens):
-        nested |= collect_intents(
-            marked[index].translate(UNMARK_QUOTED), depth + 1, scans=scans, redefined=redefined,
-        )
+    for script in _shell_scripts(command, captured):
+        nested |= collect_intents(script, depth + 1, scans=scans, redefined=redefined)
     for body in heredoc_bodies:
         nested |= collect_intents(body, depth + 1, scans=scans, redefined=redefined)
     for body, quoted in substitutions:
         nested |= collect_intents(body, depth + 1, quoted, scans, redefined)
-    places = {""} | {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "moved"}
-    settled: "set[str]" = set()
+    places = {()} | {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "moved"}
+    settled: "set[tuple[tuple[str, str], ...]]" = set()
     # Directories still relative to whichever place the text is in when they are used.
     floating = {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "at"}
-    chained: "set[str] | None" = None
+    chained: "set[tuple[tuple[str, str], ...]] | None" = None
     overflow = False
     before = ";"
     # True while a `{` or `(` that follows a command's words is read: there it is one more argument,
@@ -1312,6 +1727,8 @@ def collect_intents(
             changer = command_word[0]
         if unresolvable:
             intents.add("unresolved-target")
+        if _follows_links(segment):
+            intents.add("follows-links")
         if _redefines_a_mover(segment, command_word, tokens, end, coarse):
             intents.add("redefines-mover")
             changer = None  # `cd ()` names a function and moves nothing
@@ -1324,6 +1741,7 @@ def collect_intents(
         for index, word in enumerate(segment):
             if _basename(word) == "git":
                 found = _subcommand_index(segment, index)
+                _spend(((len(segment) if found is None else found) - index) // 4)
                 if found is None:
                     continue
                 intents.add(("git", next(FACT_SERIAL)))
@@ -1333,6 +1751,7 @@ def collect_intents(
                 if subcommand == "commit" or subcommand in STAGING_SUBCOMMANDS:
                     intents.add(subcommand)
                 elif subcommand == "tag":
+                    _spend(len(segment) // 3)
                     tag_intent = _release_tag_intent(segment, found)
                     # No `git tag` ends at `(`, `{`, or `}` in valid shell: a process substitution or
                     # a brace expansion cut its arguments short, so what it tags is unknown.
@@ -1348,7 +1767,7 @@ def collect_intents(
                 if "unresolved-target" in location:
                     intents.add("unresolved-target")
                 elif locate and not overflow:
-                    chain = next((fact[1] for fact in location), "")
+                    chain = tuple((fact[1], "physical") for fact in location)
                     if chained is None or looping:
                         floating.add(chain)
                     else:
@@ -1363,7 +1782,7 @@ def collect_intents(
                 intents.add(change)
             elif not overflow:
                 intents.add(change)
-                landed = {_join(base, change[1]) for base in bases}
+                landed = {_join(base, ((change[1], change[3]),)) for base in bases}
                 places |= landed
                 # Only a cd that opens an and-or list (or extends a chain) and is followed by `&&`
                 # decides where the chain runs: after `||` or in a pipeline it may never take effect.
@@ -1449,16 +1868,12 @@ def _has_process_substitution(text: str) -> bool:
     trips over. Quoting still has to be honoured while looking, or `-m 'use <(cmd)'` reads as
     syntax and a message about process substitution refuses the commit that describes it.
     """
-    quote = None
-    for index, character in enumerate(text):
-        if quote is not None:
-            quote = None if character == quote else quote
-            continue
-        if character in "'\"":
-            quote = character
-            continue
-        if text.startswith(PROCESS_SUBSTITUTION, index):
+    index = _next(QUOTE_OR_PROCESS_RE, text, 0)
+    while index < len(text):
+        if text[index] not in "'\"":
             return True
+        end = text.find(text[index], index + 1)
+        index = _next(QUOTE_OR_PROCESS_RE, text, end + 1 or len(text))
     return False
 
 
@@ -1469,12 +1884,13 @@ def has_unsafe_commit_mode(
     scans[0] -= 1
     if depth > MAX_NESTING or scans[0] < 0:
         return True
-    normalized, heredoc_bodies, substitutions = prepare(command, captured)
+    normalized, marked, coarse, heredoc_bodies, substitutions, _marks, _firsts = _parsed(command, captured)
     if _has_process_substitution(normalized):
         return True
-    tokens = [token.replace(COMPUTED, "") for token in _command_tokens(normalized)[0]]
-    for index in _shell_body_indices(tokens):
-        if has_unsafe_commit_mode(tokens[index].translate(UNMARK_QUOTED), depth + 1, scans=scans):
+    _spend(2 * len(marked))
+    tokens = [token.replace(COMPUTED, "") for token in marked]
+    for script in _shell_scripts(command, captured):
+        if has_unsafe_commit_mode(script.replace(COMPUTED, ""), depth + 1, scans=scans):
             return True
     for body in heredoc_bodies:
         if has_unsafe_commit_mode(body, depth + 1, scans=scans):
@@ -1482,18 +1898,19 @@ def has_unsafe_commit_mode(
     for body, quoted in substitutions:
         if has_unsafe_commit_mode(body, depth + 1, quoted, scans):
             return True
-    segment: list[str] = []
-    for token in tokens + [";"]:
+    start = 0
+    for end, token in enumerate(tokens + [";"]):
         if not _is_operator(token):
-            segment.append(token)
             continue
-        for index, word in enumerate(segment):
-            if word == "commit" and any(
-                _basename(previous) == "git" for previous in segment[:index]
-            ):
-                if unsafe_commit_args(segment[index + 1:]):
+        names_git = False
+        for index in range(start, end):
+            if names_git and tokens[index] == "commit":
+                _spend((end - index) // 4)
+                # A brace expansion ends the segment here, and one of its words may be `-a`.
+                if _brace_expands(tokens, index, end, coarse) or unsafe_commit_args(tokens[index + 1:end]):
                     return True
-        segment = []
+            names_git = names_git or _basename(tokens[index]) == "git"
+        start = end + 1
     return False
 
 
@@ -1504,20 +1921,22 @@ def _names_git(command: str) -> bool:
     decoded = ANSI_C_RE.sub(lambda word: _ansi_c_text(word.group(1)), command)
     spellings = (
         spelling
-        for text in (command, decoded, PARAMETER_RE.sub(" ", decoded))
+        for text in dict.fromkeys((command, decoded, PARAMETER_RE.sub(" ", decoded)))
         for spelling in (
             normalize_shell_word_joins(text),
             re.sub(r"[\\'\"]", "", text),
             re.sub(r"\\.|['\"]", " ", text, flags=re.DOTALL),
         )
     )
-    return any(GIT_WORD_RE.search(spelling) for spelling in spellings)
+    return any("git" in spelling and GIT_WORD_RE.search(spelling) for spelling in spellings)
 
 
-def _run_directories(payload: dict, targets: "set[str]") -> "list[str] | None":
+def _run_directories(
+    payload: dict, targets: "set[tuple[tuple[str, str], ...]]", follows_links: bool,
+) -> "list[str] | None":
     """Every directory the command may run git in, or None when where the shell runs is unknown.
 
-    `targets` is relative to where the shell starts: the payload's `cwd`, which an earlier call may
+    `targets` are the changes made from where the shell starts: the payload's `cwd`, which an earlier call may
     have left outside the project root. Without one the hook's own directory stands in for it, but
     only when that is the root. An empty list is git run in the root itself.
     """
@@ -1535,9 +1954,12 @@ def _run_directories(payload: dict, targets: "set[str]") -> "list[str] | None":
             start = os.getcwd()
         except OSError:
             return None
-        if targets == {""}:
+        if targets == {()}:
             return []
-    return sorted({_join(start, target) for target in targets})
+    directories = {place for target in targets for place in _reached(start, target, follows_links)}
+    if len(directories) > MAX_TARGETS or any("\n" in place for place in directories):
+        return None
+    return sorted(directories)
 
 
 def main() -> int:
@@ -1550,17 +1972,26 @@ def main() -> int:
         print("none")
         return 0
 
+    STEPS[0] = 0
+    holds_nul = "\0" in command
+    command = LONE_SURROGATE_RE.sub(chr(0xFFFD), command.replace("\0", ""))
     try:
+        # Shells drop a NUL, stop at it, or keep it, so text holding one is not read.
+        if holds_nul:
+            raise AmbiguousSubstitution
         intents = collect_intents(command)
         if "redefines-mover" in intents:
             intents = collect_intents(command, redefined=True)
         unsafe = "commit" in intents and has_unsafe_commit_mode(command)
     except (RecursionError, AmbiguousSubstitution):
         intents, unsafe = {"too-deep"}, True
+    except TooLarge:
+        print("too-large" if _names_git(command) else "none")
+        return 0
     has_add = "add" in intents
     has_staging = bool(intents & STAGING_SUBCOMMANDS)
     has_commit = "commit" in intents
-    release = intents & {"release-tag", "release-tag-elsewhere"}
+    release = intents & {"release-tag", "release-tag-elsewhere", "release-tag-inexact"}
     git_calls = sum(1 for fact in intents if isinstance(fact, tuple) and fact[0] == "git")
     changes = [fact[1] for fact in intents if isinstance(fact, tuple) and fact[0] == "cd"]
     targets = {fact[1] for fact in intents if isinstance(fact, tuple) and fact[0] == "at"}
@@ -1569,7 +2000,9 @@ def main() -> int:
     unresolved = "unresolved-target" in intents or (
         len(changes) > 1 and not all(os.path.isabs(path) for path in changes)
     )
-    directories = _run_directories(payload, targets)
+    # A `cd` that is not the builtin may resolve its path either way.
+    follows_links = bool(intents & {"follows-links", "redefines-mover"})
+    directories = _run_directories(payload, targets, follows_links)
     if "too-deep" in intents:
         # What was not read could hide anything, but only a command that names git is refused.
         print("unresolved" if git_calls or _names_git(command) else "none")
@@ -1581,6 +2014,8 @@ def main() -> int:
         print("release-compound")
     elif "release-tag-elsewhere" in intents:
         print("release-elsewhere")
+    elif "release-tag-inexact" in intents:
+        print("release-inexact")
     elif has_staging and has_commit:
         print("compound")
     elif (unresolved or directories is None) and (has_commit or release):
@@ -1597,10 +2032,15 @@ def main() -> int:
         # literal `cd`, and each `-C` chain resolved from the directories in effect where it runs. A
         # lone `git add` finalizes nothing, so one that cannot be followed is read from the root.
         if directories is None:
-            directories = sorted(target or "." for target in targets)
+            directories = sorted(
+                os.path.join("", *(change for change, _reading in target)) or "." for target in targets
+            )
         print("\n".join(["release-tag" if release else "git" if has_commit else "add", *directories]))
     return 0
 
 
 if __name__ == "__main__":
+    # The host writes UTF-8 whatever the locale says, and a directory's name may hold any byte.
+    sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
+    sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
     raise SystemExit(main())

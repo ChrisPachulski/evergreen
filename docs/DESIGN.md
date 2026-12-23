@@ -130,7 +130,8 @@ The commit-time hygiene guard has a narrower boundary. It inspects the finalized
 commit-only call, blocks known secret/slop paths, and allows deletion-only cleanup. A single shell
 call that combines staging and commit is rejected conservatively because PreToolUse cannot observe
 the index between them. The same rule covers every index-writing subcommand (`mv`, `rm`, `apply`, `stash`, `restore`, `checkout`, `reset`, `update-index`, `read-tree`, `cherry-pick`, `revert`, `merge`, `rebase`, `am`) paired with a commit in one call. Commit modes that can add unstaged content (`-a`/`--all`, include/only, or
-pathspec forms) are rejected for the same reason: use a **separately staged plain commit**.
+pathspec forms) are rejected for the same reason, as is an unquoted brace expansion in a commit's arguments, which can spell one: use a **separately staged plain commit**.
+A hook that outruns its 10-second timeout does not block, so the classifier counts the steps it takes and refuses a command that names `git` past a fixed number of them (`MAX_STEPS`); one that names no `git` passes. When the classifier gives no usable answer, the guard asks python3 to run a trivial program. If that works, any command naming `git` and a commit or a release tag is refused; if python3 is absent or cannot run at all, the shell fallback judges the command.
 Run staging and commit in **separate tool calls**. `EVERGREEN_GUARD=off` remains the explicit
 bypass. Semantic truth findings and CI drift findings do not use this blocking path.
 
