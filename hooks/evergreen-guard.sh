@@ -8,7 +8,8 @@
 # certification records verified clean at HEAD (hooks/evergreen-release-gate.py), fail-closed.
 # High-signal patterns only (cultivate ladder rung 2) — never the heuristic rungs, so it can't
 # nag. The truth/craft axes never block; the hygiene axis may, because a leaked secret or slop
-# dump is irreversible once pushed. Escape hatches provided. Never blocks on its own errors.
+# dump is irreversible once pushed. Escape hatches provided. Its own failure blocks only a command that
+# names git and a commit or a release tag.
 #
 # Exit 2 = block (reason on stderr, fed back to the agent). Exit 0 = allow.
 set -u
@@ -35,14 +36,16 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)" || exit 0
 # A commit is also unsafe here when a positional pathspec follows its options; that check reads
 # each quoted span as one word, so `-m "x" .env` still finds `.env` after the message.
 #
+# It stands in for a python3 that is absent or cannot run at all (the macOS stub without developer
+# tools, a broken shim). When python3 works and the classifier fails anyway, a command that names git
+# and a commit or a release tag is refused: what broke the better reader may be what this one misreads.
+#
 # Built on demand, only when the classifier yields no usable intent, and with sed rather than
 # ${var//}, whose cost grows far faster than the text in the bash 3.2 a stock Mac runs: a long
 # heredoc spent the whole hook timeout there, and a commit after it was never inspected.
 build_fallback_text() {
   local continued
-  continued="$(printf '%s' "$STDIN" | tr '\n' ' ' \
-    | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' \
-    | sed -e 's/\\\\\\n//g')"
+  continued="$(payload_command | sed -e 's/\\\\\\n//g')"
   FALLBACK_CMD="$(printf '%s' "$continued" | sed -e 's/\\n/ /g' -e 's/\\t/ /g')"
   # Words for the pathspec check: a newline or control operator ends a command, and each quoted
   # span becomes the one placeholder word `Q` it stands for.
@@ -54,16 +57,31 @@ build_fallback_text() {
   FALLBACK_TEXT="$(printf '%s' "$FALLBACK_CMD" \
     | sed -e 's/\\"[^"]*\\"//g' -e "s/'[^']*'//g" | tr -d '\\')"
 }
+payload_command() {
+  printf '%s' "$STDIN" | tr '\n' ' ' \
+    | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p'
+}
+# The longest payload read this way, in characters; a longer one that names git is refused.
+FALLBACK_MAX=500000
 # Option tokens after `git`, each optionally followed by one value token (e.g. -C <path>).
 GIT_OPTION_GAP='([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*'
 # Every subcommand that can write the index, mirroring STAGING_SUBCOMMANDS in the Python
 # classifier: paired with a commit in one call they stage content this hook never inspects.
 GIT_STAGING='(add|mv|rm|apply|stash|restore|checkout|reset|update-index|read-tree|cherry-pick|revert|merge|rebase|am)'
 
+# What may stand before git as a word: `.github`, `.git/hooks`, and `digit` name no command.
+GIT_WORD='(^|[^[:alnum:]_.-])git'
+
 fallback_has_git_intent() {
   local wanted="$1"
   printf '%s' "$FALLBACK_TEXT" | grep -Eq \
-    "(^|[^[:alnum:]_-])git${GIT_OPTION_GAP}[[:space:]]+${wanted}([^[:alnum:]_-]|\$)"
+    "${GIT_WORD}${GIT_OPTION_GAP}[[:space:]]+${wanted}([^[:alnum:]_-]|\$)"
+}
+
+# True when the command, its JSON escapes read as spaces and its quotes and backslashes dropped, holds
+# the pattern anywhere: the two cases where the words in a command alone decide.
+command_names() {
+  payload_command | sed -E -e 's/\\u[0-9a-fA-F]{4}|\\[nrtbf]/ /g' | tr -d "'\"\\\\" | grep -Eq "$1"
 }
 
 # True when a `git commit` names a positional pathspec (`git commit -m x .env`), which commits that
@@ -100,6 +118,20 @@ fallback_commit_has_pathspec() {
 }
 
 fallback_intent() {
+  if [ "${#STDIN}" -gt "$FALLBACK_MAX" ]; then
+    if command_names "${GIT_WORD}([^[:alnum:]_-]|\$)"; then
+      echo too-large
+    else
+      echo none
+    fi
+    return
+  fi
+  # What broke the classifier may mislead this reader too, so there the words alone decide.
+  if $failed && command_names "${GIT_WORD}([^[:alnum:]_-]|\$)" \
+     && command_names '(^|[^[:alnum:]_-])commit([^[:alnum:]_-]|$)|evergreen--v'; then
+    echo unread
+    return
+  fi
   build_fallback_text
   if [ -z "$FALLBACK_CMD" ]; then
     echo none
@@ -111,7 +143,7 @@ fallback_intent() {
   # git, tag, and an evergreen--v ref in one command. The release gate itself needs python3,
   # so everything this classifies is refused with the standing certification message.
   if printf '%s' "$FALLBACK_CMD" | grep -q 'evergreen--v' \
-     && printf '%s' "$FALLBACK_CMD" | grep -Eq '(^|[^[:alnum:]_-])git([^[:alnum:]_-]|$)' \
+     && printf '%s' "$FALLBACK_CMD" | grep -Eq "${GIT_WORD}([^[:alnum:]_-]|\$)" \
      && printf '%s' "$FALLBACK_CMD" | grep -Eq '(^|[^[:alnum:]_-])tag([^[:alnum:]_-]|$)'; then
     echo release-tag
     return
@@ -126,7 +158,7 @@ fallback_intent() {
      && printf '%s' "$FALLBACK_CMD" | grep -Eq \
        '(^|[^[:alnum:]_-])(eval|(ba|z)?sh[[:space:]]+-c)([^[:alnum:]_-]|$)' \
      && printf '%s' "$FALLBACK_CMD" | grep -Eq \
-       "(^|[^[:alnum:]_-])git.*(${GIT_STAGING}|commit)([^[:alnum:]_-]|\$)"; then
+       "${GIT_WORD}(-(${GIT_STAGING}|commit)([[:space:]\\\\\"';&|)]|\$)|[^[:alnum:]_-](.*[^[:alnum:]_-])?(${GIT_STAGING}|commit)([^[:alnum:]_-]|\$))"; then
     echo compound
     return
   fi
@@ -148,6 +180,13 @@ fallback_intent() {
   fi
 }
 
+# True when python3 runs a trivial program that imports what the classifier needs. Asked only once the
+# classifier has failed, to tell a python3 that cannot run from a command that broke the classifier.
+python3_works() {
+  command -v python3 >/dev/null 2>&1 \
+    && [ "$(python3 -c 'import json, re, shlex; print("works")' </dev/null 2>/dev/null)" = "works" ]
+}
+
 classified=""
 if command -v python3 >/dev/null 2>&1; then
   classified="$(printf '%s' "$STDIN" | python3 "$SCRIPT_DIR/evergreen-guard-command.py" 2>/dev/null)" || classified=""
@@ -157,11 +196,24 @@ fi
 intent="${classified%%$'\n'*}"
 targets=""
 degraded=false
+failed=false
 [ "$intent" = "$classified" ] || targets="${classified#*$'\n'}"
 case "$intent" in
-  compound|unsafe|unresolved|git|add|none|release-tag|release-elsewhere|release-compound) ;;
-  *) intent="$(fallback_intent)"; targets=""; degraded=true ;;
+  compound|unsafe|unresolved|too-large|git|add|none|release-tag|release-elsewhere|release-inexact|release-compound) ;;
+  *)
+    python3_works && failed=true
+    intent="$(fallback_intent)"; targets=""; degraded=true ;;
 esac
+
+if [ "$intent" = "unread" ]; then
+  echo "evergreen guard: the command classifier failed on this command, which names git and a commit or a release tag, so the guard cannot tell what it would commit or where; run the git command in its own plain Bash call, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  exit 2
+fi
+
+if [ "$intent" = "too-large" ]; then
+  echo "evergreen guard: this command names git and is too large, or nests too much, for the guard to inspect before its hook times out; put a long commit message in a file and use git commit -F <file>, or split the call so the git command runs in its own Bash call, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  exit 2
+fi
 
 # Any call containing both intents is deliberately rejected. Shell grammar is too broad to prove
 # ordering or exclusivity safely at this trust boundary.
@@ -194,6 +246,11 @@ fi
 
 if [ "$intent" = "release-elsewhere" ]; then
   echo "evergreen guard: an evergreen--v* release tag certifies the checked-out HEAD only; check out the certified commit and tag it without an explicit committish, spelling out any tag name a brace expansion would build, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  exit 2
+fi
+
+if [ "$intent" = "release-inexact" ]; then
+  echo "evergreen guard: an evergreen--v* release tag certifies the checked-out HEAD only, and a long option after the tag name is not spelled the way git tag -h prints it (--forc for --force), so the guard cannot tell whether the word after it is its value or another commit to tag; spell that option out in full, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
   exit 2
 fi
 

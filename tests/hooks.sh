@@ -851,6 +851,54 @@ for cmd in "true || cd / && git -C ${OTHER#/} commit -m x" "(cd /); git -C ${OTH
            "echo \";\" cd / && git -C ${OTHER#/} commit -m x"; do
   has "$(guard_cmd "$cmd")" "cannot tell which repository" "guard: $cmd resolves from both directories"
 done
+# git and `cd -P` follow a link before the `..` after it; a plain cd drops the link's name unread.
+mkdir -p "$OTHER/inner" "$TMP/inner"; ln -s "$OTHER/inner" "$TMP/hop"; ln -s "$TMP" "$OTHER-alias"
+for cmd in "cd -P hop/.. && git commit -m x" "git -C hop/.. commit -m x" "git -C hop -C .. commit -m x" "cd hop && git -C .. commit -m x" \
+           "pushd hop > /dev/null && git -C .. commit -m x" "set -P; cd hop/.. && git commit -m x" "set -eo physical; cd hop/.. && git commit -m x" \
+           "setopt CHASE_LINKS; cd hop/.. && git commit -m x" "bash -P -c 'cd hop/.. && git commit -m x'" "cd -P -L hop/.. && git commit -m x"; do
+  has "$(guard_cmd "$cmd")" "secret/credential" "guard: $cmd inspects the repository the link leads to"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+for cmd in "cd hop/.. && git commit -m x" "cd -L hop/.. && git commit -m x" "cd hop/../inner && git commit -m x" "cd -- hop/.. && git commit -m x" \
+           "cd -P $OTHER-alias/inner/.. && git commit -m x" "git -C $OTHER-alias/inner/.. commit -m x"; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd stays in the clean repository and is allowed"
+done
+rm -rf "$TMP/hop" "$TMP/inner" "$OTHER-alias"
+# A lone surrogate in a path cannot be printed, and the crash fell back to a reader that inspected only
+# the starting directory. No text may crash the classifier, and a classifier that fails refuses.
+has "$(guard_input '{"cwd": "'"$TMP"'", "tool_input": {"command": "cd '"$OTHER"'; cd /\ud800; git commit -m x"}}')" \
+  "cannot tell which repository" "guard: a lone surrogate in a path does not hide the commit beside it"
+empty "$(guard_input '{"cwd": "'"$TMP"'", "tool_input": {"command": "git commit -m \"x \ud800\""}}')" \
+  "guard: a lone surrogate in a message is allowed"
+has "$(guard_input '{"cwd": "'"$TMP"'", "tool_input": {"command": "gi\u0000t commit -m x"}}')" \
+  "cannot tell which repository" "guard: a NUL in a command that names git is refused"
+empty "$(guard_input '{"cwd": "'"$TMP"'", "tool_input": {"command": "ls \u0000 \ud800 \u001b"}}')" \
+  "guard: control characters without git pass through"
+# The classifier alone fails: python3 runs everything else.
+mkdir -p "$OTHER-badpy"
+bad_python(){ printf '#!/bin/sh\n%s\n' "$1" > "$OTHER-badpy/python3"; chmod +x "$OTHER-badpy/python3"; }
+bad_guard(){ guard_payload "$1" | PATH="$OTHER-badpy:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1; }
+for stub in "exit 1" "echo junk; exit 0" "kill -9 \$\$"; do
+  bad_python "case \"\$1\" in *evergreen-guard-command.py) $stub ;; esac; exec \"$PYTHON3\" \"\$@\""
+  for cmd in "cd $OTHER && git commit -m x" "git commit -m x" '"git" commit -m x' "git tag evergreen--v9.9.9"; do
+    has "$(bad_guard "$cmd")" "classifier failed" "guard: $cmd is refused when only the classifier fails ($stub)"
+  done
+  for cmd in "ls -la" "git status" "cat .github/commit.yml"; do
+    empty "$(bad_guard "$cmd")" "guard: $cmd passes when only the classifier fails ($stub)"
+  done
+done
+# A python3 that cannot run at all, as the macOS stub without developer tools, is no python3: the shell
+# fallback inspects the index itself, and commits are not refused wholesale.
+for stub in "echo 'xcode-select: note: No developer tools were found, requesting install.' >&2; exit 1" "echo junk" "kill -9 \$\$" "exit 127"; do
+  bad_python "$stub"
+  for cmd in "git commit -m x" "ls -la" "git status"; do
+    empty "$(bad_guard "$cmd")" "guard: $cmd passes when python3 cannot run ($stub)"
+  done
+  has "$(GUARD_CWD="$OTHER" bad_guard "git commit -m x")" ".env" "guard: the fallback names the staged .env when python3 cannot run ($stub)"
+  has "$(bad_guard "git tag evergreen--v9.9.9")" "without python3 the records cannot be verified" \
+    "release gate: a tag is refused when python3 cannot run ($stub)"
+done
+rm -rf "$OTHER-badpy"
 # Resolving every -C against every cd emitted 40,401 lines for 200 of each; the count is bounded.
 expansion_cmd=""
 for i in $(seq 1 200); do expansion_cmd="$expansion_cmd cd /r$i; git -C c$i commit -m x;"; done
@@ -1316,6 +1364,38 @@ has "$(guard_cmd "git commit -F <(echo x) -a")" "separately staged plain commit"
   "guard: process substitution in a commit is refused rather than parsed"
 empty "$(guard_cmd "git commit -m 'use <(cmd) for input'")" \
   "guard: a quoted mention of process substitution is not syntax"
+# Text a shell runs is scanned as shell when it reaches the shell through a substitution, a here-string,
+# or a process substitution, as a heredoc fed to the shell is.
+for cmd in $'bash -c "$(cat <<\'EOF\'\ngit commit -am x\nEOF\n)"' $'sh -c "$(cat <<EOF\ngit commit -am x\nEOF\n)"' $'eval "$(cat <<\'EOF\'\ngit commit -am x\nEOF\n)"' \
+           $'eval $(cat <<\'EOF\'\ngit commit -m x\n-a\nEOF\n)' $'bash <<< "$(cat <<\'EOF\'\ngit commit -am x\nEOF\n)"' "bash <<< 'git commit -am x'" \
+           "bash -c \"\$(cat <<< 'git commit -am x')\"" "zsh -c \"\$(printf 'git commit %s x' -am)\"" "sh -c \"\$(printf 'true\\ngit commit -am x\\n')\"" \
+           "dash -c \"\$(echo 'git commit -am x')\"" "bash -c \"true; \$(printf 'git commit') -am x\"" "eval \"\$(echo git)\" commit -am x" \
+           "source <(printf 'git commit -am x')" ". <(echo 'git commit -am x')" "bash < <(echo 'git commit -am x')" \
+           "bash -c \"\$(printf '%s' \"\$(echo 'git commit -am x')\")\"" "bash -c \"bash -c \\\"\\\$(echo 'git commit -am x')\\\"\""; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit a shell is handed in $cmd is seen"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+for cmd in $'bash -c "$(cat <<\'EOF\'\ngit tag evergreen--v9.9.9\nEOF\n)"' "eval \"\$(printf 'git tag evergreen--v9.9.9')\""; do
+  has "$(guard_cmd "$cmd")" "no winnow certification record" "release gate: the tag a shell is handed in $cmd is gated"
+done
+for cmd in $'bash -c "$(cat <<\'EOF\' | sed s/ZZ/a/\ngit commit -ZZ -m x\nEOF\n)"' "eval \"\$(echo 'git commit -ZZ x' | sed s/ZZ/am/)\"" \
+           "bash <(sed s/ZZ/a/ <<< 'git commit -ZZ -m x')"; do
+  has "$(guard_cmd "$cmd")" "cannot tell which repository" "guard: git text a filter may change before a shell runs it is refused in $cmd"
+done
+for cmd in 'eval "$(ssh-agent -s)"; git commit -m x' 'bash -c "cd $(git rev-parse --show-toplevel) && make"' "source <(kubectl completion bash); git status" \
+           $'bash -c "$(cat <<\'EOF\'\nmake {a,b}\ngit status\nEOF\n)"' "grep x <<< 'git commit -a'" "bash run.sh; git commit -m \"\$(printf 'how to git commit -a')\"" \
+           "bash -c \"\$(printf 'echo %s' hi)\"; git commit -m x" $'bash -c "$(cat <<\'EOF\'\ngit commit -m x\nEOF\n)"'; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd hands no shell an unsafe commit and is allowed"
+done
+# A brace expansion builds words, and one may be `-a`.
+for cmd in 'git commit -m x {-a,-q}' 'git commit {-q,-a} -m x' 'git commit -m x -{q,a}' 'git commit -m x -q{,a}' 'git commit -m x {a..b}' "sh -c 'git commit -m x {-a,-q}'"; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the brace expansion in $cmd is refused"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+for cmd in "git commit -m 'a {b,c} {1..3}'" 'git commit -m "a {b,c}"' 'git commit -m a\{b,c\}' 'git commit -m ${MSG:-a,b}' 'git commit -m x && echo {a,b}' \
+           $'git commit -F - <<\'EOF\'\nfix {a,b}\nEOF'; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd expands no brace in the commit"
+done
 # Degraded path: an option must OPEN a token, or hyphenated prose reads as a short-flag cluster.
 NOPY="$TMP/no-python-guard"
 mkdir -p "$NOPY"; printf '#!/bin/sh\nexit 127\n' > "$NOPY/python3"; chmod +x "$NOPY/python3"
@@ -1335,6 +1415,13 @@ for cmd in "git commit -m update .env" "git commit -m \"update notes\" .env"; do
 done
 empty "$(degraded $'git commit -m x\ngit log --oneline')" \
   "guard: degraded path does not read a next-line command as a pathspec"
+# There too git counts only as a word: `.github` and `digit` hold the letters and run nothing.
+for cmd in "sh -c 'cat .github/commit.yml'" "bash -c 'ls .git/hooks/commit-msg'" "sh -c 'cat .gitignore commit.txt'" "eval 'echo digit commit'" "sh -c 'gitleaks --commit x'"; do
+  empty "$(degraded "$cmd")" "guard: degraded path finds no git command in $cmd"
+done
+for cmd in "sh -c 'git commit -am x'" "sh -c './git commit -m x'" "eval \"/usr/bin/git commit -m x\"" "bash -c 'cat .github/x; git commit -m x'" "sh -c '/usr/libexec/git-core/git-commit -am x'"; do
+  has "$(degraded "$cmd")" "separate" "guard: degraded path still blocks $cmd"
+done
 # A stock Mac runs the hook under bash 3.2, where building the fallback text with ${var//} took
 # longer than the hook's timeout on a long heredoc, so a commit after one was never inspected.
 if [ -x /bin/bash ]; then
@@ -1365,6 +1452,28 @@ if [ -x /bin/bash ]; then
   [ "$rc" = 2 ] && [ "$taken" -lt 5 ] \
     && ok "guard: /bin/bash blocks an unsafe commit after 2560 lines of shifts inside 5 s of CPU" \
     || no "guard: /bin/bash blocks an unsafe commit after 2560 lines of shifts inside 5 s of CPU (rc $rc, ${taken}s)"
+  # A hook that outruns its 10 s timeout does not block, so what cannot be read in time is refused, and
+  # reading costs no more than the text's length: one long word took time squared in it.
+  for case_row in "print(': ' + '1' * 100000 + '\ngit commit -m x')|0|100 KB of digits before a commit" \
+                  "print('git commit -m \"' + 'a line, in prose (see 12)\n' * 4000 + '\"')|0|a 100 KB message" \
+                  "print('git commit -F - <<EOF\n' + 'a line, in prose (see 12)\n' * 4000 + 'EOF')|0|a 100 KB heredoc message" \
+                  "print('git commit -m \"' + 'a line, in prose (see 12)\n' * 40000 + '\"')|0|a 1 MB message" \
+                  "print('echo ((\n' * 12500 + 'git commit -m x # y')|2|100 KB of unclosed arithmetic before a commit" \
+                  "print('echo ((\n' * 12500 + 'cat .github/commit # y')|0|100 KB of unclosed arithmetic without git" \
+                  "print('git -c ' * 140000 + 'commit -m x')|2|1 MB of options before a commit"; do
+    script="${case_row%%|*}"; rest="${case_row#*|}"; wanted="${rest%%|*}"; label="${case_row##*|}"
+    read -r rc taken <<< "$(timed_guard "$("$PYTHON3" -c "$script")" "$PATH" %U)"
+    [ "$rc" = "$wanted" ] && [ "$taken" -lt 5 ] \
+      && ok "guard: $label exits $wanted inside 5 s of CPU" \
+      || no "guard: $label exits $wanted inside 5 s of CPU (rc $rc, ${taken}s)"
+  done
+  has "$(printf '{"tool_input": {"command": "%s git commit -m x # y"}}' "$("$PYTHON3" -c 'print("echo ((; " * 12500, end="")')" \
+    | bash "$HOOKS/evergreen-guard.sh" 2>&1)" "git commit -F <file>" "guard: the too-large refusal says how to proceed"
+  long_payload="{\"tool_input\": {\"command\": \"$("$PYTHON3" -c 'print("echo word; " * 60000, end="")')"
+  has "$(printf '%s git commit -m x"}}' "$long_payload" | PATH="$NOPY:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1)" "too large" \
+    "guard: without python3 a commit in 600 KB of commands is refused"
+  empty "$(printf '%s cat .github/x"}}' "$long_payload" | PATH="$NOPY:$PATH" bash "$HOOKS/evergreen-guard.sh" 2>&1)" \
+    "guard: without python3 600 KB of commands without git pass through"
 else
   printf 'SKIP - %s\n' "guard: /bin/bash is absent, so the 320-line heredoc timing checks did not run"
 fi
@@ -1469,6 +1578,8 @@ for cmd in "git tag evergreen--v9.9.9 --forc HEAD~1" "git tag evergreen--v9.9.9 
            "git tag evergreen--v9.9.9 --mess=x HEAD~1"; do
   has "$(guard_cmd "$cmd")" "checked-out HEAD" \
     "release gate: $cmd has an inexact option after the tag name and is refused"
+  has "$(guard_cmd "$cmd")" "not spelled the way git tag -h prints it" "release gate: the refusal of $cmd names the inexact option"
+  hasnt "$(guard_cmd "$cmd")" "brace expansion" "release gate: the refusal of $cmd blames no brace expansion"
 done
 for cmd in "git tag --mess x v1.0.0" "git tag --form x" "git tag --list --sort=refname 'evergreen--v*'" \
            "git tag --delete evergreen--v9.9.9"; do
