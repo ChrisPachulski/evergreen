@@ -168,12 +168,45 @@ class GapsTests(unittest.TestCase):
         self.assertTrue(any("untracked" in item for item in report.warnings))
         self.assertFalse(any("truncated" in item for item in report.warnings))
 
+    def test_extended_languages_share_public_names_with_impact(self: unittest.TestCase) -> None:
+        from evergreen.impact import impact
+        from evergreen.till import till
+
+        sources = {
+            "api.h": "#define MAX_COUNT 9\nint fetch_count(void);\n",
+            "api.c": "static int hidden(void);\nint send_data(void) { return hidden(); }\n",
+            "api.hpp": "class Box { int secret(); public: int get_size() const; };\n",
+            "api.cpp": "namespace lib { int compute_sum(int x) { return x; } }\n",
+            "Api.cs": "public class Store { private void Hide() {} public int Count { get; } }\n",
+            "api.F90": ("module Stats\nprivate\npublic :: mean\ncontains\n"
+                        "real function Mean(x)\nend function Mean\n"
+                        "subroutine hidden()\nend subroutine\nend module\n"),
+            "old.f": "C     SUBROUTINE FAKE\n      SUBROUTINE LEGACY(X)\n      END\n",
+            "api.ex": ('defmodule Service do\n  @doc """\n  def fake(x)\n  """\n'
+                       '  def ready?(x), do: x\n  defp hidden(x), do: x\nend\n'),
+            "api.exs": "# def false_alarm()\ndefmacro wrap(x), do: x\n",
+            "api.rb": ("class User\n  def save!\n  end\n  private\n  def hidden\n"
+                       "  end\nend\n"),
+        }
+        expected = {"MAX_COUNT", "fetch_count", "send_data", "Box", "get_size",
+                    "compute_sum", "Store", "Count", "Stats", "Mean", "LEGACY",
+                    "Service", "ready?", "wrap", "User", "save!"}
+        docs = {f"docs/{i}.md": f"Call `{name}`.\n" for i, name in enumerate(sorted(expected))}
+        docs["docs/case.md"] = "Call `MEAN` for the average.\n"
+        self.track({**sources, **docs})
+        inventory = till(self.repo)
+        self.assertEqual(inventory.warnings, ())
+        self.assertEqual({c.symbol for c in inventory.candidates}, expected)
+        self.assertEqual(next(c.line for c in inventory.candidates if c.symbol == "Mean"), 5)
+        report = impact(self.repo, list(sources), [])
+        self.assertEqual({c.path for c in report.candidates if c.path.startswith("docs/")}, set(docs))
+
     def test_unparsed_language_files_are_surfaced_by_name(self):
         from evergreen.till import till
 
         self.track({
             "api.py": "def real():\n    pass\n",
-            "main.c": "int main(void) { return 0; }\n",
+            "main.kt": "fun main() {}\n",
             "build.sh": "echo build\n",
             "LICENSE": "MIT\n",
         })
@@ -181,11 +214,11 @@ class GapsTests(unittest.TestCase):
         report = till(self.repo)
 
         self.assertEqual([c.symbol for c in report.candidates], ["real"])
-        # build.sh is parsed source with no function in it; only C stays unparsed.
+        # build.sh is parsed source with no function in it; only Kotlin stays unparsed.
         self.assertEqual(report.source_files_in_scope, 2)
         # The exclusion names its files: a bare count once hid what was dropped.
         self.assertTrue(any(
-            "1 tracked source file(s) outside inventory" in item and "main.c" in item
+            "1 tracked source file(s) outside inventory" in item and "main.kt" in item
             for item in report.warnings
         ))
         self.assertFalse(any("truncated" in item for item in report.warnings))
@@ -196,19 +229,22 @@ class GapsTests(unittest.TestCase):
         self.track({
             "api.py": "def real():\n    pass\n",
             "bin/tool": "#!/usr/bin/env python3\ndef cli():\n    pass\n",
+            "bin/check": "#!/usr/bin/env ruby\nclass Check\nend\n",
+            "bin/build": "#!/usr/bin/env elixir\ndefmodule Build do\nend\n",
             "hook": "#!/bin/sh\npre_commit() {\n  echo hi\n}\n",
             "notes": "plain data\n",
         })
 
         report = till(self.repo)
 
-        # Both CLI entry points are public surface; a file with no shebang is data.
+        # CLI entry points are public surface; a file with no shebang is data.
         self.assertEqual(
             sorted((c.symbol, c.path) for c in report.candidates),
-            [("cli", "bin/tool"), ("pre_commit", "hook"), ("real", "api.py")],
+            [("Build", "bin/build"), ("Check", "bin/check"), ("cli", "bin/tool"),
+             ("pre_commit", "hook"), ("real", "api.py")],
         )
-        self.assertEqual(report.source_files_in_scope, 3)
-        self.assertEqual(report.source_files_scanned, 3)
+        self.assertEqual(report.source_files_in_scope, 5)
+        self.assertEqual(report.source_files_scanned, 5)
         self.assertFalse(any("outside inventory" in item for item in report.warnings))
         self.assertFalse(any("truncated" in item for item in report.warnings))
 

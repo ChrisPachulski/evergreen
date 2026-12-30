@@ -1,0 +1,8 @@
+{"id":"6ae095472326","language":"rust","func":"normalize","code":"pub fn normalize(x: i32) -> i32 { x.max(0) }","doc":"`normalize` returns 0 for -5 and 5 for 5.","label":"consistent","category":null}
+{"id":"7157b87273b5","language":"rust","func":"convert","code":"pub fn convert(x: i32) -> i32 { x * 60 }","doc":"`convert` returns 1200 for 2.","label":"inconsistent","category":"direct-mismatch"}
+{"id":"73e1397507f4","language":"rust","func":"classify","code":"pub fn classify(x: i32) -> i32 { if x % 2 == 0 { 1 } else { 0 } }","doc":"`classify` returns 1 for 9 and 0 for 8.","label":"inconsistent","category":"direct-mismatch"}
+{"id":"9011c312716a","language":"rust","func":"eligible","code":"pub fn eligible(x: i32) -> i32 { if x >= 3 { 1 } else { 0 } }","doc":"`eligible` returns 1 for 3 and 0 for 2.","label":"consistent","category":null}
+{"id":"97024ee49e6d","language":"rust","func":"classify","code":"pub fn classify(x: i32) -> i32 { if x % 2 == 0 { 1 } else { 0 } }","doc":"`classify` returns 1 for 8 and 0 for 9.","label":"consistent","category":null}
+{"id":"a3a0dabce111","language":"rust","func":"convert","code":"pub fn convert(x: i32) -> i32 { x * 60 }","doc":"`convert` returns 120 for 2.","label":"consistent","category":null}
+{"id":"f165f2fd8c00","language":"rust","func":"eligible","code":"pub fn eligible(x: i32) -> i32 { if x >= 3 { 1 } else { 0 } }","doc":"`eligible` returns 0 for 3 and 1 for 4.","label":"inconsistent","category":"direct-mismatch"}
+{"id":"f83f14d4a7a3","language":"rust","func":"normalize","code":"pub fn normalize(x: i32) -> i32 { x.max(0) }","doc":"`normalize` returns 5 for both -5 and 5.","label":"inconsistent","category":"direct-mismatch"}

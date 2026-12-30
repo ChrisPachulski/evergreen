@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from . import declarations
 from .evidence import Evidence, _DecodedObject, _decoded_object, _duplicate_key
 
 MAX_FILE_BYTES = 1024 * 1024
@@ -873,6 +874,16 @@ def _blank_span(match):
 
 def _masked_literals(payload, suffix):
     """Blank string/comment bodies so quoted code is neither a declaration nor a reference."""
+    if suffix in declarations.C_FAMILY:
+        return TS_LITERAL_RE.sub(_blank_span, payload)
+    if suffix in declarations.FORTRAN:
+        if suffix in declarations.FIXED_FORM:
+            payload = declarations.FIXED_COMMENT.sub(_blank_span, payload)
+        return declarations.FORTRAN_LITERAL.sub(_blank_span, payload)
+    if suffix in declarations.ELIXIR or suffix == ".rb":
+        if suffix == ".rb":
+            payload = declarations.RUBY_COMMENT.sub(_blank_span, payload)
+        return declarations.HASH_LITERAL.sub(_blank_span, payload)
     if suffix == ".py":
         return PY_LITERAL_RE.sub(_blank_span, payload)
     # ponytail: Go's and Java's literal shapes are the TS set (Go raw strings ride the template
@@ -976,6 +987,9 @@ def _reachable_declarations(payload, suffix):
     The payload must already be literal-masked (`_masked_literals`); callers that hold raw
     source go through `_public_declarations`, which masks once.
     """
+    if suffix in declarations.SUFFIXES:
+        yield from declarations.scan(payload, suffix)
+        return
     if suffix in SHELL_SUFFIXES:
         # Shell has no keyword the main grammar can share: `let x=1` is arithmetic, not a
         # declaration, so the function forms are the whole surface.
@@ -1359,7 +1373,7 @@ def _public_declarations(payload, suffix):
     return {name for _line, _depth, _kind, name in _reachable_declarations(masked, suffix)}
 
 
-def _contract_symbols(repo, paths, warnings=None):
+def _contract_symbols(repo, paths, warnings=None, *, case_insensitive: set[str] | None = None):
     symbols = set()
     scanned_bytes = 0
     work = 0
@@ -1402,6 +1416,8 @@ def _contract_symbols(repo, paths, warnings=None):
             found = {name for _line, _depth, _kind, name in kept}
         else:
             found = _public_declarations(payload, suffix)
+        if suffix in declarations.FORTRAN and case_insensitive is not None:
+            case_insensitive.update(found)
         symbols.update(found)
         if len(symbols) > MAX_CONTRACT_SYMBOLS:
             truncated = True
@@ -1620,7 +1636,10 @@ def impact(repo: Path, paths: list[str], evidence: list[Evidence]) -> ImpactRepo
             "living doc search failed (git unavailable, not a git repository, or a git "
             "error) — treating as zero living docs"
         )
-    symbols, source_scan_truncated = _contract_symbols(repo, scan_paths, warnings)
+    fortran_symbols = set()
+    symbols, source_scan_truncated = _contract_symbols(
+        repo, scan_paths, warnings, case_insensitive=fortran_symbols
+    )
     if source_scan_truncated:
         warnings.add(
             "source contract scan truncated "
@@ -1676,7 +1695,8 @@ def impact(repo: Path, paths: list[str], evidence: list[Evidence]) -> ImpactRepo
             encoded = symbol.encode("utf-8")
             pattern = (rb"(?<![A-Za-z0-9_])" + re.escape(encoded) + rb"(?![A-Za-z0-9_])")
             best = None
-            for match in re.finditer(pattern, payload):
+            flags = re.IGNORECASE if symbol in fortran_symbols else 0
+            for match in re.finditer(pattern, payload, flags):
                 rank = _symbol_match_rank(symbol, payload, spans, match)
                 if best is None or rank > best:
                     best = rank

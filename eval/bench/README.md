@@ -22,6 +22,30 @@ that seed, flourish, winnow, and cultivate ship.
 > pre-fix run as contaminated and unverified until it is rerun with opaque IDs and fail-closed
 > screening. The frozen report and artifacts remain unchanged.
 
+## Comparable examples for the shipped judge
+
+The [examples](examples/) cover C, C++, C#, Fortran, Elixir, Ruby, Go, Java, Python, Rust and
+TypeScript. Each language has four small functions, each paired with a true and a false claim
+about boundary values, negative inputs, parity or scaling. These public synthetic cases exercise
+the integration. They cannot establish real-world accuracy or replace a sealed evaluation.
+
+Run from the project root with Python 3.11+. Substitute any example filename stem for `cpp`.
+
+```sh
+python3 -m eval.bench.language_check cpp
+python3 -m eval.bench.language_check cpp --decisions peer.jsonl
+python3 -m eval.bench.language_check cpp --provider codex
+```
+
+The first command prints label-free JSONL for a peer. Supply one JSON object per line with
+`id` and `verdict` (`certified`, `drift` or `unverified`) for scoring. Only the last command
+uses a provider and consumes model usage. It invokes `cli/evergreen judge` separately for
+each of eight claims using Codex or Claude (`--provider claude`). Each temporary repository
+contains just the source and claim. Provider abstention stops the run. Warnings and missing or
+multiple findings count as unverified. The shared scorer counts unverified as unflagged and
+reports decision coverage separately. Results describe the standalone judge, excluding the
+agent's winnow review. The historical five-language oracle and frozen runs have separate inputs.
+
 ## Results — how it compares
 
 The point of running in the literature's schema is that evergreen's numbers land next to

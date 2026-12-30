@@ -13,6 +13,8 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
+from evergreen.impact import _public_declarations
+from eval.bench.language_cases import EXTENSIONS, evaluate, judge_case, load_cases
 from eval.bench import artifact, metrics, runner, trial
 
 
@@ -21,6 +23,54 @@ def ok(value):
 
 
 class ModuleBoundaryTests(unittest.TestCase):
+    def test_all_languages_have_balanced_loadable_pairs_and_visible_symbols(self: unittest.TestCase) -> None:
+        self.assertEqual(set(EXTENSIONS), {"c", "cpp", "csharp", "fortran", "elixir", "ruby",
+                                           "go", "java", "python", "rust", "typescript"})
+        for language, extension in EXTENSIONS.items():
+            with self.subTest(language=language):
+                _, rows = load_cases(language)
+                self.assertEqual(len(rows), 8)
+                labels = {}
+                for row in rows:
+                    symbols = _public_declarations(row["code"].encode(), "." + extension)
+                    self.assertIn(row["func"], symbols)
+                    labels.setdefault(row["code"], set()).add(row["label"])
+                self.assertEqual(len(labels), 4)
+                for pair in labels.values():
+                    self.assertEqual(pair, {"consistent", "inconsistent"})
+                decisions = {row["id"]: "unverified" for row in rows}
+                result = evaluate(rows, decisions)
+                self.assertEqual((result["unverified"], result["fn"]), (8, 4))
+                decisions.popitem()
+                with self.assertRaises(ValueError):
+                    evaluate(rows, decisions)
+
+    def test_live_entry_point_isolates_label_and_refuses_empty_answer(self: unittest.TestCase) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stub = root / "codex"
+            stub.write_text('#!/bin/sh\ncat > "$CODEX_HOME/prompt"\ncat "$CODEX_HOME/events"\n')
+            stub.chmod(0o755)
+            _, rows = load_cases("fortran")
+            row = rows[0]
+            with mock.patch.dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"],
+                                 CODEX_HOME=folder):
+                for verdict in ("drift", "certified", "unverified"):
+                    findings = [] if verdict == "unverified" else [
+                        {"claim": row["doc"], "verdict": verdict, "evidence": "Sample.f90:3"}
+                    ]
+                    payload = json.dumps({"findings": findings, "summary": "fixture"})
+                    message = json.dumps({"payload": payload})
+                    event = {"type": "item.completed",
+                             "item": {"type": "agent_message", "text": message}}
+                    (root / "events").write_text(json.dumps(event) + '\n{"type":"turn.completed"}\n')
+                    self.assertEqual(judge_case(row, "codex"), verdict)
+                    prompt = (root / "prompt").read_text()
+                    self.assertIn("Sample.f90", prompt)
+                    self.assertIn(row["doc"], prompt)
+                    self.assertNotIn(row["id"], prompt)
+                    self.assertNotIn("direct-mismatch", prompt)
+
     def test_benchmark_responsibilities_have_importable_modules(self):
         for name in ("trial", "metrics", "runner"):
             with self.subTest(name=name):

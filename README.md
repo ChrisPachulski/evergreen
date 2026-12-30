@@ -261,7 +261,7 @@ warnings. Deterministic confidence means the provider proved its mechanical fact
 a documentation claim false. `cli/evergreen till [--repo PATH] [--json] [PATH...]` is its read-only
 sibling: a deterministic, ranked inventory of the tracked public declaration surface that seed
 consumes, failing closed with a `truncated` warning whenever the inventory it builds could be
-incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python, `Rscript`, or shell
+incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python, Ruby, Elixir, `Rscript`, or shell
 shebang (a Python-shebang script such as `cli/evergreen` joins the parsed inventory), and untracked
 source stay outside that inventory and are counted in `outside inventory` warnings that name the
 first five, instead of vanishing silently; files dropped by the tests/vendor rule are counted in
@@ -273,6 +273,14 @@ schema, but provider-supplied findings and verdicts are rejected at the boundary
 [semantic false-positive example](examples/provider-boundary.md).
 
 ### What `impact` scans, and how it ranks
+
+`impact` and `till` share lightweight declaration scanners. C and C++ cover ordinary functions,
+macros, named types and public members. C# covers explicitly public types and members and
+implicit public interface members. Fortran covers modules, functions and subroutines with
+simple module access lists. Elixir covers modules, protocols, public functions, macros and
+delegates. Ruby covers classes, modules and methods with basic visibility tracking.
+These are heuristics. Macro expansion, complex templates, Fortran continuations, generated
+methods and dynamic visibility can leave gaps. A successful scan covers the recognized forms.
 
 Without configuration, the command searches bounded, Git-tracked living docs for exact changed
 paths and declaration-shaped contract symbols. A path mention counts only at a token boundary (the
@@ -501,7 +509,7 @@ Four axes — **truth · craft · hygiene · creation** — one creed: prove it 
 | `/evergreen:impact [--repo PATH] [--evidence FILE] PATH...` | **Truth, candidate query.** Find additive documentation candidates before editing changed paths. Read-only; never emits findings or verdicts. |
 | `/evergreen:till [--repo PATH] [PATH...]` | **Creation, surface inventory.** Inventory the undocumented-surface candidates — every public declaration reachable from outside its file. Read-only. The inventory is then judged on a second provider and every disagreement shown. |
 | `cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` | **Truth, candidate query.** Rank documentation related to changed paths and optional provider evidence. Read-only; never emits findings or verdicts. |
-| `cli/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
+| `cli/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell, C, C++, C#, Fortran, Elixir, Ruby) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
 | `cli/evergreen receipt [--repo PATH] [--benchmark-manifest PATH] [--json]` | **Operational evidence.** Emit deterministic local repository, release-boundary, and optional declared benchmark identity without network access or mutation; absent local dataset files are counted, not refused. |
 
 ## How it's checked
@@ -533,7 +541,7 @@ Not unless you ask. It points; you write — a dead flag or moved path it hands 
 It flags only what it can cite against the code. Git's flags, CSS variables, other repos' paths, your ADRs — not its business. Tell it to drop something once and it offers the `.evergreen-ignore` line that keeps it dropped in every session after. The asymmetry is the product choice: a false flag costs you the ten seconds it takes to read the cited line and say no, while missed drift costs whoever trusts the doc next — which is why every flag must carry evidence you can dismiss at a glance.
 
 **Does it scale?**
-It reads paths, contracts, and prose — not your abstract syntax tree. It greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
+It reads paths, contracts, and prose — not your abstract syntax tree. It greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell, C, C++, C#, Fortran, Elixir, Ruby) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
 
 **What about releases?**
 It treats a shipped marketing version as a living public claim, distinct from the build number, and reconciles the surfaces that repeat that identity. Rules in the operations reference above.
