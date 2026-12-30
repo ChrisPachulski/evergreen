@@ -1,4 +1,4 @@
-"""Exercise the shipped prose judge on public synthetic cases, or score a peer's decisions."""
+"""Exercise the shipped prose judge on code/documentation pairs or score peer decisions."""
 
 import hashlib
 import json
@@ -29,15 +29,27 @@ EXTENSIONS = {
 VERDICTS = {"certified": "consistent", "drift": "inconsistent", "unverified": None}
 
 
-def load_cases(language: str) -> tuple[str, list[Case]]:
-    payload, rows = load_dataset(HERE / "examples" / f"{language}.jsonl")
+def load_cases(language: str, dataset: Path | None = None) -> tuple[str, list[Case]]:
+    payload, rows = load_dataset(dataset or HERE / "examples" / f"{language}.jsonl")
     if require_single_language(rows) != language:
         raise ValueError(f"wrong language in {language} examples")
     return hashlib.sha256(payload).hexdigest(), rows
 
 
+def case_verdict(report: dict[str, Any]) -> str:
+    """One contradicted assertion falsifies the description. Certification needs all of them."""
+    if report["status"] != "ok":
+        return "unverified"
+    verdicts = {finding["verdict"] for finding in report["findings"]}
+    if "drift" in verdicts:
+        return "drift"
+    if verdicts == {"certified"} and not report["warnings"]:
+        return "certified"
+    return "unverified"
+
+
 def judge_case(row: Case, provider: str) -> str:
-    # Each call gets one claim and its source. The answer key stays outside the repo.
+    # Each call gets one description and its source. The answer key stays outside the repo.
     with tempfile.TemporaryDirectory() as folder:
         repo = Path(folder)
         source = "Sample." + EXTENSIONS[row["language"]]
@@ -52,10 +64,7 @@ def judge_case(row: Case, provider: str) -> str:
         report = json.loads(result.stdout)
         if report["status"] != "ok":
             raise RuntimeError(f"judge abstained for {row['id']}: {report['reason']}")
-        findings = report["findings"]
-        if len(findings) != 1 or report["warnings"]:
-            return "unverified"
-        return findings[0]["verdict"]
+        return case_verdict(report)
 
 
 def evaluate(rows: list[Case], decisions: dict[str, str]) -> dict[str, int | float | None]:

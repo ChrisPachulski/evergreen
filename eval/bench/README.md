@@ -40,9 +40,12 @@ python3 -m eval.bench.language_check cpp --provider codex
 The first command prints label-free JSONL for a peer. Supply one JSON object per line with
 `id` and `verdict` (`certified`, `drift` or `unverified`) for scoring. Only the last command
 uses a provider and consumes model usage. It invokes `cli/evergreen judge` separately for
-each of eight claims using Codex or Claude (`--provider claude`). Each temporary repository
-contains just the source and claim. Provider abstention stops the run. Warnings and missing or
-multiple findings count as unverified. The shared scorer counts unverified as unflagged and
+each description using Codex or Claude (`--provider claude`). Add `--dataset path/to/cases.jsonl`
+to any command to use a single-language dataset in the same format as the examples.
+Each temporary repository contains just the source and description. Provider abstention stops
+the run. One contradicted assertion makes the description drift. Certification requires at least
+one finding, all findings certified, and no warnings. Other results count as unverified.
+The shared scorer counts unverified as unflagged and
 reports decision coverage separately. Results describe the standalone judge, excluding the
 agent's winnow review. The historical five-language oracle and frozen runs have separate inputs.
 

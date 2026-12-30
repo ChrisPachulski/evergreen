@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 from evergreen.impact import _public_declarations
-from eval.bench.language_cases import EXTENSIONS, evaluate, judge_case, load_cases
+from eval.bench.language_cases import EXTENSIONS, case_verdict, evaluate, judge_case, load_cases
 from eval.bench import artifact, metrics, runner, trial
 
 
@@ -23,6 +23,30 @@ def ok(value):
 
 
 class ModuleBoundaryTests(unittest.TestCase):
+    def test_description_verdict_accounts_for_every_finding(self: unittest.TestCase) -> None:
+        for findings, warnings, expected in [
+            ([], [], "unverified"),
+            (["certified", "certified"], [], "certified"),
+            (["certified", "drift"], [], "drift"),
+            (["drift", "certified"], [], "drift"),
+            (["certified", "unverified"], [], "unverified"),
+            (["drift", "unverified"], ["partial context"], "drift"),
+            (["certified"], ["partial context"], "unverified"),
+        ]:
+            with self.subTest(findings=findings, warnings=warnings):
+                report = {"status": "ok", "findings": [{"verdict": v} for v in findings],
+                          "warnings": warnings}
+                self.assertEqual(case_verdict(report), expected)
+
+    def test_custom_language_dataset_is_checked(self: unittest.TestCase) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "pairs.jsonl"
+            row = load_cases("ruby")[1][0]
+            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+            self.assertEqual(load_cases("ruby", path)[1], [row])
+            with self.assertRaises(ValueError):
+                load_cases("fortran", path)
+
     def test_all_languages_have_balanced_loadable_pairs_and_visible_symbols(self: unittest.TestCase) -> None:
         self.assertEqual(set(EXTENSIONS), {"c", "cpp", "csharp", "fortran", "elixir", "ruby",
                                            "go", "java", "python", "rust", "typescript"})
