@@ -317,6 +317,19 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 
 ### The second-provider judge
 
+For behavior that depends on helpers, pass the implementation with `--source` and add
+`--follow-calls` to the document judge. This opts into sending up to eight additional
+tracked files with the same suffix that declare functions called in the explicit sources.
+The search follows one level and ranks files by the number of matching names. It examines
+up to 1,000 eligible paths and 8 MiB of source text. The usual file, byte, and sensitive-path
+limits still apply. A name match supplies context and can be ambiguous.
+
+For numeric examples, the judge requests integer division evidence in decimal form.
+It checks reported `idiv(a,b)=q` (truncate toward zero) and `floor_div(a,b)=q` (round down)
+with operands and results of up to 40 digits. An incorrect quotient triggers a correction
+within the existing retry budget. Exhausting the budget yields an abstention. This checks
+the arithmetic the reviewer supplies. Operand selection and coverage still depend on the reviewer.
+
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `cli/evergreen judge --repo . --doc <doc> --json` hands the doc plus

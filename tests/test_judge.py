@@ -17,6 +17,7 @@ from evergreen.judge import (
     MAX_JUDGE_BYTES,
     MAX_JUDGE_FILES,
     _bounded_cli_run,
+    _division_error,
     _spelled_as_listed,
     collect_referenced_files,
     collect_repo_file_index,
@@ -905,6 +906,64 @@ class JudgePackingAndProviderTest(unittest.TestCase):
             ["git", "-C", str(self.repo), "-c", f"core.hooksPath={os.devnull}", *args],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+
+    def test_follow_calls_uses_only_explicit_one_hop_evidence(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, text in {
+            "api.c": 'int run(void) { /* decoy() */ return convert(2); }',
+            "helper.c": 'int convert(int n) { return round_value(n); }',
+            "unused.c": 'int decoy(void) { return 0; }',
+            "deep.c": 'int round_value(int n) { return n; }',
+            "test/helper.c": 'int convert(int n) { return -1; }',
+            "other.rb": 'def convert(n)\n  n\nend\n',
+            ".env.c": 'int convert(int n) { return n; }',
+        }.items():
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text)
+        self.git("add", ".")
+        (self.repo / "untracked.c").write_text("int convert(int n) {return n;}")
+        for follow, expected in [(False, ["api.c"]), (True, ["api.c", "helper.c"])]:
+            files, warnings, held = collect_referenced_files(
+                self.repo, "run()", extra_sources=("api.c",), follow_calls=follow,
+            )
+            self.assertEqual([name for name, _ in files], expected)
+            self.assertEqual((warnings, held), ([], []))
+        files, _, _ = collect_referenced_files(self.repo, "see api.c", follow_calls=True)
+        self.assertEqual([name for name, _ in files], ["api.c"])
+
+    def test_integer_witnesses_distinguish_floor_from_truncation(self: unittest.TestCase) -> None:
+        for evidence, error in [
+            ("idiv(-5,2)=-2 and floor_div(-5,2)=-3.", None),
+            ("idiv(5,-2)=-3", "idiv(5,-2)=-2"),
+            ("idiv(144635,1461)=99", "idiv(144635,1461)=98"),
+            ("floor_div(1,0)=0", "integer division by zero has no quotient"),
+        ]:
+            with self.subTest(evidence=evidence):
+                self.assertEqual(_division_error({"findings": [{"evidence": evidence}]}), error)
+
+    def test_arithmetic_retry_rechecks_verdict_or_abstains(self: unittest.TestCase) -> None:
+        for provider in ("codex", "claude"):
+            replies = []
+            for quotient, verdict in [(99, "certified"), (98, "drift")]:
+                value = json.dumps({"summary": "arithmetic", "findings": [
+                    {"claim": "boundary", "verdict": verdict,
+                     "evidence": f"src.f90:1 idiv(144635,1461)={quotient}"}]})
+                if provider == "codex":
+                    message = {"type": "agent_message", "text": json.dumps({"payload": value})}
+                    data = json.dumps({"type": "item.completed", "item": message})
+                    data += '\n{"type":"turn.completed"}\n'
+                else:
+                    data = json.dumps({"type": "result", "is_error": False, "result": value})
+                replies.append(subprocess.CompletedProcess([], 0, data, ""))
+            with mock.patch("evergreen.judge._bounded_cli_run", side_effect=replies) as run:
+                result = judge_json("check", timeout=3, max_retries=1, provider=provider)
+                self.assertEqual(result["attempts"], 2)
+                self.assertEqual(result["value"]["findings"][0]["verdict"], "drift")
+                self.assertIn("idiv(144635,1461)=98", run.call_args.args[2])
+            with mock.patch("evergreen.judge._bounded_cli_run", return_value=replies[0]):
+                result = judge_json("check", timeout=3, max_retries=0, provider=provider)
+                self.assertEqual(result["status"], "abstain")
 
     def test_exclude_path_prevents_self_packing_and_code_precedes_docs(self: unittest.TestCase) -> None:
         (self.repo / "README.md").write_text("See README.md, aaa.md, and zzz.py.\n", encoding="utf-8")

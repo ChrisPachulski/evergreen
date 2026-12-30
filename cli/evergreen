@@ -99,6 +99,10 @@ def parser():
              "exact path only, subject to containment, withholding, and byte bounds)",
     )
     judge.add_argument(
+        "--follow-calls", action="store_true",
+        help="include tracked files defining functions called from explicit --source files",
+    )
+    judge.add_argument(
         "--allow-sensitive-path", action="append", default=[], metavar="PATH",
         help="repository-relative path to send even though it looks sensitive or is git-ignored "
              "(repeatable; exact path only, and the containment and byte bounds still apply)",
@@ -150,6 +154,9 @@ def run_judge(args):
         return 2
     if args.inventory is not None and args.source:
         print("evergreen: --source applies to --doc, not --inventory", file=sys.stderr)
+        return 2
+    if args.follow_calls and (not args.source or args.rubric != "doc"):
+        print("evergreen: --follow-calls requires --source and the doc rubric", file=sys.stderr)
         return 2
     # An explicit --doc/--inventory is the operator's own choice of input and carries no
     # filename policy; --allow-sensitive-path and --source name exact repository-relative paths.
@@ -219,7 +226,7 @@ def run_judge(args):
             return 2
         files, warnings, withheld = collect_referenced_files(
             resolved_repo, text, allowed,
-            exclude_path=exclude_path, extra_sources=extra_sources,
+            exclude_path=exclude_path, extra_sources=extra_sources, follow_calls=args.follow_calls,
         )
         extra = [
             unverified_finding(
