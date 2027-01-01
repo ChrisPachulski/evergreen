@@ -217,7 +217,65 @@ class JudgePromptTest(unittest.TestCase):
             rubric = prompt.split("BEGIN DOCUMENT", 1)[0]
             self.assertIn("value in prose", rubric)
             self.assertIn("that exact expression", rubric)
+            self.assertIn("verbatim", rubric)
+            self.assertIn("internal behavior", rubric)
+            self.assertIn("explicit guarantee", rubric)
             self.assertNotIn(example, rubric)
+
+    def test_rechecks_can_dispute_one_example_without_clearing_its_neighbors(
+        self: unittest.TestCase,
+    ) -> None:
+        example = "Call append(3) twice. The resulting length is six."
+        other = "The callbacks always run in reverse order."
+        missing = "The remote service accepts this payload."
+        text = "\n\n".join((example, other, missing))
+        files = [("api.py", "size += n\nfor callback in callbacks: callback()\n")]
+        original = dict(status="ok", attempts=1, value=dict(summary="Two alerts.", findings=[
+            dict(verdict="drift", claim=example, evidence="api.py:1 makes an extra copy"),
+            dict(verdict="drift", claim=other, evidence="api.py:2 uses forward order"),
+            dict(verdict="unverified", claim=missing, evidence="No service contract."),
+        ]))
+
+        def support(quote: str, evidence: str, verdict: str = "certified") -> dict:
+            finding = dict(verdict=verdict, claim=quote, evidence=evidence)
+            return dict(status="ok", attempts=1, value=dict(findings=[finding], summary="review"))
+
+        def review(doc: str, *results: dict) -> dict:
+            with mock.patch("evergreen.judge.judge_json", side_effect=results) as judge:
+                answer = cross_check(original, "guide.md", doc, files, ([], False), 30, "codex")
+            self.assertEqual(judge.call_count, len(results))
+            for call in judge.call_args_list:
+                self.assertIn(doc, call.args[0])
+                self.assertNotIn("makes an extra copy", call.args[0])
+            return answer
+
+        first = support(example, "api.py:1 adds three twice")
+        second = support(example, "api.py:1 ends at six")
+        result = review(text, first, second)
+        self.assertEqual(result["attempts"], 3)
+        disputed, *others = result["value"]["findings"]
+        self.assertEqual(disputed["verdict"], "unverified")
+        self.assertEqual(disputed["evidence"].count("Countertrace:"), 2)
+        self.assertIn("makes an extra copy", disputed["evidence"])
+        self.assertEqual(others, original["value"]["findings"][1:])
+        self.assertEqual(original["value"]["findings"][0]["verdict"], "drift")
+        complete = support(text, "api.py:1 covers the entire example")
+        for combined in [review(text, complete, first), review(text, first, complete)]:
+            self.assertEqual(
+                [row["verdict"] for row in combined["value"]["findings"]],
+                ["unverified", "drift", "unverified"],
+            )
+        for reply in [
+            support(other, "api.py:2"), support(example, "api.py:3"),
+            support(example, "api.py:1", "drift"), support(example, "api.py:1", "unverified"),
+        ]:
+            self.assertEqual(review(text, first, reply), {**original, "attempts": 3})
+        for doc in [
+            text + "\n\n" + example, "Only in debug mode: " + text,
+            text.replace("six", "nine"), text.replace("\n\n", "\n"),
+        ]:
+            self.assertEqual(review(doc, first), {**original, "attempts": 2})
+        self.assertEqual(review(text, support(missing, "api.py:1")), {**original, "attempts": 2})
 
     def test_cross_check_rejects_unsupported_drift_and_counts_provider_failures(
         self: unittest.TestCase,

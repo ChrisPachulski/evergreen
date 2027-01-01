@@ -333,15 +333,20 @@ to `judge --doc`. With packed sources and no packing warnings or withheld files,
 provider reviews the contract in isolated sessions. If two reviews contradict overlapping
 quotations (one must contain the other) and cite existing source lines, the judge can add
 a drift finding to an unresolved document. If the first pass flagged drift, two cited reviews
-must independently support and quote the entire document to demote the disputed findings
-to unverified. The report keeps their original evidence alongside the counterarguments.
+that independently support and quote the entire document move all disputed findings to
+unverified. A review can also support a single paragraph when a separate question stays open.
+The paragraph must appear exactly once, match the original drift claim verbatim, and have
+support from both reviews. Only findings on that paragraph change. The report keeps the
+original evidence alongside both counterarguments.
 The cross-check cannot certify an unresolved claim.
 This option can add up to two provider calls, each with its own timeout and retry budget.
 A provider abstention stops the run. See [the judge](evergreen/judge.py).
 
 The document judge and both cross-checks distinguish an input value described in prose
 from an explicit call. They check the stated result for the former and trace the actual
-expression for the latter, including argument types and overload resolution.
+expression for the latter, including argument types and overload resolution. For a worked
+example, the judge checks which promised outcome changes for the caller. It checks explicit
+promises about internal behavior separately, even if the output matches.
 For numeric examples, the judge requests integer division evidence in decimal form.
 It checks reported `idiv(a,b)=q` (truncate toward zero) and `floor_div(a,b)=q` (round down)
 with operands and results of up to 40 digits. An incorrect quotient triggers a correction

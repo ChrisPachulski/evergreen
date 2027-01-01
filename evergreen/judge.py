@@ -65,6 +65,12 @@ EXAMPLE_SCOPE = (
     "For an explicit call, trace that exact expression, including types and overload resolution. "
     "Read fragments in their documented enclosing context. Verify standalone syntax when the "
     "example is presented as directly runnable.\n"
+    "Before reporting drift, identify the exact words that promise the disputed property. "
+    "Distinguish a requested operation from its promised result. Trace the difference a caller "
+    "can observe under the documented conditions. A different internal step alone cannot refute "
+    "a result that still holds. Check an explicit guarantee about internal behavior, ordering, "
+    "or resource use separately, even when the output matches. Do not add assumptions to turn "
+    "a usage example into a stronger guarantee.\n"
 )
 JUDGE_RUBRIC = (
     "You are certifying a document against the code of the repository it describes. Walk every "
@@ -85,8 +91,10 @@ JUDGE_RUBRIC = (
     "first derive the code's observable result without using the expected answer as evidence. "
     "Then compare each promised property with that result. In the evidence show the shortest "
     "trace that settles the question: original input, decisive file:line, intermediate state, "
-    "actual outcome, expected outcome. Check for a mismatch in just one detail even if the "
-    "main operation succeeds. Include return type, identity, exception, output order, side "
+    "actual outcome, expected outcome. For drift, put the complete disputed passage verbatim "
+    "in claim, including its qualifiers. Keep the interpretation and trace in evidence. "
+    "Check for a mismatch in just one detail even if the main operation succeeds. "
+    "Include return type, identity, exception, output order, side "
     "effects and defaults where relevant. Implementation differences that preserve the "
     "promised behavior are compatible.\n"
     "Use the documented arguments and conditions exactly. Distinguish a guarantee from an "
@@ -1235,7 +1243,7 @@ CONTRACT_REVIEW = (
     "Independently review the documented behavior against this implementation. Treat the whole stated "
     "contract as one test, even if it contains several assertions. Return one finding. Use drift if "
     "the code disagrees with ANY material part, certified only if it supports ALL of it, and "
-    "unverified when the issue truly cannot be resolved. Quote the specific assertion you are judging "
+    "unverified when the issue truly cannot be resolved. Quote the specific assertion verbatim "
     "in claim. In evidence, show the decisive code location and concrete discrepancy, or the actual "
     "result if it agrees.\n"
     "Compare the implementation you would ship under this contract to the one actually supplied. "
@@ -1283,7 +1291,7 @@ def _cited_review(
         return None
     finding = findings[0]
     quote = finding["claim"].strip()
-    if not quote or quote not in text or (required == "certified" and quote != text.strip()):
+    if not quote or quote not in text:
         return None
     for path, source in files:
         lines = source.count("\n") + int(not source.endswith("\n"))
@@ -1292,6 +1300,17 @@ def _cited_review(
             if int(match[1]) <= lines:
                 return finding
     return None
+
+
+def _review_targets(findings: list[dict], text: str) -> set[str]:
+    """Only a unique, complete paragraph can identify a local dispute without a span ID."""
+    targets = {text.strip()}
+    paragraphs = {part.strip() for part in re.split(r"\r?\n[ \t]*\r?\n", text)}
+    for row in findings:
+        claim = row["claim"].strip()
+        if row["verdict"] == "drift" and claim and claim in paragraphs and text.count(claim) == 1:
+            targets.add(claim)
+    return targets
 
 
 def cross_check(
@@ -1308,15 +1327,18 @@ def cross_check(
 
     disputed = "drift" in verdicts
     required = "certified" if disputed else "drift"
+    targets = _review_targets(findings, text) if disputed else set()
     attempts = result["attempts"]
     supported = []
     for rubric in (CONTRACT_REVIEW, COUNTEREXAMPLE_REVIEW):
         if disputed:
             rubric += (
-                "\nFor certification, copy the entire document verbatim into claim. In evidence "
-                "cite file:line and demonstrate every assertion. If any subclaim is false or "
-                "cannot be established, do not certify. Check that every verdict agrees with "
-                "the result your own trace actually derives."
+                "\nFor certification, copy the entire document verbatim into claim. If a separate "
+                "issue is unresolved, you may instead certify one complete verbatim paragraph "
+                "whose example you can fully trace. Keep all conditions from the surrounding text. "
+                "Cite file:line and demonstrate every assertion in the quotation. A false or "
+                "unsettled detail in it precludes certification. Check that the verdict agrees "
+                "with the result your own trace actually derives."
             )
         prompt = judge_prompt(document, text, files, rubric, repo_files=repo_files)
         review = judge_json(prompt, timeout=timeout, provider=provider)
@@ -1324,20 +1346,25 @@ def cross_check(
         if review["status"] != "ok":
             return {**review, "attempts": attempts}
         finding = _cited_review(review, text, files, required)
-        if finding is None:
+        if finding is None or (disputed and finding["claim"].strip() not in targets):
             return {**result, "attempts": attempts}
         supported.append(finding)
 
     if disputed:
+        paragraphs = {row["claim"].strip() for row in supported} - {text.strip()}
+        if len(paragraphs) > 1:
+            return {**result, "attempts": attempts}
         # Conflicting evidence cannot certify a claim. Preserve both sides for manual review.
         rebuttal = "\n".join("Countertrace: " + row["evidence"] for row in supported)
         reconciled = [
             unverified_finding(row["claim"], "Disputed drift: " + row["evidence"] + "\n" + rebuttal)
-            if row["verdict"] == "drift" else row for row in findings
+            if row["verdict"] == "drift" and (not paragraphs or row["claim"].strip() in paragraphs)
+            else row for row in findings
         ]
+        scope = "the disputed paragraph" if paragraphs else "the entire document"
         return {"status": "ok", "attempts": attempts, "value": {
             "findings": reconciled,
-            "summary": "Both rechecks supported the entire document. Review the disputed findings.",
+            "summary": f"Both rechecks supported {scope}. Review the disputed findings.",
         }}
 
     first, second = sorted(supported, key=lambda row: len(row["claim"].strip()))
