@@ -200,15 +200,17 @@ class JudgePromptTest(unittest.TestCase):
             self.assertIn(token, prompt)
         self.assertIn("BEGIN FILE a.py", prompt)
 
-    def test_cross_check_rejects_unsupported_drift_and_counts_provider_failures(self):
+    def test_cross_check_rejects_unsupported_drift_and_counts_provider_failures(
+        self: unittest.TestCase,
+    ) -> None:
         document = "The first example returns 7. The second example returns 3."
         source = [("helper.c", "return 8;\n")]
 
-        def reply(claim, evidence, verdict="drift"):
+        def reply(claim: str, evidence: str, verdict: str = "drift") -> dict:
             finding = dict(claim=claim, evidence=evidence, verdict=verdict)
             return dict(status="ok", value=dict(findings=[finding], summary="review"), attempts=1)
 
-        def review(answer, *replies):
+        def review(answer: dict, *replies: dict) -> dict:
             with mock.patch("evergreen.judge.judge_json", side_effect=list(replies)) as call:
                 result = cross_check(
                     answer, "README.md", document, source, (["helper.c"], True), 30, "codex",

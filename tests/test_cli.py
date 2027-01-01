@@ -796,11 +796,13 @@ class JudgeCLITests(CLIHarness):
             "--repo", str(self.repo), "--inventory", "~evergreen_missing_user_7f8f1/a.json"
         )
 
-    def test_cross_check_preserves_open_claims_and_requires_two_cited_refutations(self):
+    def test_cross_check_preserves_open_claims_and_requires_two_cited_refutations(
+        self: unittest.TestCase,
+    ) -> None:
         document = self.write_document("Calling grow(2) returns 5. Some other claim.")
         (self.repo / "grow.py").write_text("def grow(n):\n    return n + 1\n")
 
-        def answer(verdict, claim, evidence):
+        def answer(verdict: str, claim: str, evidence: str) -> str:
             finding = dict(verdict=verdict, claim=claim, evidence=evidence)
             return codex_events({"findings": [finding], "summary": verdict})
 
