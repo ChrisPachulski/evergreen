@@ -39,9 +39,10 @@ evergreen [strict]: you renamed --workers to --concurrency.
   [high] in_docs_not_code contract  README.md:42 — documents --workers; gone from cli.py:30 → fix
   [med]  in_docs_not_code contract  docs/cli.md:8 — same dead flag → fix
   left alone: docs/adr/0003.md mentions --workers — an ADR, frozen in time.
+  not checked — outside this repo: README.md:57 — "GitHub allows 2 GiB per release file" → GitHub's docs
 ```
 
-It cites the line or it says nothing. And it leaves the docs that are *meant* to describe the past — ADRs, specs, dated snapshots — alone. They lead the code; they don't lie about it.
+It cites the line or it says nothing. A claim about someone else's system can't be settled by your code, so it goes on a *not checked* list with what would settle it. And it leaves the docs that are *meant* to describe the past — ADRs, specs, dated snapshots — alone. They lead the code; they don't lie about it.
 
 Your agent already has an *update the docs if applicable* step. [That's an intention, not a procedure](#i-already-tell-my-agent-to-update-the-docs).
 
@@ -261,7 +262,7 @@ warnings. Deterministic confidence means the provider proved its mechanical fact
 a documentation claim false. `cli/evergreen till [--repo PATH] [--json] [PATH...]` is its read-only
 sibling: a deterministic, ranked inventory of the tracked public declaration surface that seed
 consumes, failing closed with a `truncated` warning whenever the inventory it builds could be
-incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python, `Rscript`, or shell
+incomplete. Tracked files in languages it cannot parse, extensionless scripts without a Python, Ruby, Elixir, `Rscript`, or shell
 shebang (a Python-shebang script such as `cli/evergreen` joins the parsed inventory), and untracked
 source stay outside that inventory and are counted in `outside inventory` warnings that name the
 first five, instead of vanishing silently; files dropped by the tests/vendor rule are counted in
@@ -273,6 +274,14 @@ schema, but provider-supplied findings and verdicts are rejected at the boundary
 [semantic false-positive example](examples/provider-boundary.md).
 
 ### What `impact` scans, and how it ranks
+
+`impact` and `till` share lightweight declaration scanners. C and C++ cover ordinary functions,
+macros, named types and public members. C# covers explicitly public types and members and
+implicit public interface members. Fortran covers modules, functions and subroutines with
+simple module access lists. Elixir covers modules, protocols, public functions, macros and
+delegates. Ruby covers classes, modules and methods with basic visibility tracking.
+These are heuristics. Macro expansion, complex templates, Fortran continuations, generated
+methods and dynamic visibility can leave gaps. A successful scan covers the recognized forms.
 
 Without configuration, the command searches bounded, Git-tracked living docs for exact changed
 paths and declaration-shaped contract symbols. A path mention counts only at a token boundary (the
@@ -309,6 +318,42 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 
 ### The second-provider judge
 
+For behavior that depends on helpers, pass the implementation with `--source` and add
+`--follow-calls` to the document judge. This opts into sending up to eight additional
+tracked files that declare functions called in the explicit sources or in the document.
+Calls in the document take priority and can bring in a class constructor used by an example
+or a public header declaring a C function. C++ calls can match
+template definitions across source and header suffixes, including inline implementation files.
+Other languages use matching suffixes. The search follows one level. Ties on document
+matches favor explicit C++ template calls, then the total number of matching names. It examines
+up to 1,000 eligible paths and 8 MiB of source text. The usual file, byte, and sensitive-path
+limits still apply. A name match supplies context and can be ambiguous.
+
+For a second look at a document with drift or unverified claims, add `--cross-check`
+to `judge --doc`. With packed sources and no packing warnings or withheld files, the same
+provider reviews the contract in isolated sessions. If two reviews contradict overlapping
+quotations (one must contain the other) and cite existing source lines, the judge can add
+a drift finding to an unresolved document. If the first pass flagged drift, two cited reviews
+that independently support and quote the entire document move all disputed findings to
+unverified. A review can also support a single paragraph when a separate question stays open.
+The paragraph must appear exactly once, match the original drift claim verbatim, and have
+support from both reviews. Only findings on that paragraph change. The report keeps the
+original evidence alongside both counterarguments.
+The cross-check cannot certify an unresolved claim.
+This option can add up to two provider calls, each with its own timeout and retry budget.
+A provider abstention stops the run. See [the judge](evergreen/judge.py).
+
+The document judge and both cross-checks distinguish an input value described in prose
+from an explicit call. They check the stated result for the former and trace the actual
+expression for the latter, including argument types and overload resolution. For a worked
+example, the judge checks which promised outcome changes for the caller. It checks explicit
+promises about internal behavior separately, even if the output matches.
+For numeric examples, the judge requests integer division evidence in decimal form.
+It checks reported `idiv(a,b)=q` (truncate toward zero) and `floor_div(a,b)=q` (round down)
+with operands and results of up to 40 digits. An incorrect quotient triggers a correction
+within the existing retry budget. Exhausting the budget yields an abstention. This checks
+the arithmetic the reviewer supplies. Operand selection and coverage still depend on the reviewer.
+
 A verdict is never its author's alone, and a deterministic one is judgment frozen into code, so the
 judge double-checks every command that judges. winnow, seed, and flourish end with it over prose: for
 every doc in scope, `cli/evergreen judge --repo . --doc <doc> --json` hands the doc plus
@@ -326,7 +371,8 @@ connection: the judge runs the user's own `claude` or `codex` CLI, and the hosts
 (`api.anthropic.com` and `platform.claude.com` for Claude Code, `chatgpt.com` for Codex signed in
 with ChatGPT, `api.openai.com` for Codex with an OpenAI API key). A CLI signed in through Bedrock, Vertex, a gateway,
 or another provider reaches that provider's host instead. Outside the judge, `/evergreen:cultivate` runs the user's
-`gh repo view`, which reads the repository's live visibility from `api.github.com`. Two more modes cover the rest of the
+`gh repo view`, which reads the repository's live visibility from `api.github.com`, and `/evergreen:flourish` on a
+root README runs `gh` to read the About fields and the latest deployment's status from the same host. Two more modes cover the rest of the
 family: `--inventory <till.json>` reads the source files an inventory names and rules on every row
 (declared there, that kind, reachable from outside the file) and lists public declarations the
 inventory missed, which seed and the till command run before trusting the surface; and
@@ -494,13 +540,13 @@ Four axes — **truth · craft · hygiene · creation** — one creed: prove it 
 |---------|--------------|
 | `/evergreen:mode [off \| light \| strict]` | Set the intensity for this repo (default `off`); the tracker hook persists it to `.evergreen-mode` and excludes that file from git. No argument reports the current one. |
 | `/evergreen:winnow [base-ref]` | **Truth, deep.** Walk every claim that changed since a ref and *certify it true or surface it* — silence means certified, not just "no lie found." Always strict. Prove-by-test is the default, not a flag: where the code runs and the safety boundary holds, a behavioral claim reading can't settle is settled by execution (write the test the doc implies, run it) — fails while an implementation written from the doc alone passes → drift proven, both fail → the test is suspect, not the doc, passes → certified by test; a refused or inconclusive run falls back to `behavior-asserted — verify manually`. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
-| `/evergreen:flourish <file> [--all] [--manual]` | **Craft.** Rewrite an accurate-but-ugly doc to a gold standard (mined from 28 top READMEs), then prove every claim against the code. Emits a diff — never a silent overwrite. The only sanctioned prose-rewrite. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
+| `/evergreen:flourish <file> [--all] [--manual]` | **Craft.** Rewrite an accurate-but-ugly doc to a gold standard (mined from 28 top READMEs), then prove every claim against the code. Emits a diff — never a silent overwrite. The only sanctioned prose-rewrite. For a root README on GitHub, it also proposes the About description, website, and topics as a `gh repo edit` command you run. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
 | `/evergreen:cultivate [path]` | **Hygiene.** Local-only files leaking into git, gitignore gaps, AI-slop that shouldn't be tracked or public. Proposes untrack/ignore/delete — never auto. A commit-time guard backstops it (the one thing that *blocks*). Its judgment rows go to the second-provider judge before they are proposed. |
 | `/evergreen:seed [path] [--approve N]` | **Creation.** From a symbol-level surface inventory (fail-closed without one), triage everything worth documenting, recommend a batch, and write only what the owner approves — each doc ≤ 60 lines, earning its place with a behavior the signature alone can't show, every sentence code-backed and winnow-certified at birth; what the code can't settle is markered for the author, never invented. Purely additive and approval-gated; `--approve N` pre-authorizes the top N worthy from the invocation. Ends with the mandatory second-provider judge pass; the report carries its verdict counts. |
 | `/evergreen:impact [--repo PATH] [--evidence FILE] PATH...` | **Truth, candidate query.** Find additive documentation candidates before editing changed paths. Read-only; never emits findings or verdicts. |
 | `/evergreen:till [--repo PATH] [PATH...]` | **Creation, surface inventory.** Inventory the undocumented-surface candidates — every public declaration reachable from outside its file. Read-only. The inventory is then judged on a second provider and every disagreement shown. |
 | `cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` | **Truth, candidate query.** Rank documentation related to changed paths and optional provider evidence. Read-only; never emits findings or verdicts. |
-| `cli/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
+| `cli/evergreen till [--repo PATH] [--json] [PATH...]` | **Creation, surface inventory.** Deterministic ranked inventory of every declaration in its parsed surface (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell, C, C++, C#, Fortran, Elixir, Ruby) reachable from outside its file, ranked by references including names on multi-line import continuations — the fail-closed provider behind `/evergreen:seed`. Read-only; scan incompleteness fails closed with a `truncated` warning, and files outside the parsed surface are counted, the first five by name, in `outside inventory` warnings. |
 | `cli/evergreen receipt [--repo PATH] [--benchmark-manifest PATH] [--json]` | **Operational evidence.** Emit deterministic local repository, release-boundary, and optional declared benchmark identity without network access or mutation; absent local dataset files are counted, not refused. |
 
 ## How it's checked
@@ -532,7 +578,7 @@ Not unless you ask. It points; you write — a dead flag or moved path it hands 
 It flags only what it can cite against the code. Git's flags, CSS variables, other repos' paths, your ADRs — not its business. Tell it to drop something once and it offers the `.evergreen-ignore` line that keeps it dropped in every session after. The asymmetry is the product choice: a false flag costs you the ten seconds it takes to read the cited line and say no, while missed drift costs whoever trusts the doc next — which is why every flag must carry evidence you can dismiss at a glance.
 
 **Does it scale?**
-It reads paths, contracts, and prose — not your abstract syntax tree. It greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
+It reads paths, contracts, and prose — not your abstract syntax tree. It greps and reads, so it works in any language with nothing to compile; the `till` inventory behind `seed` uses small per-language declaration grammars (Python, Go, Rust, Swift, Java, JS/TS, R, POSIX shell, C, C++, C#, Fortran, Elixir, Ruby) and counts every file it cannot parse in a warning that names the first five, rather than skipping it.
 
 **What about releases?**
 It treats a shipped marketing version as a living public claim, distinct from the build number, and reconciles the surfaces that repeat that identity. Rules in the operations reference above.

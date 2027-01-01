@@ -68,8 +68,8 @@ If rungs 1–3 are clean, most "stale doc" worry is answered. Spend attention on
   documented claim, leave each as **certified** (read doc + current code, they match — cite it),
   **drift** (a finding — cite the code that makes it wrong), or **unverified, with the reason** (a
   behavioral claim the code can't settle — reported, not passed). Post-winnow silence = every claim
-  certified, not "no lie found". `unverified` (this code, can't settle) ≠ `UNVERIFIABLE` (another
-  system, dropped).
+  certified, not "no lie found". A checkable claim about another system gets no verdict; winnow lists
+  it as `not checked — outside this repo`, with what would settle it, and never drops it.
 
 ## Prove by test (default for executable behavioral claims)
 
@@ -128,8 +128,8 @@ own, once.)
 
 ## Taxonomy
 
-Category: in-code-not-docs, in-docs-not-code, name-mismatch, release-identity-drift, or
-UNVERIFIABLE (another system: drop it, do not guess).
+Category: in-code-not-docs, in-docs-not-code, name-mismatch, or
+release-identity-drift.
 
 Prose and comment rot lenses: contradiction, stale-reference, signature-mismatch, outdated-example,
 resolved-marker, orphaned-comment.
@@ -214,5 +214,6 @@ human keeps the final call.
 ## When not to flag
 
 Exempt docs (specs/ADRs/roadmaps/CHANGELOG history/dated snapshots). Intent/rationale prose (the
-*why*). Claims about external systems (`UNVERIFIABLE`). Anything you cannot cite code for. Old but
+*why*). Claims about external systems (never drift;
+winnow lists them as not checked). Anything you cannot cite code for. Old but
 still-true docs (age is not drift).

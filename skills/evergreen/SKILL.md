@@ -192,8 +192,8 @@ execution, artifact reverification, or detector quality.
   documented claim, leave each as **certified** (read doc + current code, they match — cite it),
   **drift** (a finding — cite the code that makes it wrong), or **`unverified — <why>`** (a
   behavioral claim the code can't settle — reported, not passed). Post-winnow silence = every claim
-  certified, not "no lie found". `unverified` (this code, can't settle) ≠ `UNVERIFIABLE` (another
-  system, dropped).
+  certified, not "no lie found". A checkable claim about another system gets no verdict; winnow lists
+  it as `not checked — outside this repo`, with what would settle it, and never drops it.
 
 ## CI trust contract
 
@@ -273,8 +273,8 @@ own, once.)
 
 ## Taxonomy
 
-Category: `in_code_not_docs` · `in_docs_not_code` · `name_mismatch` · `release_identity_drift` ·
-`UNVERIFIABLE` (another system — drop, don't guess). Prose/comment rot lenses: `contradiction` ·
+Category: `in_code_not_docs` · `in_docs_not_code` · `name_mismatch` · `release_identity_drift`.
+Prose/comment rot lenses: `contradiction` ·
 `stale-reference` · `signature-mismatch` · `outdated-example` · `resolved-marker` · `orphaned-comment`.
 Rung (which ladder rung *proved* it, independent of category): `path · contract · snippet · prose`. Report the rung that actually proved the finding, never the cheapest-sounding one.
 `prose` is the only rung with no mechanical check behind it, so a run heavy
@@ -344,7 +344,8 @@ The reflex is the *truth* axis. Three on-demand commands, same prove-or-drop cre
   invented. Flourish is **content-conserving**: it rearranges and rehomes, it never shrinks the
   truth — demote means move verbatim into `<details>` or a linked file, every cut is named on a
   ledger with its destination, and sole-copy reference material is never deleted
-  (`hard-goals/flourish.md` makes each of those binary).
+  (`hard-goals/flourish.md` makes each of those binary). For a root README on GitHub it also proposes
+  the repository's About description, website, and topics as a `gh repo edit` command; it never runs it.
 - **`/evergreen:cultivate` — hygiene.** Repo tidiness: files nothing references, local-only leaks,
   gitignore gaps, misplaced cross-repo artifacts, and the repo's own exposure (public when something
   in it assumes private — checked against `gh`, never the prose). Reference graph first (on disk, not
@@ -381,5 +382,6 @@ final call.
 ## When NOT to flag
 
 Exempt docs (specs/ADRs/roadmaps/CHANGELOG history/dated snapshots). Intent/rationale prose (the
-*why*). Claims about external systems (`UNVERIFIABLE`). Anything you cannot cite code for. Old but
+*why*). Claims about external systems (never drift;
+winnow lists them as not checked). Anything you cannot cite code for. Old but
 still-true docs (age is not drift).

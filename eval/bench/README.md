@@ -22,6 +22,33 @@ that seed, flourish, winnow, and cultivate ship.
 > pre-fix run as contaminated and unverified until it is rerun with opaque IDs and fail-closed
 > screening. The frozen report and artifacts remain unchanged.
 
+## Comparable examples for the shipped judge
+
+The [examples](examples/) cover C, C++, C#, Fortran, Elixir, Ruby, Go, Java, Python, Rust and
+TypeScript. Each language has four small functions, each paired with a true and a false claim
+about boundary values, negative inputs, parity or scaling. These public synthetic cases exercise
+the integration. They cannot establish real-world accuracy or replace a sealed evaluation.
+
+Run from the project root with Python 3.11+. Substitute any example filename stem for `cpp`.
+
+```sh
+python3 -m eval.bench.language_check cpp
+python3 -m eval.bench.language_check cpp --decisions peer.jsonl
+python3 -m eval.bench.language_check cpp --provider codex
+```
+
+The first command prints label-free JSONL for a peer. Supply one JSON object per line with
+`id` and `verdict` (`certified`, `drift` or `unverified`) for scoring. Only the last command
+uses a provider and consumes model usage. It invokes `cli/evergreen judge` separately for
+each description using Codex or Claude (`--provider claude`). Add `--dataset path/to/cases.jsonl`
+to any command to use a single-language dataset in the same format as the examples.
+Each temporary repository contains just the source and description. Provider abstention stops
+the run. One contradicted assertion makes the description drift. Certification requires at least
+one finding, all findings certified, and no warnings. Other results count as unverified.
+The shared scorer counts unverified as unflagged and
+reports decision coverage separately. Results describe the standalone judge, excluding the
+agent's winnow review. The historical five-language oracle and frozen runs have separate inputs.
+
 ## Results — how it compares
 
 The point of running in the literature's schema is that evergreen's numbers land next to
@@ -68,6 +95,18 @@ those matrices cannot support a detector-quality claim.
 These are the recorded dataset-base-rate matrices, not a detector-quality baseline. The publication
 still proves provenance, coverage, and offline rescoring for this frozen run; label-proxy exposure
 prevents using its precision, recall, or F1 as performance evidence.
+
+## Upstream source context
+
+For a change with regression tests, call `revision_sources(repo, revision, implementations, helpers)`
+in [language_cases.py](language_cases.py) on both revisions with the same ordered paths.
+Supply the full commit ID and name any additional files that implement the behavior, including
+inherited methods, default settings and delegated operations. The reader uses committed
+file contents and rejects missing paths, links, sensitive basenames and over-budget bundles.
+Pass the result to `judge_case(row, provider, sources=bundle)` to use those files in an isolated
+fixture. Without that argument the runner uses the supplied code as a single source.
+Give every detector the same text. Keep expected labels, test
+changes and revision metadata outside the model input.
 
 ## How a verdict happens
 

@@ -15,6 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from . import declarations
 from .impact import (
     DOC_SEARCH_TIMEOUT_SECONDS,
     MAX_DOC_LIST_BYTES,
@@ -40,13 +41,12 @@ GAP_SCAN_TIMEOUT_SECONDS = 10
 # the scan knows its declaration keywords -- and it may also need a branch in
 # `_masked_literals` (or comments read as declarations) and a member pattern for methods.
 GAP_SOURCE_SUFFIXES = frozenset((".py", ".go", ".rs", ".swift", ".sh", ".bash", ".java", ".r",
-                                 ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"))
+                                 ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")) | declarations.SUFFIXES
 # Suffixes that plainly hold source the declaration scan cannot parse. Files wearing one are
 # never inventoried, so their presence is surfaced as a scope note instead of vanishing silently.
 UNPARSED_SOURCE_SUFFIXES = frozenset((
-    ".kt", ".kts", ".scala", ".groovy", ".c", ".h", ".cc", ".cpp", ".hpp",
-    ".cs", ".m", ".mm", ".rb", ".php", ".pl", ".lua", ".zsh", ".ps1",
-    ".ex", ".exs", ".erl", ".hs", ".ml", ".clj", ".dart", ".jl", ".zig", ".nim",
+    ".kt", ".kts", ".scala", ".groovy", ".m", ".mm", ".php", ".pl", ".lua",
+    ".zsh", ".ps1", ".erl", ".hs", ".ml", ".clj", ".dart", ".jl", ".zig", ".nim",
 ))
 EXEMPT_SOURCE_PARTS = {"tests", "test", "testdata", "vendor", "vendored",
                        "node_modules", "third_party"}
@@ -128,8 +128,8 @@ def _import_segments(masked):
 def _script_suffix(path):
     """First-line sniff of an extensionless file: which inventory bucket is this script?
 
-    Returns ".py" for a Python shebang and ".sh" for a shell one (the file joins the scanned
-    inventory -- a CLI entry point is public surface), "" for any other shebang or a symlinked
+    Returns the scan suffix for a supported interpreter (a CLI entry point is public
+    surface), "" for any other shebang or a symlinked
     script (surfaced as outside inventory), and None for plain data. The single O_NOFOLLOW /
     O_NONBLOCK open with a post-open fstat is the whole check: no stat-then-open window for
     a swapped symlink or FIFO to exploit, matching `_bounded_regular_bytes`.
@@ -157,6 +157,10 @@ def _script_suffix(path):
         return ".py"
     if RSCRIPT_SHEBANG_RE.search(first):
         return ".r"
+    if re.search(rb"(?:/|\s)ruby(?:\d[\d.]*)?(?:\s|$)", first):
+        return ".rb"
+    if re.search(rb"(?:/|\s)elixir(?:\s|$)", first):
+        return ".exs"
     return ".sh" if SHELL_SHEBANG_RE.search(first) else ""
 
 

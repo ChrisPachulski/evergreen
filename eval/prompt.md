@@ -12,7 +12,7 @@ fallback, `behavior-asserted — verify manually`.
 Enumerate the claim set first: count every documented claim in scope with one countable command
 (a grep over the claim-bearing lines of the docs in scope), state `N` and that command, then give
 each of the N claims its own verdict. Certified rows cite the code `path:line` that makes the claim
-true; drift rows cite the code that makes it wrong; unverified rows say why the code cannot settle
+true (a claim that points to another doc here cites that doc); drift rows cite the code that makes it wrong; unverified rows say why the code cannot settle
 it. The three counts must sum to N.
 
 When the pass is complete, end your reply with a fenced block tagged `jsonl` containing one JSON
@@ -26,6 +26,8 @@ object per line and nothing else:
   `{"type": "verdict", "status": "unverified", "file": "<doc path>", "line": <line>, "claim": "<the doc phrase>", "why": "<what the code cannot settle>"}`
 - For each doc you left alone as exempt:
   `{"type": "left_alone", "file": "<doc path>", "reason": "<why>"}`
+- For each checkable claim about another system, which is not one of the N:
+  `{"type": "outside", "file": "<doc path>", "line": <line>, "claim": "<the doc phrase>", "settles": "<what would settle it>"}`
 - Once, the second-provider judge: for every doc you gave a verdict to, run the judge entry point
   with `--repo . --doc <doc> --json` and sum the results into one row:
   `{"type": "judge", "status": "ok", "provider": "codex", "docs": <docs judged>, "certified": <sum>, "drift": <sum>, "unverified": <sum>}`

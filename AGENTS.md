@@ -21,7 +21,7 @@ Per repo `off | light | strict`, default off. Rung: `path · contract · snippet
 - Propose a diff only for what is 1:1 derivable from code; flag, never rewrite, what has no deterministic anchor.
 
 ## Output
-`[high|med|low] category rung  file:line — what's wrong (cite the code) → fix | flag`; categories `in_code_not_docs · in_docs_not_code · name_mismatch · release_identity_drift · UNVERIFIABLE` (drop the last), plus `unverified` in a deep pass.
+`[high|med|low] category rung  file:line — what's wrong (cite the code) → fix | flag`; categories `in_code_not_docs · in_docs_not_code · name_mismatch · release_identity_drift`, plus `unverified` in a deep pass. A deep pass also lists each checkable claim about another system as `not checked — outside this repo`, never dropped.
 
 ## Working in this repository
 `bash tests/all.sh` is the definition of green; run it before calling a change done. claude.ai/directory tracks the `directory` branch, a Markdown-only edition with no network calls: `directory/README.md`, `directory/PRIVACY.md`, and the skill and three commands rewritten under `directory/overlay/` (the edition leaves out DIGEST.md and the seed hard goal), because the directory takes hooks, programs, images, and command text only from Verified organizations. When the skill or a command changes, refresh its overlay, pass `bash ci/directory-wordcheck.sh`, then rebuild with `bash ci/directory-branch.sh` and push the branch. `tests/hooks.sh` checks that README.md, DESIGN.md, SKILL.md, and DIGEST.md carry the receipt policy sentence for sentence and that this file routes to DIGEST.md. README.md always keeps the full policy text.

@@ -99,6 +99,14 @@ def parser():
              "exact path only, subject to containment, withholding, and byte bounds)",
     )
     judge.add_argument(
+        "--cross-check", action="store_true",
+        help="allow up to two extra judge calls to challenge drift or unresolved doc claims",
+    )
+    judge.add_argument(
+        "--follow-calls", action="store_true",
+        help="include tracked declarations for calls in the document and explicit --source files",
+    )
+    judge.add_argument(
         "--allow-sensitive-path", action="append", default=[], metavar="PATH",
         help="repository-relative path to send even though it looks sensitive or is git-ignored "
              "(repeatable; exact path only, and the containment and byte bounds still apply)",
@@ -128,7 +136,7 @@ def run_judge(args):
         from evergreen.judge import (
             CULTIVATE_RUBRIC, INVENTORY_RUBRIC, JUDGE_RUBRIC, MAX_JUDGE_BYTES,
             MAX_JUDGE_INVENTORY_BYTES, collect_referenced_files, collect_repo_file_index,
-            inventory_batches, inventory_row_text, inventory_text, judge_json, judge_prompt,
+            cross_check, inventory_batches, inventory_row_text, inventory_text, judge_json, judge_prompt,
             judge_report, judged_document, load_inventory, normalized_relative_path, read_bounded,
             reconcile_inventory, unverified_finding,
         )
@@ -150,6 +158,12 @@ def run_judge(args):
         return 2
     if args.inventory is not None and args.source:
         print("evergreen: --source applies to --doc, not --inventory", file=sys.stderr)
+        return 2
+    if args.cross_check and (args.inventory is not None or args.rubric != "doc"):
+        print("evergreen: --cross-check requires --doc and the doc rubric", file=sys.stderr)
+        return 2
+    if args.follow_calls and (not args.source or args.rubric != "doc"):
+        print("evergreen: --follow-calls requires --source and the doc rubric", file=sys.stderr)
         return 2
     # An explicit --doc/--inventory is the operator's own choice of input and carries no
     # filename policy; --allow-sensitive-path and --source name exact repository-relative paths.
@@ -219,7 +233,7 @@ def run_judge(args):
             return 2
         files, warnings, withheld = collect_referenced_files(
             resolved_repo, text, allowed,
-            exclude_path=exclude_path, extra_sources=extra_sources,
+            exclude_path=exclude_path, extra_sources=extra_sources, follow_calls=args.follow_calls,
         )
         extra = [
             unverified_finding(
@@ -261,6 +275,11 @@ def run_judge(args):
         }
         try:
             result = judge_json(prompt, timeout=args.timeout, provider=args.provider)
+            if args.cross_check and not warnings and not extra and files:
+                result = cross_check(
+                    result, subject.name, text, files, (index_paths, index_complete),
+                    args.timeout, args.provider,
+                )
         finally:
             for signum, handler in previous.items():
                 signal.signal(signum, handler)

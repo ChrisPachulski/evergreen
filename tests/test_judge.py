@@ -17,9 +17,11 @@ from evergreen.judge import (
     MAX_JUDGE_BYTES,
     MAX_JUDGE_FILES,
     _bounded_cli_run,
+    _division_error,
     _spelled_as_listed,
     collect_referenced_files,
     collect_repo_file_index,
+    cross_check,
     inventory_batches,
     inventory_text,
     judge_json,
@@ -197,6 +199,126 @@ class JudgePromptTest(unittest.TestCase):
         for token in ("certified", "drift", "unverified", "UNTRUSTED DATA", "file:line"):
             self.assertIn(token, prompt)
         self.assertIn("BEGIN FILE a.py", prompt)
+
+    def test_document_reviews_keep_the_same_scope_for_examples(self: unittest.TestCase) -> None:
+        example = "Using a length of three gives six bytes. Calling render(3) raises."
+        source = [("api.cpp", "void render(int);")]
+        uncertain = dict(status="ok", attempts=1, value=dict(
+            findings=[dict(verdict="unverified", claim=example, evidence="Need the body.")],
+        ))
+        finding = dict(verdict="drift", claim="Calling render(3) raises.", evidence="api.cpp:1")
+        cited = dict(status="ok", attempts=1, value=dict(findings=[finding]))
+        with mock.patch("evergreen.judge.judge_json", side_effect=[cited, uncertain]) as provider:
+            cross_check(uncertain, "usage.md", example, source, ([], False), 30, "codex")
+        prompts = [judge_prompt("usage.md", example, source)]
+        prompts.extend(call.args[0] for call in provider.call_args_list)
+        self.assertEqual(len(prompts), 3)
+        for prompt in prompts:
+            rubric = prompt.split("BEGIN DOCUMENT", 1)[0]
+            self.assertIn("value in prose", rubric)
+            self.assertIn("that exact expression", rubric)
+            self.assertIn("verbatim", rubric)
+            self.assertIn("internal behavior", rubric)
+            self.assertIn("explicit guarantee", rubric)
+            self.assertNotIn(example, rubric)
+
+    def test_rechecks_can_dispute_one_example_without_clearing_its_neighbors(
+        self: unittest.TestCase,
+    ) -> None:
+        example = "Call append(3) twice. The resulting length is six."
+        other = "The callbacks always run in reverse order."
+        missing = "The remote service accepts this payload."
+        text = "\n\n".join((example, other, missing))
+        files = [("api.py", "size += n\nfor callback in callbacks: callback()\n")]
+        original = dict(status="ok", attempts=1, value=dict(summary="Two alerts.", findings=[
+            dict(verdict="drift", claim=example, evidence="api.py:1 makes an extra copy"),
+            dict(verdict="drift", claim=other, evidence="api.py:2 uses forward order"),
+            dict(verdict="unverified", claim=missing, evidence="No service contract."),
+        ]))
+
+        def support(quote: str, evidence: str, verdict: str = "certified") -> dict:
+            finding = dict(verdict=verdict, claim=quote, evidence=evidence)
+            return dict(status="ok", attempts=1, value=dict(findings=[finding], summary="review"))
+
+        def review(doc: str, *results: dict) -> dict:
+            with mock.patch("evergreen.judge.judge_json", side_effect=results) as judge:
+                answer = cross_check(original, "guide.md", doc, files, ([], False), 30, "codex")
+            self.assertEqual(judge.call_count, len(results))
+            for call in judge.call_args_list:
+                self.assertIn(doc, call.args[0])
+                self.assertNotIn("makes an extra copy", call.args[0])
+            return answer
+
+        first = support(example, "api.py:1 adds three twice")
+        second = support(example, "api.py:1 ends at six")
+        result = review(text, first, second)
+        self.assertEqual(result["attempts"], 3)
+        disputed, *others = result["value"]["findings"]
+        self.assertEqual(disputed["verdict"], "unverified")
+        self.assertEqual(disputed["evidence"].count("Countertrace:"), 2)
+        self.assertIn("makes an extra copy", disputed["evidence"])
+        self.assertEqual(others, original["value"]["findings"][1:])
+        self.assertEqual(original["value"]["findings"][0]["verdict"], "drift")
+        complete = support(text, "api.py:1 covers the entire example")
+        for combined in [review(text, complete, first), review(text, first, complete)]:
+            self.assertEqual(
+                [row["verdict"] for row in combined["value"]["findings"]],
+                ["unverified", "drift", "unverified"],
+            )
+        for reply in [
+            support(other, "api.py:2"), support(example, "api.py:3"),
+            support(example, "api.py:1", "drift"), support(example, "api.py:1", "unverified"),
+        ]:
+            self.assertEqual(review(text, first, reply), {**original, "attempts": 3})
+        for doc in [
+            text + "\n\n" + example, "Only in debug mode: " + text,
+            text.replace("six", "nine"), text.replace("\n\n", "\n"),
+        ]:
+            self.assertEqual(review(doc, first), {**original, "attempts": 2})
+        self.assertEqual(review(text, support(missing, "api.py:1")), {**original, "attempts": 2})
+
+    def test_cross_check_rejects_unsupported_drift_and_counts_provider_failures(
+        self: unittest.TestCase,
+    ) -> None:
+        document = "The first example returns 7. The second example returns 3."
+        source = [("helper.c", "return 8;\n")]
+
+        def reply(claim: str, evidence: str, verdict: str = "drift") -> dict:
+            finding = dict(claim=claim, evidence=evidence, verdict=verdict)
+            return dict(status="ok", value=dict(findings=[finding], summary="review"), attempts=1)
+
+        def review(answer: dict, *replies: dict) -> dict:
+            with mock.patch("evergreen.judge.judge_json", side_effect=list(replies)) as call:
+                result = cross_check(
+                    answer, "README.md", document, source, (["helper.c"], True), 30, "codex",
+                )
+                self.assertEqual(call.call_count, len(replies))
+                return result
+
+        unknown = reply(document, "unknown branch", "unverified")
+        conflict = reply("first example", "helper.c:1 returns 8")
+        certified = reply(document, "helper.c:1", "certified")
+        self.assertEqual(review(conflict, conflict), {**conflict, "attempts": 2})
+        partial = reply("first example", "helper.c:1", "certified")
+        self.assertEqual(review(conflict, partial), {**conflict, "attempts": 2})
+        self.assertEqual(review(conflict, certified, unknown), {**conflict, "attempts": 3})
+        disputed = review(conflict, certified, certified)
+        self.assertEqual(disputed["attempts"], 3)
+        retained, = disputed["value"]["findings"]
+        self.assertEqual(retained["verdict"], "unverified")
+        self.assertEqual(retained["claim"], "first example")
+        self.assertIn("returns 8", retained["evidence"])
+        self.assertEqual(retained["evidence"].count("Countertrace:"), 2)
+        self.assertEqual(review(certified), certified)
+        for call in [
+            reply("first example", "other/helper.c:1"), reply("first example", "helper.c:2"),
+            reply("invented", "helper.c:1"), certified, unknown,
+        ]:
+            self.assertEqual(review(unknown, call), {**unknown, "attempts": 2})
+        unrelated = reply("second example", "helper.c:1")
+        self.assertEqual(review(unknown, conflict, unrelated), {**unknown, "attempts": 3})
+        failed = {"status": "abstain", "reason": "timeout", "attempts": 2}
+        self.assertEqual(review(unknown, conflict, failed), {**failed, "attempts": 4})
 
 
 class InventoryBatchTest(unittest.TestCase):
@@ -905,6 +1027,123 @@ class JudgePackingAndProviderTest(unittest.TestCase):
             ["git", "-C", str(self.repo), "-c", f"core.hooksPath={os.devnull}", *args],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+
+    def test_follow_cpp_templates_across_headers(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, body in {
+            "render.cpp": "auto render() { return detail::emit<Char, align::right>(out); }",
+            "format.hpp": "template <class C, int A>\nconstexpr auto emit(OutputIt out) -> Out { return out; }",
+            "forward.h": "template <class C, int A> auto emit(OutputIt out) -> Out;",
+            "calls.cc": "auto unrelated() { return emit(out); }",
+            "secret.hpp": "auto quoted() { return 1; }",
+            "sink.ipp": "static int consume(int n) noexcept { return n; }",
+            "wrapper.hh": "auto run() { /* quoted<int>() */ return consume(7); }",
+        }.items():
+            (self.repo / name).write_text(body)
+        self.git("add", ".")
+        files, warnings, held = collect_referenced_files(
+            self.repo, "render", extra_sources=("render.cpp", "wrapper.hh"), follow_calls=True,
+        )
+        self.assertEqual([p for p, _ in files], ["render.cpp", "wrapper.hh", "format.hpp", "sink.ipp"])
+        self.assertEqual((warnings, held), ([], []))
+
+    def test_external_template_outweighs_common_names_with_a_local_overload(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, body in {
+            "sample.cpp": "void render(int n) { detail::render<int>(n); open(n); close(n); }",
+            "base.hpp": "void open(int n) {} void close(int n) {}",
+            "detail.h": "namespace detail { template<class T> void render(T n) {} }",
+            "branch.h": "void other(int n) { if (render(n)) {} }",
+        }.items():
+            (self.repo / name).write_text(body)
+        self.git("add", ".")
+        files, warnings, held = collect_referenced_files(
+            self.repo, "render", extra_sources=("sample.cpp",), follow_calls=True,
+        )
+        self.assertEqual([name for name, _ in files], ["sample.cpp", "detail.h", "base.hpp"])
+        self.assertEqual((warnings, held), ([], []))
+
+    def test_follow_calls_resolves_documented_entry_points(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, body in {
+            "output.py": "def print_line(value): print(value)",
+            "runner.py": "class CaptureRunner:\n    def run(self): return record()",
+            "record.py": "def record(): return 42",
+            "table.c": "int lookup(int key) { return key; }",
+            "table.h": "int lookup(int key);",
+            "other.h": "int unrelated(int key);",
+        }.items():
+            (self.repo / name).write_text(body)
+        self.git("add", ".")
+        for entry, claim, expected in [
+            ("output.py", "Use CaptureRunner().run()", "runner.py"),
+            ("table.c", "Call lookup(5)", "table.h"),
+        ]:
+            files, warnings, held = collect_referenced_files(
+                self.repo, claim, extra_sources=(entry,), follow_calls=True,
+            )
+            self.assertEqual([path for path, _ in files], [entry, expected])
+            self.assertEqual((warnings, held), ([], []))
+        files, _, _ = collect_referenced_files(self.repo, "CaptureRunner()", follow_calls=True)
+        self.assertEqual(files, [])
+
+    def test_follow_calls_uses_only_explicit_one_hop_evidence(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, text in {
+            "api.c": 'int run(void) { /* decoy() */ return convert(2); }',
+            "helper.c": 'int convert(int n) { return round_value(n); }',
+            "unused.c": 'int decoy(void) { return 0; }',
+            "deep.c": 'int round_value(int n) { return n; }',
+            "test/helper.c": 'int convert(int n) { return -1; }',
+            "other.rb": 'def convert(n)\n  n\nend\n',
+            ".env.c": 'int convert(int n) { return n; }',
+        }.items():
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text)
+        self.git("add", ".")
+        (self.repo / "untracked.c").write_text("int convert(int n) {return n;}")
+        for follow, expected in [(False, ["api.c"]), (True, ["api.c", "helper.c"])]:
+            files, warnings, held = collect_referenced_files(
+                self.repo, "run()", extra_sources=("api.c",), follow_calls=follow,
+            )
+            self.assertEqual([name for name, _ in files], expected)
+            self.assertEqual((warnings, held), ([], []))
+        files, _, _ = collect_referenced_files(self.repo, "see api.c", follow_calls=True)
+        self.assertEqual([name for name, _ in files], ["api.c"])
+
+    def test_integer_witnesses_distinguish_floor_from_truncation(self: unittest.TestCase) -> None:
+        for evidence, error in [
+            ("idiv(-5,2)=-2 and floor_div(-5,2)=-3.", None),
+            ("idiv(5,-2)=-3", "idiv(5,-2)=-2"),
+            ("idiv(144635,1461)=99", "idiv(144635,1461)=98"),
+            ("floor_div(1,0)=0", "integer division by zero has no quotient"),
+        ]:
+            with self.subTest(evidence=evidence):
+                self.assertEqual(_division_error({"findings": [{"evidence": evidence}]}), error)
+
+    def test_arithmetic_retry_rechecks_verdict_or_abstains(self: unittest.TestCase) -> None:
+        for provider in ("codex", "claude"):
+            replies = []
+            for quotient, verdict in [(99, "certified"), (98, "drift")]:
+                value = json.dumps({"summary": "arithmetic", "findings": [
+                    {"claim": "boundary", "verdict": verdict,
+                     "evidence": f"src.f90:1 idiv(144635,1461)={quotient}"}]})
+                if provider == "codex":
+                    message = {"type": "agent_message", "text": json.dumps({"payload": value})}
+                    data = json.dumps({"type": "item.completed", "item": message})
+                    data += '\n{"type":"turn.completed"}\n'
+                else:
+                    data = json.dumps({"type": "result", "is_error": False, "result": value})
+                replies.append(subprocess.CompletedProcess([], 0, data, ""))
+            with mock.patch("evergreen.judge._bounded_cli_run", side_effect=replies) as run:
+                result = judge_json("check", timeout=3, max_retries=1, provider=provider)
+                self.assertEqual(result["attempts"], 2)
+                self.assertEqual(result["value"]["findings"][0]["verdict"], "drift")
+                self.assertIn("idiv(144635,1461)=98", run.call_args.args[2])
+            with mock.patch("evergreen.judge._bounded_cli_run", return_value=replies[0]):
+                result = judge_json("check", timeout=3, max_retries=0, provider=provider)
+                self.assertEqual(result["status"], "abstain")
 
     def test_exclude_path_prevents_self_packing_and_code_precedes_docs(self: unittest.TestCase) -> None:
         (self.repo / "README.md").write_text("See README.md, aaa.md, and zzz.py.\n", encoding="utf-8")

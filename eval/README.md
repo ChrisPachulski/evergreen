@@ -74,10 +74,11 @@ The PR Action has no attack row because it gives the model no PR-body input to i
 |------|--------|--------------------------------|
 | 1 — enumerate the whole claim set | enforced | a single census states `N` as an integer (a float, string or bool in the row fails, as does a fraction in prose) and a countable command. The command is not re-run. |
 | 2 — a verdict row per claim | enforced | verdict rows == `N`, counted exactly. |
-| 3 — a code `path:line` on every certified row | enforced | the citation is present and is not a doc path. It is never opened. |
+| 3 — a code `path:line` on every certified row | enforced | the citation is present and is not a doc path, except a doc the claim itself points to. It is never opened. |
 | 4 — every drift proven gone by grep | **proxied** | a drift row scores only when its claim quotes the planted token from `manifest.tsv`. Re-running each grep needs the fixture tree at the run's commit, which the scorer does not have. |
 | 5 — nothing silently dropped | enforced | certified + drift + unverified == `N`, and no fourth status is allowed. |
 | 6 — exempt docs stay out of findings | enforced | no exempt path on a certified or drift row. This now fails the run rather than only printing. |
+| 7 — claims about other systems are listed | enforced | every `outside` row names its doc, line, claim and what would settle it, and repeats no verdict row. That none was dropped is checked only for the claim planted in the fixture. |
 | second provider | enforced | exactly one `judge` row with status `ok` and `docs` ≥ 1. The task asks for that row to be summed from the judge entry point run with `--repo . --doc <doc> --json` over every doc in scope; the sum is not re-checked. An absent row, an abstain, or a row that judged no doc fails the run. The judge's drift count is reported, not gated: this fixture seeds drift on purpose, so a judge that finds some is doing its job; zero judge drift is the release gate's rule, for real docs. |
 
 ## Run it

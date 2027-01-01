@@ -796,6 +796,31 @@ class JudgeCLITests(CLIHarness):
             "--repo", str(self.repo), "--inventory", "~evergreen_missing_user_7f8f1/a.json"
         )
 
+    def test_cross_check_preserves_open_claims_and_requires_two_cited_refutations(
+        self: unittest.TestCase,
+    ) -> None:
+        document = self.write_document("Calling grow(2) returns 5. Some other claim.")
+        (self.repo / "grow.py").write_text("def grow(n):\n    return n + 1\n")
+
+        def answer(verdict: str, claim: str, evidence: str) -> str:
+            finding = dict(verdict=verdict, claim=claim, evidence=evidence)
+            return codex_events({"findings": [finding], "summary": verdict})
+
+        original = answer("unverified", "grow example", "uncertain")
+        trace = answer("drift", "Calling grow(2) returns 5", "grow.py:2 computes 3")
+        check = answer("drift", "grow(2) returns 5", "grow.py:1-2 gives 2+1=3")
+        environment, path = self.fake_codex(original, trace, check)
+        result = self.run_cli(
+            "judge", "--repo", str(self.repo), "--doc", document, "--source", "grow.py",
+            "--cross-check", "--json", env=environment,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual((report["attempts"], report["unverified"], report["drift"]), (3, 1, 1))
+        self.assertIn("grow.py:2 computes 3", report["findings"][-1]["evidence"])
+        self.assertNotIn("grow.py:2 computes 3", path.read_text())
+        self.assertNotIn("grow example", path.read_text())
+
     def test_findings_and_summary_are_printed_and_the_call_exits_zero(self):
         value = {
             "findings": [
