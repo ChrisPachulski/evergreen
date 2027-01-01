@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with: { fetch-depth: 0 }
-      - uses: ChrisPachulski/evergreen@3ad767961b6c92fee8a88da404a2c79b07717fd8 # immutable 0.10.0 Action runtime (evergreen--v0.10.0)
+      - uses: ChrisPachulski/evergreen@0d57965f2d1571060b897d5dd9ca7fc7319bae23 # immutable 0.11.0 Action runtime (evergreen--v0.11.0)
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           fail_on_inconclusive: true
