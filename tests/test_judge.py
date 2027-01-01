@@ -926,6 +926,22 @@ class JudgePackingAndProviderTest(unittest.TestCase):
         self.assertEqual([p for p, _ in files], ["render.cpp", "wrapper.hh", "format.hpp", "sink.ipp"])
         self.assertEqual((warnings, held), ([], []))
 
+    def test_external_template_outweighs_common_names_with_a_local_overload(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, body in {
+            "sample.cpp": "void render(int n) { detail::render<int>(n); open(n); close(n); }",
+            "base.hpp": "void open(int n) {} void close(int n) {}",
+            "detail.h": "namespace detail { template<class T> void render(T n) {} }",
+            "branch.h": "void other(int n) { if (render(n)) {} }",
+        }.items():
+            (self.repo / name).write_text(body)
+        self.git("add", ".")
+        files, warnings, held = collect_referenced_files(
+            self.repo, "render", extra_sources=("sample.cpp",), follow_calls=True,
+        )
+        self.assertEqual([name for name, _ in files], ["sample.cpp", "detail.h", "base.hpp"])
+        self.assertEqual((warnings, held), ([], []))
+
     def test_follow_calls_uses_only_explicit_one_hop_evidence(self: unittest.TestCase) -> None:
         self.git("init", "-q")
         for name, text in {

@@ -459,10 +459,11 @@ CPP_EXTENSIONS = frozenset({".cpp", ".cxx", ".cc", ".c++", ".hpp", ".hxx", ".hh"
                             ".h", ".ipp", ".tpp", ".inl"})
 CPP_CALL = re.compile(
     rb"\b([A-Za-z_][A-Za-z_0-9]{2,95})\s*"
-    rb"(?:<(?:[^<>;{}()\n]|<[^<>;{}()\n]*>){1,512}>)?\s*\("
+    rb"(?P<arguments><(?:[^<>;{}()\n]|<[^<>;{}()\n]*>){1,512}>)?\s*\("
 )
 CPP_BODY = re.compile(
-    rb"\([^;{}]{0,2048}\)\s*(?:const\s*)?(?:noexcept\s*)?(?:->[^;{}]{1,512})?\{"
+    rb"\((?:[^;{}()]|\([^;{}()]*\)){0,2048}\)\s*(?:const\s*)?"
+    rb"(?:noexcept\s*)?(?:->[^;{}]{1,512})?\{"
 )
 MAX_HELPER_SCAN_BYTES = 8 * 1024 * 1024
 MAX_HELPER_SCAN_FILES = 1000
@@ -485,16 +486,25 @@ def _called_sources(
 ) -> list[str]:
     """Rank tracked files defining calls from explicit sources, without following further calls."""
     calls: dict[str, set[str]] = {}
+    templates: set[str] = set()
     for name, text in sources:
         suffix = PurePosixPath(name).suffix.lower()
         cpp = suffix in CPP_EXTENSIONS
         masked = _masked_literals(text.encode(), ".cpp" if cpp else suffix)
-        names = {token.decode("ascii") for token in (CPP_CALL if cpp else CALL_SITE).findall(masked)}
         if cpp:
-            names.difference_update(_cpp_definitions(masked, names))
+            # A local wrapper can call a different overload of the same name.
+            names = set()
+            for match in CPP_CALL.finditer(masked):
+                symbol = match[1].decode("ascii")
+                if CPP_BODY.match(masked, match.end() - 1):
+                    continue
+                names.add(symbol)
+                if match["arguments"]:
+                    templates.add(symbol)
             names.difference_update({"if", "switch", "while", "for", "sizeof", "decltype",
                                      "static_cast", "const_cast", "reinterpret_cast", "alignof"})
         else:
+            names = {token.decode("ascii") for token in CALL_SITE.findall(masked)}
             names.difference_update(row[3] for row in _reachable_declarations(masked, suffix))
         if names:
             for target in CPP_EXTENSIONS if cpp else (suffix,):
@@ -531,10 +541,11 @@ def _called_sources(
             masked = _masked_literals(payload, suffix)
             matches = {row[3] for row in _reachable_declarations(masked, suffix)} & calls[suffix]
         if matches:
-            ranked.append((-len(matches), name))
+            specialized = len(matches & templates) if suffix in CPP_EXTENSIONS else 0
+            ranked.append((-specialized, -len(matches), name))
     if len(ranked) > MAX_HELPER_FILES:
         warnings.append("helper source search truncated at the file limit")
-    return [name for _, name in sorted(ranked)[:MAX_HELPER_FILES]]
+    return [name for _, _, name in sorted(ranked)[:MAX_HELPER_FILES]]
 
 
 def collect_referenced_files(

@@ -322,7 +322,8 @@ For behavior that depends on helpers, pass the implementation with `--source` an
 tracked files that declare functions called in the explicit sources. C++ calls can match
 template definitions across source and header suffixes, including inline implementation files.
 Other languages use matching suffixes.
-The search follows one level and ranks files by the number of matching names. It examines
+The search follows one level. It ranks C++ helpers first by matches to calls with explicit
+template arguments, then ranks all helpers by the number of matching names. It examines
 up to 1,000 eligible paths and 8 MiB of source text. The usual file, byte, and sensitive-path
 limits still apply. A name match supplies context and can be ambiguous.
 
