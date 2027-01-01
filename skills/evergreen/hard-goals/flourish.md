@@ -69,7 +69,7 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
 
 9. **Must run the repository's own checks before reporting the rewrite as done.**
    CHECK: the report shows the verification command it ran and that command's verdict line — in
-   this repository, the full test suite and its `GREEN` / `not GREEN` line. Pass = command and
+   this repository, the full test suite and its `GREEN` / `NOT GREEN` line. Pass = command and
    verdict both shown, or the report states that the repository declares no verification entry
    point. A partial run does not count: naming one suite when the repository runs five is a fail.
    Never substitute a search over the output for the verdict line; suites disagree on whether failure

@@ -87,7 +87,7 @@ The "why" is auto-derived from code by default. With the manual option, never in
    replaced with the definitional formula. Voice is not fabrication: every line it adds still faces
    step 4, and a rationale the code can't back is markered.
 
-4. **Verify pass — the truth trial, judged by someone else** — run the freshness ladder (winnow
+4. **Verify pass — the truth trial** — run the freshness ladder (winnow
    depth) on the *rewritten* doc. Every factual claim and auto-written "why" must cite the code
    (rungs 1–4); new badges and feature bullets are claims too. Judgment-call verdicts here go
    through the winnow trial **verbatim** — same claim, verdict space, and prongs as
@@ -191,7 +191,8 @@ sailed through before.
 The craft verdict is fuzzier than the truth one — "survives the attack that it's ugly" is a
 discipline against an over-confident "done", not a precision metric. Don't dress it up as one.
 
-The craft trial stays **in-session**, deliberately, where the truth pass (step 4) does not. Taste
+The craft trial stays **in-session**, deliberately. In the full plugin the truth pass (step 4) also
+goes to a second provider; in this edition it does not. Taste
 is the author's call and has no external arbiter; a factual claim has one, and it is the code.
 In the full plugin a scorer grades conservation, truth, the face, the visitor counts, and the diagram
 mechanically against a frozen fixture. This edition has no scorer: the outside check on this verdict
@@ -203,5 +204,5 @@ cut-with-reason; goals 1–3 in `skills/evergreen/hard-goals/flourish.md` make t
 while the stranger ledger and the caveat list that follow have no goal and stay judgments), the
 stranger ledger (concepts a first-time reader must bring — each either introduced in place or named
 as assumed-with-reason), the **visitor counts** (words-to-quick-start and open-page words, both
-printed from the commands above, with the repeated-caveat list), the repository check command
+printed from the counts above, with the repeated-caveat list), the repository check command
 and its verdict line (hard goal 9), then the diff.

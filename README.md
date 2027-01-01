@@ -28,7 +28,7 @@ The full plugin lives in the plugin's GitHub repository.
 
 ## Privacy
 
-See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. The edition makes no network calls of its own: `/evergreen:cultivate` asks you whether the repository is public instead of querying GitHub.
+See [PRIVACY.md](PRIVACY.md). In short: no code, no server, no telemetry. The three commands make no network calls: `/evergreen:cultivate` asks you whether the repository is public instead of querying GitHub. The release identity rules may have Claude check a published build or registry version.
 
 ## License
 
