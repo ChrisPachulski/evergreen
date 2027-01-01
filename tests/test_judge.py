@@ -21,6 +21,7 @@ from evergreen.judge import (
     _spelled_as_listed,
     collect_referenced_files,
     collect_repo_file_index,
+    cross_check,
     inventory_batches,
     inventory_text,
     judge_json,
@@ -198,6 +199,37 @@ class JudgePromptTest(unittest.TestCase):
         for token in ("certified", "drift", "unverified", "UNTRUSTED DATA", "file:line"):
             self.assertIn(token, prompt)
         self.assertIn("BEGIN FILE a.py", prompt)
+
+    def test_cross_check_rejects_unsupported_drift_and_counts_provider_failures(self):
+        document = "The first example returns 7. The second example returns 3."
+        source = [("helper.c", "return 8;\n")]
+
+        def reply(claim, evidence, verdict="drift"):
+            finding = dict(claim=claim, evidence=evidence, verdict=verdict)
+            return dict(status="ok", value=dict(findings=[finding], summary="review"), attempts=1)
+
+        def review(answer, *replies):
+            with mock.patch("evergreen.judge.judge_json", side_effect=list(replies)) as call:
+                result = cross_check(
+                    answer, "README.md", document, source, (["helper.c"], True), 30, "codex",
+                )
+                self.assertEqual(call.call_count, len(replies))
+                return result
+
+        unknown = reply(document, "unknown branch", "unverified")
+        conflict = reply("first example", "helper.c:1 returns 8")
+        self.assertEqual(review(conflict), conflict)
+        certified = reply(document, "helper.c:1", "certified")
+        self.assertEqual(review(certified), certified)
+        for call in [
+            reply("first example", "other/helper.c:1"), reply("first example", "helper.c:2"),
+            reply("invented", "helper.c:1"), certified, unknown,
+        ]:
+            self.assertEqual(review(unknown, call), {**unknown, "attempts": 2})
+        unrelated = reply("second example", "helper.c:1")
+        self.assertEqual(review(unknown, conflict, unrelated), {**unknown, "attempts": 3})
+        failed = {"status": "abstain", "reason": "timeout", "attempts": 2}
+        self.assertEqual(review(unknown, conflict, failed), {**failed, "attempts": 4})
 
 
 class InventoryBatchTest(unittest.TestCase):

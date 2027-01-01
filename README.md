@@ -327,6 +327,15 @@ template arguments, then ranks all helpers by the number of matching names. It e
 up to 1,000 eligible paths and 8 MiB of source text. The usual file, byte, and sensitive-path
 limits still apply. A name match supplies context and can be ambiguous.
 
+For a second look at an unresolved document, add `--cross-check` to `judge --doc`.
+When the first pass leaves claims unverified with no drift, packed sources are available,
+and packing raised no warnings or withheld files, the same provider reviews the contract
+in a separate session. A proposed contradiction with a direct quote and source citation
+triggers one independent check. One quotation must contain the other. Both must cite existing
+source lines for the judge to add a finding. The original findings stay in the report.
+This option can add up to two provider calls, each with its own timeout and retry budget.
+A provider abstention stops the run. See [the judge](evergreen/judge.py).
+
 For numeric examples, the judge requests integer division evidence in decimal form.
 It checks reported `idiv(a,b)=q` (truncate toward zero) and `floor_div(a,b)=q` (round down)
 with operands and results of up to 40 digits. An incorrect quotient triggers a correction
