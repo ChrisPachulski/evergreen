@@ -1008,8 +1008,14 @@ has "$(guard_cmd "$expanding_body_cmd")" "separate" \
 # Nesting past the cap is refused, not crashed through: 1050 levels once exhausted the stack and
 # the crash fell back to a classifier that allowed the commit. 5000 sits far above that ceiling.
 deep_cmd="$(python3 -c 'print("git commit -m \"" + "$(" * 5000 + "git add .env" + ")" * 5000 + "\"", end="")')"
-has "$(guard_cmd "$deep_cmd")" "cannot tell which repository" "guard: 5000 nested substitutions are refused"
+has "$(guard_cmd "$deep_cmd")" "nests too much" "guard: 5000 nested substitutions are refused"
 eq "$(guard_rc "$deep_cmd")" "2" "guard: 5000 nested substitutions exit 2"
+deep_cmd="$(python3 -c 'print("git commit -m \"" + "$(" * 1050 + "git add .env" + ")" * 1050 + "\"", end="")')"
+has "$(guard_cmd "$deep_cmd")" "nests too much" "guard: 1050 nested substitutions are refused"
+eq "$(guard_rc "$deep_cmd")" "2" "guard: 1050 nested substitutions exit 2"
+deep_cmd="$(python3 -c 'print("git commit -m \"" + "$(" * 200 + "git add .env" + ")" * 200 + "\"", end="")')"
+has "$(guard_cmd "$deep_cmd")" "cannot tell which repository" "guard: 200 nested substitutions are refused"
+eq "$(guard_rc "$deep_cmd")" "2" "guard: 200 nested substitutions exit 2"
 # Counting parentheses cannot tell a case pattern's `)` or one in a comment from the end of the
 # substitution, so a body carrying either is refused rather than delimited by a guess that left
 # the `git add` after it reading as message text.
