@@ -70,11 +70,17 @@ record for the release gate carries the same numbers as a `judge` object.
 - **certified** — you read the doc passage and the current code and they match; cite the code.
 - **drift** — a finding (a category below); cite the code that makes it wrong.
 - **`unverified — <why>`** — a precise behavioral claim you can't settle (ordering/timing/"returns
-  empty on miss"). Surface as `behavior-asserted — verify manually`. Reported, not dropped. Distinct
-  from `UNVERIFIABLE` (a claim about another system — still dropped).
+  empty on miss"). Surface as `behavior-asserted — verify manually`. Reported, not dropped.
+
+A checkable claim about **another system** (another product's API, limits, prices, or behavior) gets no
+verdict, because no code here can make it true or false. It is never dropped: list each one after the
+findings as `not checked — outside this repo: file:line — "<claim>" → <what would settle it>`. These
+rows stay out of N and the three counts. Any part this repo's code can settle (the version it pins, the
+endpoint it calls) is its own claim in N. A bare mention, such as a third-party flag, URL, or command
+in passing, is not a claim and needs no row.
 
 For each surviving drift, classify: category (`in_code_not_docs` / `in_docs_not_code` /
-`name_mismatch` / `release_identity_drift` / `UNVERIFIABLE`), rung (the ladder rung that proved it:
+`name_mismatch` / `release_identity_drift`), rung (the ladder rung that proved it:
 `path · contract · snippet · prose`), severity, and whether it's a derivable fix or a
 human-judgment flag.
 
@@ -83,5 +89,5 @@ Report verdict-first, one line per finding:
 For derivable drift (dead references, endpoint/type/config tables, a snippet that should mirror its
 source) propose a minimal diff. For prose/intent/signature drift, flag — never rewrite.
 
-Do NOT flag: exempt docs (specs/ADRs/roadmaps/CHANGELOG history/dated snapshots), `UNVERIFIABLE`
-claims about other systems, or anything you cannot cite code for.
+Do NOT flag as drift: exempt docs (specs/ADRs/roadmaps/CHANGELOG history/dated snapshots), claims
+about other systems (list them as not checked), or anything you cannot cite code for.

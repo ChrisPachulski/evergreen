@@ -17,6 +17,8 @@ shipit --workers 8 --format json
 Uploads retry up to 3 attempts before giving up (tune with `--retries`). Output
 defaults to table.
 
+GitHub allows up to 2 GiB per release file, so split anything larger.
+
 For big releases, raise the parallelism:
 
 ```sh

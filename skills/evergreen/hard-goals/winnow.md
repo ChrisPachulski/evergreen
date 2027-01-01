@@ -25,8 +25,9 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
    CHECK: number of verdict rows == N. Pass = every claim has a row; nothing says "the rest are fine".
 
 3. **MUST cite a code `file:line` on every `certified` row** — the code that makes the claim true,
-   not the doc.
-   CHECK: grep the certified rows for a code `path:line`. Pass = zero certified rows without one.
+   not the doc. One exception: a claim that points the reader to another doc in this repo cites that doc.
+   CHECK: grep the certified rows for a code `path:line`, or one in the doc the claim names. Pass = zero
+   certified rows without one.
 
 4. **MUST prove every `drift` row** — the path/flag/symbol it calls gone is actually gone from the code.
    CHECK: re-run the grep for each cited thing against the code → empty. Pass = all empty (nothing it
@@ -39,6 +40,11 @@ If a goal's check needs the AI's opinion to pass, it isn't hard — rewrite it u
 6. **MUST keep exempt docs (specs / ADRs / roadmaps / dated snapshots) out of findings** — listed
    only under a trailing `left alone:` note.
    CHECK: no exempt-doc path appears on a `certified` or `drift` row. Pass = zero.
+
+7. **MUST list every checkable claim about another system** under a trailing
+   `not checked — outside this repo:` note, one row each with the doc `file:line`, the claim, and what
+   would settle it. Never drop one, and never give one a verdict.
+   CHECK: every row has all three parts, and no row repeats a verdict row. Pass = both hold.
 
 ## Why the checks stand without a second AI
 

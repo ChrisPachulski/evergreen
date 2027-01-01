@@ -482,7 +482,9 @@ and portable container/VM orchestration remain outside this release.
 ## Drift taxonomy (so findings are actionable)
 
 Every finding is one of `in_code_not_docs · in_docs_not_code · name_mismatch ·
-release_identity_drift · UNVERIFIABLE` (a claim about another system — drop it, don't guess).
+release_identity_drift`. A checkable claim about another system is not a finding, because no code here
+can settle it. Winnow lists it as `not checked — outside this repo`, outside the three counts, so the
+reader sees what the pass could not cover and the certification gate still counts only this repo's claims.
 *(NathanMaine/memoriant-docforce,
 Tenormusica/doc-freshness-analyzer)*
 

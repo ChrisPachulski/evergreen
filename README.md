@@ -39,9 +39,10 @@ evergreen [strict]: you renamed --workers to --concurrency.
   [high] in_docs_not_code contract  README.md:42 — documents --workers; gone from cli.py:30 → fix
   [med]  in_docs_not_code contract  docs/cli.md:8 — same dead flag → fix
   left alone: docs/adr/0003.md mentions --workers — an ADR, frozen in time.
+  not checked — outside this repo: README.md:57 — "GitHub allows 2 GiB per release file" → GitHub's docs
 ```
 
-It cites the line or it says nothing. And it leaves the docs that are *meant* to describe the past — ADRs, specs, dated snapshots — alone. They lead the code; they don't lie about it.
+It cites the line or it says nothing. A claim about someone else's system can't be settled by your code, so it goes on a *not checked* list with what would settle it. And it leaves the docs that are *meant* to describe the past — ADRs, specs, dated snapshots — alone. They lead the code; they don't lie about it.
 
 Your agent already has an *update the docs if applicable* step. [That's an intention, not a procedure](#i-already-tell-my-agent-to-update-the-docs).
 
