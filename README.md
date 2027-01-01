@@ -339,6 +339,9 @@ The cross-check cannot certify an unresolved claim.
 This option can add up to two provider calls, each with its own timeout and retry budget.
 A provider abstention stops the run. See [the judge](evergreen/judge.py).
 
+The document judge and both cross-checks distinguish an input value described in prose
+from an explicit call. They check the stated result for the former and trace the actual
+expression for the latter, including argument types and overload resolution.
 For numeric examples, the judge requests integer division evidence in decimal form.
 It checks reported `idiv(a,b)=q` (truncate toward zero) and `floor_div(a,b)=q` (round down)
 with operands and results of up to 40 digits. An incorrect quotient triggers a correction

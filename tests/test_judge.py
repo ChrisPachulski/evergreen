@@ -200,6 +200,25 @@ class JudgePromptTest(unittest.TestCase):
             self.assertIn(token, prompt)
         self.assertIn("BEGIN FILE a.py", prompt)
 
+    def test_document_reviews_keep_the_same_scope_for_examples(self: unittest.TestCase) -> None:
+        example = "Using a length of three gives six bytes. Calling render(3) raises."
+        source = [("api.cpp", "void render(int);")]
+        uncertain = dict(status="ok", attempts=1, value=dict(
+            findings=[dict(verdict="unverified", claim=example, evidence="Need the body.")],
+        ))
+        finding = dict(verdict="drift", claim="Calling render(3) raises.", evidence="api.cpp:1")
+        cited = dict(status="ok", attempts=1, value=dict(findings=[finding]))
+        with mock.patch("evergreen.judge.judge_json", side_effect=[cited, uncertain]) as provider:
+            cross_check(uncertain, "usage.md", example, source, ([], False), 30, "codex")
+        prompts = [judge_prompt("usage.md", example, source)]
+        prompts.extend(call.args[0] for call in provider.call_args_list)
+        self.assertEqual(len(prompts), 3)
+        for prompt in prompts:
+            rubric = prompt.split("BEGIN DOCUMENT", 1)[0]
+            self.assertIn("value in prose", rubric)
+            self.assertIn("that exact expression", rubric)
+            self.assertNotIn(example, rubric)
+
     def test_cross_check_rejects_unsupported_drift_and_counts_provider_failures(
         self: unittest.TestCase,
     ) -> None:
