@@ -79,7 +79,14 @@ JUDGE_RUBRIC = (
     "to your conclusion before deciding. A single reachable contradiction suffices to refute "
     "a guarantee. Respect the stated scope. For an ordinary example, do not add optional "
     "modes, annotations, overrides or custom configurations that the example never selects. "
-    "Distinguish an example from a universal guarantee. Follow helpers "
+    "Distinguish an example from a universal guarantee. When the document gives examples, "
+    "check each example independently before making wider claims. Assume valid inputs, ordinary "
+    "standard runtime conventions and the context explicitly supplied by the example. Name the "
+    "assumptions in evidence. When a helper is missing, reason about what all possible results "
+    "of that helper have in common. Trace branch reachability, types, relative order, data "
+    "dependencies and exceptions before abstaining. A branch that cannot run cannot justify a "
+    "warning. A concrete counterexample to one part remains decisive even when a separate "
+    "detail needs more context. Follow helpers "
     "and data construction in the supplied sources. Use established language and standard "
     "library semantics at the cited call site, including rounding, encoding, missing keys and "
     "error propagation. Identify the specific unresolved dependency if it can change the answer. "
@@ -437,9 +444,28 @@ def _mapped_sources(repo: Path, doc_path: "str | None", tracked: "list[str]") ->
 
 
 CALL_SITE = re.compile(rb"\b([A-Za-z_][A-Za-z_0-9]{2,95}[!?]?)\s*\(")
+CPP_EXTENSIONS = frozenset({".cpp", ".cxx", ".cc", ".c++", ".hpp", ".hxx", ".hh",
+                            ".h", ".ipp", ".tpp", ".inl"})
+CPP_CALL = re.compile(
+    rb"\b([A-Za-z_][A-Za-z_0-9]{2,95})\s*"
+    rb"(?:<(?:[^<>;{}()\n]|<[^<>;{}()\n]*>){1,512}>)?\s*\("
+)
+CPP_BODY = re.compile(
+    rb"\([^;{}]{0,2048}\)\s*(?:const\s*)?(?:noexcept\s*)?(?:->[^;{}]{1,512})?\{"
+)
 MAX_HELPER_SCAN_BYTES = 8 * 1024 * 1024
 MAX_HELPER_SCAN_FILES = 1000
 MAX_HELPER_FILES = 8
+
+
+def _cpp_definitions(masked: bytes, wanted: set[str]) -> set[str]:
+    """Include internal and templated helpers, which public API discovery can omit."""
+    found = set()
+    for match in CPP_CALL.finditer(masked):
+        name = match[1].decode("ascii")
+        if name in wanted and CPP_BODY.match(masked, match.end() - 1):
+            found.add(name)
+    return found
 
 
 def _called_sources(
@@ -450,11 +476,18 @@ def _called_sources(
     calls: dict[str, set[str]] = {}
     for name, text in sources:
         suffix = PurePosixPath(name).suffix.lower()
-        masked = _masked_literals(text.encode(), suffix)
-        names = {token.decode("ascii") for token in CALL_SITE.findall(masked)}
-        names.difference_update(row[3] for row in _reachable_declarations(masked, suffix))
+        cpp = suffix in CPP_EXTENSIONS
+        masked = _masked_literals(text.encode(), ".cpp" if cpp else suffix)
+        names = {token.decode("ascii") for token in (CPP_CALL if cpp else CALL_SITE).findall(masked)}
+        if cpp:
+            names.difference_update(_cpp_definitions(masked, names))
+            names.difference_update({"if", "switch", "while", "for", "sizeof", "decltype",
+                                     "static_cast", "const_cast", "reinterpret_cast", "alignof"})
+        else:
+            names.difference_update(row[3] for row in _reachable_declarations(masked, suffix))
         if names:
-            calls.setdefault(suffix, set()).update(names)
+            for target in CPP_EXTENSIONS if cpp else (suffix,):
+                calls.setdefault(target, set()).update(names)
     if not calls:
         return []
     remaining = MAX_HELPER_SCAN_BYTES
@@ -481,8 +514,11 @@ def _called_sources(
             continue
         payload = content.encode()
         remaining -= len(payload)
-        masked = _masked_literals(payload, suffix)
-        matches = {row[3] for row in _reachable_declarations(masked, suffix)} & calls[suffix]
+        if suffix in CPP_EXTENSIONS:
+            matches = _cpp_definitions(_masked_literals(payload, ".cpp"), calls[suffix])
+        else:
+            masked = _masked_literals(payload, suffix)
+            matches = {row[3] for row in _reachable_declarations(masked, suffix)} & calls[suffix]
         if matches:
             ranked.append((-len(matches), name))
     if len(ranked) > MAX_HELPER_FILES:

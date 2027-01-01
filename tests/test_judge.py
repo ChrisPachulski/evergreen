@@ -907,6 +907,25 @@ class JudgePackingAndProviderTest(unittest.TestCase):
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
+    def test_follow_cpp_templates_across_headers(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, body in {
+            "render.cpp": "auto render() { return detail::emit<Char, align::right>(out); }",
+            "format.hpp": "template <class C, int A>\nconstexpr auto emit(OutputIt out) -> Out { return out; }",
+            "forward.h": "template <class C, int A> auto emit(OutputIt out) -> Out;",
+            "calls.cc": "auto unrelated() { return emit(out); }",
+            "secret.hpp": "auto quoted() { return 1; }",
+            "sink.ipp": "static int consume(int n) noexcept { return n; }",
+            "wrapper.hh": "auto run() { /* quoted<int>() */ return consume(7); }",
+        }.items():
+            (self.repo / name).write_text(body)
+        self.git("add", ".")
+        files, warnings, held = collect_referenced_files(
+            self.repo, "render", extra_sources=("render.cpp", "wrapper.hh"), follow_calls=True,
+        )
+        self.assertEqual([p for p, _ in files], ["render.cpp", "wrapper.hh", "format.hpp", "sink.ipp"])
+        self.assertEqual((warnings, held), ([], []))
+
     def test_follow_calls_uses_only_explicit_one_hop_evidence(self: unittest.TestCase) -> None:
         self.git("init", "-q")
         for name, text in {
