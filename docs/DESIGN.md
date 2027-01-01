@@ -46,13 +46,13 @@ ones for semantic behavior drift. *(xiaolai/docs-guardian)*
 ## Architecture (skill + trust layer + hooks + state)
 
 The intelligence is the skill (`skills/evergreen/SKILL.md`) — the ladder and rules live in the
-model's head. Three thin hooks make it ride along, and they never read or analyze doc *content*:
+model's head. Three thin hooks make it ride along, and they never read or analyze the content of your docs:
 
 - **`evergreen-activate.sh`** (SessionStart), in light or strict mode, injects the mode preamble plus the condensed
   `DIGEST.md` (about two-fifths of the full skill by words, which stays loadable on demand).
 - **`evergreen-mode-tracker.sh`** (UserPromptSubmit) is the *sole writer* of the intensity state. It
   matches a sigil form where it begins the first non-blank line or sits in the first sixty characters of the prompt,
-  and an imperative form only inside that window, so text that merely quotes them anywhere else never flips the mode.
+  and an imperative form only inside that window, so a prompt that merely quotes them anywhere else never flips the mode. When no prompt can be read, the raw hook input is matched instead.
 - **`evergreen-stop.sh`** (Stop) is a post-turn audit request when code-with-docs changed, in light or strict mode only; git/state
   guards only, always non-blocking, deduped against the last change state it saw (one diff-stat-and-status
   signature in `.git/`), so it does not fire on every turn while the tree sits dirty.
@@ -69,7 +69,7 @@ any result that fails schema, claim-inventory, commit, citation, or trusted-runt
 manifest's patches read Git attributes from the base commit where Git supports it (2.43 or later).
 When Git reports a changed file binary and its patch has no hunks (or the file changed type), the manifest
 re-reads it with `--text` if a text base blob gained a NUL byte, or if every existing side is text by
-content and the pull request changed a `.gitattributes` file (in any letter case) or renamed, copied,
+content and the pull request changed a `.gitattributes` file (in any letter case) or renamed
 or retyped the file; a failure in that check is a manifest error. By design, a file the pull request
 adds that Git reports binary keeps no hunks unless the pull request also changed a `.gitattributes`
 file and the added file is text by content: an added file with a NUL byte cannot be told from a real
@@ -131,7 +131,7 @@ commit-only call, blocks known secret/slop paths, and allows deletion-only clean
 call that combines staging and commit is rejected conservatively because PreToolUse cannot observe
 the index between them. The same rule covers every index-writing subcommand (`mv`, `rm`, `apply`, `stash`, `restore`, `checkout`, `reset`, `update-index`, `read-tree`, `cherry-pick`, `revert`, `merge`, `rebase`, `am`) paired with a commit in one call. Commit modes that can add unstaged content (`-a`/`--all`, include/only, or
 pathspec forms) are rejected for the same reason, as is an unquoted brace expansion in a commit's arguments, which can spell one: use a **separately staged plain commit**.
-Text the call itself writes is scanned as shell wherever a shell runs it: a `-c` body, a heredoc, the joined arguments of `eval`, text piped to a shell, a variable the call sets, and the words a brace expansion builds when they may be `git` or its subcommand (past `MAX_BRACE_WORDS` of them the call is refused). Where a filter or a computation may change that text, the call is refused only when the text names `git` with a commit or a tag; a value from the environment is outside the boundary. A relative `cd` while the call sets `CDPATH`, and a path longer than `MAX_PATH`, count as directories the guard cannot follow.
+Text the call itself writes is scanned as shell wherever a shell runs it: a `-c` body, a heredoc, the joined arguments of `eval`, text piped to a shell, a variable the call sets, and the words a brace expansion builds when they may be `git` or its subcommand (past `MAX_BRACE_WORDS` of them a call that names `git` is refused). Where a filter or a computation may change that text, the call is refused only when the text names `git` with a commit or a tag; a value from the environment is outside the boundary. A relative `cd` that does not begin with `./` or `../`, while the call sets `CDPATH` to anything but the current directory, and a path longer than `MAX_PATH`, count as directories the guard cannot follow.
 A hook that outruns its 10-second timeout does not block, so the classifier counts the steps it takes and refuses a command that names `git` past a fixed number of them (`MAX_STEPS`); one that names no `git` passes. When the classifier gives no usable answer, the guard asks python3 to run a trivial program. If that works, any command naming `git` and a commit or a release tag is refused; if python3 is absent or cannot run at all, the shell fallback judges the command.
 Run staging and commit in **separate tool calls**. `EVERGREEN_GUARD=off` remains the explicit
 bypass. Semantic truth findings and CI drift findings do not use this blocking path.
@@ -139,8 +139,8 @@ bypass. Semantic truth findings and CI drift findings do not use this blocking p
 ## Intensity, and why it is checkable
 
 Intensity was an instruction and nothing more until findings recorded their provenance. Every
-finding now names the rung that proved it: `path · contract · snippet · prose`. `prose` is the only rung
-with no mechanical check behind it, so it is the only one an intensity has reason
+reflex and CI finding now names the rung that proved it: `path · contract · snippet · prose`. `prose` rests on
+a reading rather than a lookup, so it is the one an intensity has reason
 to withhold — light must never emit a `prose` finding, and an undeclared mode is itself a
 violation. The rung travels into the CI result envelope, where the validator checks it against
 its enum. Nothing stops a model mid-turn, the hooks deliberately never read output, and no local
@@ -151,9 +151,9 @@ honest limit of the claim.
 
 `cli/evergreen impact` and `cli/evergreen till` are the dependency-free, read-only query entry
 points, and `cli/evergreen judge` is the one sanctioned external call: it packs a doc plus the
-in-repo files it names (skipping the judged doc itself, resolving unique tracked non-test basenames,
-adding reverse `.evergreen-map.json` sources and optional `--source` paths, and packing code ahead
-of prose) into an isolated `codex` (default) or `claude` (`--provider claude`) session for the second-provider verdict every
+in-repo files it names (skipping the judged doc itself unless a `--source` names it, resolving unique tracked non-test basenames,
+adding reverse `.evergreen-map.json` sources, and packing optional `--source` paths first, then code, then
+prose) into an isolated `codex` (default) or `claude` (`--provider claude`) session for the second-provider verdict every
 judging command must end with: prose in winnow, seed, and flourish, the surface inventory in seed
 and till, the judgment rows in cultivate. Its block is carried in every report, the release gate refuses a
 winnow or cultivate record without it, and it abstains rather than guessing. `impact` takes changed paths,
@@ -167,9 +167,9 @@ Their human and JSON forms expose ranked candidates, reasons or scan counts, and
 not expose semantic findings or verdicts.
 
 No host installer ships. Claude Code and Codex load the plugin through their own plugin
-mechanisms, other agents take `SKILL.md` or `AGENTS.md` directly, and nothing the plugin, its
-hooks, or `cli/evergreen` runs writes to a home directory or installs into a host (temporary files
-and `.git/` state are expected).
+mechanisms, and other agents take `SKILL.md` or `AGENTS.md` directly. The hooks and `cli/evergreen` do
+not themselves install into a host or write outside the project (temporary files and `.git/` state
+are expected); the provider CLI the judge starts manages its own state.
 
 ## Evidence-backed completion receipts
 
@@ -375,6 +375,20 @@ timeout rises to 600 seconds. The per-turn ride-along reflex is now opt-in: with
 A new judge provider and a new inventory language are additions, so the `0.5.0` precedent takes
 minor `0.10.0`, not patch `0.9.2`. The stream still carries no build-number field.
 
+### 0.11.0 release decision
+
+`0.11.0` adds surface. `impact` and `till` read six more languages: C, C++, C#, Fortran, Elixir, and
+Ruby. `judge --doc` gains `--follow-calls`, which packs tracked files that declare the functions a
+document or an explicit source calls (it needs at least one `--source`), and `--cross-check`, which reviews a disputed document again in
+isolated sessions. In a document or cultivate review, a drift must quote the documented and the actual value, and one whose two values are
+equal or missing is reported as `unverified`. Flourish proposes the GitHub About box for a root README and never applies it.
+Winnow lists a checkable claim about another system as `not checked — outside this repo` instead of
+dropping it. The commit guard reads git commands that the call pipes to a shell, keeps in a variable,
+hands to `eval`, or builds with a brace expansion. The command line program moves from `bin/` to
+`cli/`, and the Action's defaults move to `claude-opus-5-6` and Claude Code CLI `2.1.352`. New judge
+options and inventory languages are additions, so the `0.5.0` precedent takes minor `0.11.0`, not
+patch `0.10.1`. The stream still carries no build-number field.
+
 ### Winnow-before-tag certification gate
 
 A local `evergreen--v*` tag is a certification claim about the commit it names, so the PreToolUse
@@ -392,7 +406,7 @@ only under `eval/certifications/` (the gate compares the two trees, not the comm
 a change under that directory, such as committing the records, is the only net change permitted between running a pass and tagging. The
 ritual is therefore: commit the release work, run the winnow
 and cultivate passes at that commit, write each record naming it, commit the records, then tag. Tag
-deletion, listing, and verification pass through unclassified (without python3 the fallback refuses any command that carries `git`, `tag` and a release ref, these included); a creation naming an explicit
+deletion, verification, and listing (`-l`, or a listing whose every option the guard knows) pass through unclassified (without python3 the fallback refuses any command that carries `git`, `tag` and a release ref, these included); a creation naming an explicit
 committish other than `HEAD`, any `git tag` creation whose arguments hold an unquoted brace expansion (`{a,b}`), a creation combined with any other git command in one call (a later `git push` of the tag included),
 a creation whose directory the hook cannot follow to a repository, a record that repeats a JSON key, and a run
 where python3 cannot verify the records are each refused rather than guessed at, while
@@ -428,7 +442,7 @@ marketplace publication, and other external release state remain unverified.
 Provider evidence and source maps nominate candidates, never findings or verdicts.
 Re-read every candidate against current code before deciding drift.
 
-The read-only `cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] PATH...` command
+The read-only `cli/evergreen impact [--repo PATH] [--evidence FILE] [--json] [PATH...]` command
 combines changed paths, validated provider facts, and repository-local source maps into a ranked
 candidate list. Provider confidence affects ranking only. A map broadens the candidate set; it
 cannot suppress changed-path or normal grep baseline candidates, and it cannot certify a document.
@@ -458,7 +472,7 @@ validates the model's result before rendering or applying the configured inconcl
 ## Evaluation status
 
 Current five-language benchmark metrics are published only from one compatible run that clears every declared coverage gate.
-The frozen Evergreen 0.4.0 five-language run is a replayable historical execution record, not valid
+The frozen Evergreen 0.4.0 five-language run is a verifiable historical execution record, not valid
 performance evidence. Its artifacts share one implementation, judge, dataset hashes, model/CLI
 identity, protocol, and settings, and all five languages cleared the declared 99% provider-completion
 gate. However, canonical IDs exposed label-construction proxies to both the judge and pre-fix label

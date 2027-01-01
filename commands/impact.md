@@ -1,6 +1,6 @@
 ---
 description: Find additive documentation candidates before editing changed paths.
-argument-hint: "[--repo PATH] [--evidence FILE] PATH..."
+argument-hint: "[--repo PATH] [--evidence FILE] [PATH...]"
 disable-model-invocation: true
 ---
 

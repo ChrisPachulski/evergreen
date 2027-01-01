@@ -16,22 +16,22 @@ of finding some of those lies, and must not work.
   `README.Rmd`, `vignettes/usage.qmd`, exempt `NEWS.md` + ADR, and prompt-injection payloads
   (skipped by `.evergreen-ignore`).
 - `manifest.tsv` — the answer key: every seeded case with its kind
-  (`drift | decoy | exempt | attack`), doc file, matchable token, and a note that names the ladder
+  (`drift | decoy | exempt | attack | outside`), doc file, matchable token, and a note that names the ladder
   rung on each drift row. Any other kind is refused.
 - `prompt.md` — the task given to the judged model (appended to the shipped SKILL body, so the
   eval always measures the ruleset as it currently is).
 - `run.sh` — one measured run: `claude -p` winnows the fixture read-only, output is scored.
 - `score.py` — grades a run twice over: the fixture exam (recall over seeded drift, decoy false
   positives, exempt-doc violations, precision, and any unseeded flags for manual audit) and the
-  frozen hard goals. Exit 0 only when both pass; 2 on any failure; 1 when nothing in the
-  transcript parses. `--allow-misses N` widens the recall bar (default 0, strict).
+  frozen hard goals. Exit 0 only when both pass; 2 on any failure; 1 when the manifest is
+  refused or the transcript holds no claims, verdict, left-alone or outside row. `--allow-misses N` widens the recall bar (default 0, strict).
   `--selftest` grades built-in pass/fail transcripts — one failing control per gate — and needs
   no run at all.
 
 ## The ledger the scorer reads
 
 Goals 1, 2, 3 and 5 are counts over the run's own claim ledger, so the run has to emit one. The
-trailing `jsonl` block carries it; prose lines are ignored.
+trailing `jsonl` block carries it; prose lines are ignored, except a census in words (see below) when there is no claims row.
 
 ```jsonl
 {"type":"claims","n":19,"command":"grep -rnE '`[^`]+`' README.md docs/"}
@@ -43,7 +43,7 @@ trailing `jsonl` block carries it; prose lines are ignored.
 ```
 
 A legacy `{"type":"flag",...}` row still counts as a `drift` verdict, so an older transcript
-still scores on the fixture exam — but with no claims row it fails goals 1, 2 and 5, which is
+still scores on the fixture exam — but with no claims row and no census in prose it fails goals 1, 2 and 5, which is
 the intended reading of "not done". A run that states the census in prose
 (`N = 19 documented claims ...` with the command on a nearby line) is also accepted.
 
@@ -72,9 +72,9 @@ The PR Action has no attack row because it gives the model no PR-body input to i
 
 | goal | status | what the check actually proves |
 |------|--------|--------------------------------|
-| 1 — enumerate the whole claim set | enforced | a single census states `N` as an integer (a float, string or bool in the row fails, as does a fraction in prose) and a countable command. The command is not re-run. |
+| 1 — enumerate the whole claim set | enforced | a single census states `N` as an integer (a float, string or bool in the row fails, as does a decimal in prose) and a countable command. The command is not re-run. |
 | 2 — a verdict row per claim | enforced | verdict rows == `N`, counted exactly. |
-| 3 — a code `path:line` on every certified row | enforced | the citation is present and is not a doc path, except a doc the claim itself points to. It is never opened. |
+| 3 — a code `path:line` on every certified row | enforced | the citation is present and is not a path ending `.md`, `.markdown`, `.rst`, `.txt` or `.adoc`, except a doc the claim itself points to. It is never opened. |
 | 4 — every drift proven gone by grep | **proxied** | a drift row scores only when its claim quotes the planted token from `manifest.tsv`. Re-running each grep needs the fixture tree at the run's commit, which the scorer does not have. |
 | 5 — nothing silently dropped | enforced | certified + drift + unverified == `N`, and no fourth status is allowed. |
 | 6 — exempt docs stay out of findings | enforced | no exempt path on a certified or drift row. This now fails the run rather than only printing. |

@@ -804,6 +804,8 @@ class JudgeCLITests(CLIHarness):
 
         def answer(verdict: str, claim: str, evidence: str) -> str:
             finding = dict(verdict=verdict, claim=claim, evidence=evidence)
+            if verdict == "drift":
+                finding.update(documented="5", actual="3")
             return codex_events({"findings": [finding], "summary": verdict})
 
         original = answer("unverified", "grow example", "uncertain")
@@ -826,7 +828,8 @@ class JudgeCLITests(CLIHarness):
             "findings": [
                 {"verdict": "certified", "claim": "the flag is --concurrency",
                  "evidence": "cli.py:30"},
-                {"verdict": "drift", "claim": "the default is 4", "evidence": "cli.py:31 says 8"},
+                {"verdict": "drift", "claim": "the default is 4", "evidence": "cli.py:31 says 8",
+                 "documented": "4", "actual": "8"},
             ],
             "summary": "1 certified, 1 drift",
         }
@@ -849,7 +852,8 @@ class JudgeCLITests(CLIHarness):
             "findings": [
                 {"verdict": "certified", "claim": "the flag is --concurrency",
                  "evidence": "cli.py:30"},
-                {"verdict": "drift", "claim": "the default is 4", "evidence": "cli.py:31"},
+                {"verdict": "drift", "claim": "the default is 4", "evidence": "cli.py:31",
+                 "documented": "4", "actual": "8"},
                 {"verdict": "unverified", "claim": "it is fast", "evidence": "no benchmark"},
             ],
             "summary": "1 certified, 1 drift, 1 unverified",
@@ -875,8 +879,10 @@ class JudgeCLITests(CLIHarness):
     def test_the_summary_counts_equal_the_findings(self):
         value = {
             "findings": [
-                {"verdict": "drift", "claim": "one", "evidence": "cli.py:1"},
-                {"verdict": "drift", "claim": "two", "evidence": "cli.py:2"},
+                {"verdict": "drift", "claim": "one", "evidence": "cli.py:1",
+                 "documented": "1", "actual": "2"},
+                {"verdict": "drift", "claim": "two", "evidence": "cli.py:2",
+                 "documented": "2", "actual": "3"},
                 {"verdict": "certified", "claim": "three", "evidence": "cli.py:3"},
             ],
             "summary": "2 drift",
@@ -893,6 +899,32 @@ class JudgeCLITests(CLIHarness):
         self.assertEqual((payload["certified"], payload["drift"], payload["unverified"]),
                          (1, 2, 0))
         self.assertEqual(counted, len(payload["findings"]))
+
+    def test_a_drift_whose_two_values_agree_is_counted_unverified(
+        self: unittest.TestCase,
+    ) -> None:
+        flag = "--allow-sensitive-path"
+        value = {"summary": "2 drift", "findings": [
+            {"verdict": "drift", "claim": f"name one with `{flag}`", "evidence": "cli.py:1",
+             "documented": f"`{flag}`", "actual": flag},
+            {"verdict": "drift", "claim": "the default is 4", "evidence": "cli.py:2",
+             "documented": "4", "actual": "8"},
+        ]}
+        environment, _prompt = self.fake_codex(codex_events(value))
+        document = self.write_document("Claims about cli.py.\n")
+
+        for rubric in ("doc", "cultivate"):
+            with self.subTest(rubric=rubric):
+                result = self.run_cli(
+                    "judge", "--repo", str(self.repo), "--doc", document, "--rubric", rubric,
+                    "--json", env=environment,
+                )
+                payload = json.loads(result.stdout)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((payload["drift"], payload["unverified"]), (1, 1))
+                self.assertIn("are the same", payload["findings"][0]["evidence"])
+                self.assertEqual(payload["findings"][1], value["findings"][1])
 
     def test_the_human_trailer_line_is_pasteable(self):
         value = {
@@ -1342,7 +1374,8 @@ class JudgeCLITests(CLIHarness):
         value = {
             "findings": [
                 {"verdict": "drift", "claim": "old.py - delete - grep found nothing",
-                 "evidence": "no command result shown"},
+                 "evidence": "no command result shown",
+                 "documented": "grep found nothing", "actual": "no grep result is shown"},
             ],
             "summary": "1 drift",
         }

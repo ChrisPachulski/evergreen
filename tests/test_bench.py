@@ -110,7 +110,8 @@ class ModuleBoundaryTests(unittest.TestCase):
                                  CODEX_HOME=folder):
                 for verdict in ("drift", "certified", "unverified"):
                     findings = [] if verdict == "unverified" else [
-                        {"claim": row["doc"], "verdict": verdict, "evidence": "Sample.f90:3"}
+                        {"claim": row["doc"], "verdict": verdict, "evidence": "Sample.f90:3",
+                         "documented": "the promised value", "actual": "another value"}
                     ]
                     payload = json.dumps({"findings": findings, "summary": "fixture"})
                     message = json.dumps({"payload": payload})

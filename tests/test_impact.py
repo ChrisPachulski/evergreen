@@ -1229,6 +1229,18 @@ class DeclarationScanTests(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertEqual(self.declared(source, suffix), expected)
 
+    def test_c_typedef_of_an_unnamed_body_is_listed_by_the_name_that_follows_it(self):
+        self.assert_declares(".c", [
+            (b"typedef struct { int a; } Point, *PointPtr;\nint f(void);\n",
+             [("type", "Point"), ("type", "PointPtr"), ("function", "f")]),
+            (b"typedef struct node { int a; } Node;\n", [("struct", "node"), ("type", "Node")]),
+            (b"typedef struct {\n  struct { int b; } in;\n}\nDeep;\nint h(void);\n",
+             [("type", "Deep"), ("function", "h")]),
+            (b"typedef enum { A, B } Kind;\ntypedef int Id;\n", [("type", "Kind"), ("type", "Id")]),
+            (b"struct S { int x; } inst;\n", [("struct", "S")]),
+            (b"void g(void) { typedef struct { int a; } Local; }\n", [("function", "g")]),
+        ])
+
     def test_rust_stacked_modifiers_keep_the_keyword_and_the_name(self):
         self.assert_declares(".rs", [
             (b"pub const fn new() -> Self {}\n", [("fn", "new")]),

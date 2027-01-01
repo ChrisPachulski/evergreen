@@ -10,10 +10,10 @@ The [`../`](../) eval seeds a whole fixture repo and runs a full winnow. This be
 other axis: **per-pair** code-vs-doc consistency, in the schema the research literature uses, so
 evergreen's numbers sit next to published baselines. The numbers come first; everything after
 them is the provenance that earns them. These numbers describe this research harness (the
-`trial.py` jury, resolvers v1-v3), not the single-call `cli/evergreen judge` certification path
-that seed, flourish, winnow, and cultivate ship.
+`trial.py` jury, resolvers v1-v3), not the `cli/evergreen judge` certification path (one isolated call per
+document or inventory batch, plus up to two for a document with `--cross-check`) that seed, flourish, winnow, and cultivate ship.
 
-> **Integrity notice (2026-07-18).** The 0.4.0 artifacts remain byte-replayable historical
+> **Integrity notice (2026-07-18).** The 0.4.0 artifacts remain byte-verifiable historical
 > records, but their metrics are **not valid performance evidence**. The frozen judge prompt
 > exposed each canonical pair ID. CoDocBench-derived IDs encode candidate construction (`-old`
 > for nominal inconsistent candidates and `-new` for nominal consistent candidates), while
@@ -61,7 +61,7 @@ noted and out of scope.
 
 The published tables report the observed dataset-base-rate matrices from **one frozen run**;
 no variance across repeated runs is claimed. Decision replay is deterministic
-(`replay.py --expect-stored` demands exact full-decision parity), and
+(`replay.py --expect-stored` demands that every decision field it compares is equal), and
 `run_bench.py --rescore <artifact>` reprints the natural 10/90 and balanced 50/50 reweighted
 splits for any artifact offline, so both reweighted views are derivable from the published
 decisions rather than taken on faith. Label pedigree per dataset is stated in
@@ -128,7 +128,7 @@ constant ID `pair`. Consistency comes from machinery, not from the model behavin
 3. **Replay and folding are deterministic code.** Contested cases can receive a synthesis-model
    verdict; [`resolver.py`](resolver.py) validates and folds the stored stage outputs into the
    decision. Every stage output ships in the artifact, and `replay.py --expect-stored` re-derives
-   the stored decision bit-for-bit with no model call. The published 0.4.0 files are a projection
+   the stored decision fields it compares with no model call. The published 0.4.0 files are a projection
    that keeps structured outcomes without stage outputs, so `replay.py` refuses them;
    `publication.py verify` and `run_bench.py --rescore` are the checks that run on them.
 4. **Everything that could drift is pinned.** Provider, CLI version, model names, the SHA-256
@@ -499,8 +499,8 @@ consistent-side — in the raw matrix and both reweighted splits, and are additi
 a diagnostic count. They are never excluded from the matrix, and abstentions keep their existing
 outside-the-matrix handling.
 
-Replay stored trial stages through their versioned decision policy, require exact full-decision
-parity, and compare the strong snap diagnostically without model calls:
+Replay stored trial stages through their versioned decision policy, require the compared decision fields
+to match exactly, and compare the strong snap diagnostically without model calls:
 
 ```sh
 python3 eval/bench/replay.py <trial-artifact.json> \

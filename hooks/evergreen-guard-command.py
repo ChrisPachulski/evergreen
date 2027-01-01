@@ -2697,6 +2697,9 @@ def main() -> int:
         return 0
 
     STEPS[0] = 0
+    # Python 3.11 and older spend a frame on each comprehension, so the default limit would end a nested
+    # command there that newer versions read to MAX_STEPS.
+    sys.setrecursionlimit(3000)
     holds_nul = "\0" in command
     command = LONE_SURROGATE_RE.sub(chr(0xFFFD), command.replace("\0", ""))
     try:

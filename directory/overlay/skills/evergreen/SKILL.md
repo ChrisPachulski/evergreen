@@ -10,7 +10,8 @@ against the code; an uncited flag is not a finding. The model does the truth che
 tools (read, search, diff, and scratch tests where appropriate).
 
 **Directory edition.** This edition ships three commands: winnow, flourish, and cultivate. It runs
-when you invoke a command or ask for a doc check. The ride-along reflex, the mode and seed commands,
+when you invoke a command, ask for a doc check, or do the doc-writing or release work the
+description names. The ride-along reflex, the mode and seed commands,
 the commit guard, receipts and the second-provider judge come only with the full plugin from its
 GitHub repository.
 
@@ -19,7 +20,7 @@ GitHub repository.
 
 ## Depth
 
-Evergreen runs only when asked. A command you type runs at full depth: all four ladder rungs. It
+This edition has no ride-along reflex. A command you type runs at full depth: all four ladder rungs. It
 never blocks a commit; it flags, and the human decides.
 
 **Model routing** (hosts that tier it): spend the strong model where judgment happens — the **snap
@@ -135,9 +136,8 @@ Prose and comment rot lenses: contradiction, stale-reference, signature-mismatch
 resolved-marker, orphaned-comment.
 
 Rung (which ladder rung *proved* it, independent of category): path, contract, snippet, or prose.
-Report the rung that actually proved the finding, never the cheapest-sounding one. Prose is the only
-rung with no mechanical check behind it, so a run heavy in prose findings is a fact about the
-semantic pass worth knowing. Each finding carries a severity, a rung, and a fix-or-flag call.
+Report the rung that actually proved the finding, never the cheapest-sounding one. A run
+heavy in prose findings is a fact about the semantic pass worth knowing. Each finding carries a severity, a rung, and a fix-or-flag call.
 
 ## Rules
 

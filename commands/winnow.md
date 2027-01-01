@@ -57,8 +57,8 @@ Any refused, inconclusive, timed-out, unavailable, or setup-failed run falls bac
 
 **Second provider — mandatory.** After the ladder and the trial, run
 `python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --doc <doc> --json` for every doc in scope,
-adding `--source <path>` for each code file your `certified` rows cite, so the judge reads the code
-those verdicts rest on rather than only the doc and a file list.
+adding `--source <path>` for each code file your `certified` rows cite, so the judge is also given
+the code those verdicts rest on (within its size limit), not only the files the doc happens to name.
 Sum the verdicts into one line the report carries verbatim:
 `judge: <provider> ok — docs K, certified N, drift D, unverified U`. A claim you certified that the
 judge calls drift goes back through the trial; it ships as drift only if the accusation beats its defence, and either way the

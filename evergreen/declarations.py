@@ -40,6 +40,8 @@ def brace_declarations(text: str, suffix: str) -> Iterator[Declaration]:
     # Scope, accessible from its parent, public by default, type name.
     stack = [("root", True, True, "")]
     visible = True
+    typedefs = set()                             # depths opened by `typedef struct {` and its kind
+    naming = False                               # the names after such a body are still to come
     pending = ""
     start = 1
     for line, raw in enumerate(text.splitlines(), 1):
@@ -51,6 +53,8 @@ def brace_declarations(text: str, suffix: str) -> Iterator[Declaration]:
         for part in re.findall(r"[^{};]+|[{};]", raw):
             if part == "}":
                 pending = ""
+                naming = len(stack) in typedefs
+                typedefs.discard(len(stack))
                 if len(stack) > 1:
                     stack.pop()
                 visible = stack[-1][2]
@@ -70,6 +74,7 @@ def brace_declarations(text: str, suffix: str) -> Iterator[Declaration]:
                 continue
 
             header, pending = pending, ""
+            named, naming = naming and part == ";", False
             scope, reachable, _, owner = stack[-1]
             words = set(header.split())
             allowed = reachable and visible
@@ -82,7 +87,11 @@ def brace_declarations(text: str, suffix: str) -> Iterator[Declaration]:
             header = re.sub(r"^template\s*<[^>]*>\s*", "", header)
             kind = TYPE.search(header.partition("(")[0])
             method = CALLABLE.search(header)
-            if header.startswith("namespace ") or header == "extern":
+            if named:
+                if allowed:
+                    for name in re.findall(r"(?:^|,)[\s*]*([A-Za-z_]\w*)", header):
+                        yield start, len(stack) - 1, "type", name
+            elif header.startswith("namespace ") or header == "extern":
                 child = ("namespace", reachable, True, "")
             elif kind and (part == "{" or not method):
                 if allowed:
@@ -96,12 +105,14 @@ def brace_declarations(text: str, suffix: str) -> Iterator[Declaration]:
                 name = re.search(r"\b(\w+)$", header.partition("=")[0].strip())
                 if name:
                     yield start, len(stack) - 1, "const" if "const" in words else "field", name[1]
-            elif allowed and header.startswith("typedef "):
+            elif allowed and header.startswith("typedef ") and part == ";":
                 name = re.search(r"\b(\w+)$", header)
                 if name:
                     yield start, len(stack) - 1, "type", name[1]
             if part == "{":
                 stack.append(child)
+                if header.startswith("typedef "):
+                    typedefs.add(len(stack))
                 visible = child[2]
 
 

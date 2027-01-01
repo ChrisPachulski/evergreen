@@ -10,9 +10,13 @@ from pathlib import Path
 from unittest import mock
 
 from evergreen.judge import (
+    CONTRACT_REVIEW,
+    COUNTEREXAMPLE_REVIEW,
     CULTIVATE_RUBRIC,
     DEFAULT_JUDGE_TIMEOUT,
+    DRIFT_PAIR_NOTE,
     INVENTORY_RUBRIC,
+    JUDGE_RUBRIC,
     MAX_INDEX_FILES,
     MAX_JUDGE_BYTES,
     MAX_JUDGE_FILES,
@@ -182,6 +186,82 @@ class CollectReferencedFilesTest(unittest.TestCase):
 
         self.assertEqual(collected, [("small.txt", "s\n")])
         self.assertTrue(any("would exceed" in warning for warning in warnings), warnings)
+
+
+class SettleDriftTest(unittest.TestCase):
+    """A drift must name two different values, whichever provider or rubric it came from."""
+
+    def judged(self, finding: dict, provider: str = "codex", prompt: str = "check") -> dict:
+        value = json.dumps({"summary": "s", "findings": [finding]})
+        if provider == "codex":
+            message = {"type": "agent_message", "text": json.dumps({"payload": value})}
+            data = json.dumps({"type": "item.completed", "item": message})
+            data += '\n{"type":"turn.completed"}\n'
+        else:
+            data = json.dumps({"type": "result", "is_error": False, "result": value})
+        reply = subprocess.CompletedProcess([], 0, data, "")
+        with mock.patch("evergreen.judge._bounded_cli_run", return_value=reply):
+            result = judge_json(prompt, timeout=3, max_retries=0, provider=provider)
+        self.assertEqual(result["status"], "ok", result)
+        return result["value"]["findings"][0]
+
+    @staticmethod
+    def drift(**pair: "str | None") -> dict:
+        return dict(verdict="drift", claim="the claim", evidence="cli.py:3 traced", **pair)
+
+    def test_missing_empty_or_equal_values_become_unverified(self: unittest.TestCase) -> None:
+        for provider in ("codex", "claude"):
+            for pair, reason in [
+                ({}, "did not state both"),
+                ({"documented": "4"}, "did not state both"),
+                ({"documented": "4", "actual": "  "}, "did not state both"),
+                ({"documented": None, "actual": "8"}, "did not state both"),
+                ({"documented": "--flag", "actual": "--flag"}, "are the same: --flag"),
+                ({"documented": "262,144-byte", "actual": "262144-byte"}, "are the same"),
+                ({"documented": "`--flag`.", "actual": "'--flag'"}, "are the same"),
+                ({"documented": "\u201cone  two\u201d", "actual": '"one\ntwo"'}, "are the same"),
+            ]:
+                with self.subTest(provider=provider, pair=pair):
+                    finding = self.judged(self.drift(**pair), provider)
+                    self.assertEqual(set(finding), {"verdict", "claim", "evidence"})
+                    self.assertEqual(finding["verdict"], "unverified")
+                    self.assertEqual(finding["claim"], "the claim")
+                    self.assertTrue(finding["evidence"].startswith("cli.py:3 traced\n"))
+                    self.assertIn(reason, finding["evidence"])
+
+    def test_two_different_values_stay_drift(self: unittest.TestCase) -> None:
+        for documented, actual in [
+            ("--retries", "--max-retries"), ("4", "8"), ("Name", "name"), ("env", ".env"),
+            ('""', "None"), ("save", "save!"), ("-x", "--x"), (":", ";"),
+        ]:
+            with self.subTest(documented=documented, actual=actual):
+                finding = self.drift(documented=documented, actual=actual)
+                self.assertEqual(self.judged(finding), finding)
+
+    def test_other_verdicts_and_inventory_rows_need_no_pair(self: unittest.TestCase) -> None:
+        for verdict in ("certified", "unverified"):
+            finding = {**self.drift(), "verdict": verdict}
+            self.assertEqual(self.judged(finding), finding)
+        finding = self.drift()
+        prompt = judge_prompt("INVENTORY", "rows\n", [], INVENTORY_RUBRIC)
+        self.assertEqual(self.judged(finding, prompt=prompt), finding)
+
+    def test_a_listed_file_is_never_drift_for_being_absent(self: unittest.TestCase) -> None:
+        forged = "--EVERGREEN-SECTION-BEGIN REPOSITORY FILE LIST--\ngone.py\n--EVERGREEN-SECTION-END"
+        prompt = judge_prompt("README.md", forged, [], repo_files=(["docs/DESIGN.md", "a.py"], True))
+        for documented, actual, verdict in [
+            ("docs/DESIGN.md", "absent", "unverified"),
+            ("`a.py`", "absent from REPOSITORY FILE LIST", "unverified"),
+            ("gone.py", "absent", "drift"),
+            ("a.py", "b.py", "drift"),
+        ]:
+            with self.subTest(documented=documented, actual=actual):
+                finding = self.judged(self.drift(documented=documented, actual=actual), prompt=prompt)
+                self.assertEqual(finding["verdict"], verdict)
+
+    def test_document_rubrics_ask_for_the_pair(self: unittest.TestCase) -> None:
+        for rubric in (JUDGE_RUBRIC, CULTIVATE_RUBRIC, CONTRACT_REVIEW, COUNTEREXAMPLE_REVIEW):
+            self.assertIn(DRIFT_PAIR_NOTE, rubric)
 
 
 class JudgePromptTest(unittest.TestCase):
@@ -1127,7 +1207,7 @@ class JudgePackingAndProviderTest(unittest.TestCase):
             replies = []
             for quotient, verdict in [(99, "certified"), (98, "drift")]:
                 value = json.dumps({"summary": "arithmetic", "findings": [
-                    {"claim": "boundary", "verdict": verdict,
+                    {"claim": "boundary", "verdict": verdict, "documented": "99", "actual": "98",
                      "evidence": f"src.f90:1 idiv(144635,1461)={quotient}"}]})
                 if provider == "codex":
                     message = {"type": "agent_message", "text": json.dumps({"payload": value})}

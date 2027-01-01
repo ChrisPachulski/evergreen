@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the `directory` branch: the Markdown-only edition that claude.ai/directory lists.
+# Build the `directory` branch: the edition without hooks or programs that claude.ai/directory lists.
 # The directory accepts hooks and bundled programs only from Verified organizations, so this
 # edition carries the skill, the winnow/flourish/cultivate commands, LICENSE, and its own README and
 # PRIVACY from directory/. No images: an unverified bundle may not carry them; the listing icon is

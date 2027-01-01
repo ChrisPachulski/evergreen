@@ -138,7 +138,7 @@ Rules:
 Output, per finding: `[high|med|low] category rung  file:line — what's wrong (cite the code) → fix | flag`
 Open with the mode: `evergreen [light]:`. light must never emit a `prose` finding.
 Rung is which ladder rung proved it: `path · contract · snippet · prose`. Name the one that
-actually proved it; `prose` is the only one with no mechanical check behind it.
+actually proved it; `prose` is the only one `light` leaves out.
 Exempt docs go on a trailing `left alone:` line, never as a finding or a suggested edit, not even an added note.
 Surface still matches → one line: `evergreen: docs still match`.
 

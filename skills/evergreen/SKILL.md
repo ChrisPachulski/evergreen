@@ -40,10 +40,10 @@ pass on a different provider. Over prose, in winnow, seed, and flourish:
 `python3 "${CLAUDE_PLUGIN_ROOT}/cli/evergreen" judge --repo . --doc <doc> --json` per doc in scope
 packs the doc plus the in-repo files it names into one isolated codex call, resolves the model
 from the host's own codex configuration (never hardcode a model name here, it goes stale the week the next tier ships), and
-returns a certified, drift, or unverified verdict per claim. The report carries the summed block
+returns a certified, drift, or unverified verdict for each claim it reports. Your report carries the summed block
 verbatim, `judge: <provider> ok — docs K, certified N, drift D, unverified U`; a claim the judge calls drift goes back through the trial before the run reports.
 Over the surface inventory, in seed and the till command, `--inventory <till.json>` reads the
-source files and rules on every row, listing what the grammar missed. Over cultivate's delete,
+source files and rules on every row, listing what the grammar missed in those files. Over cultivate's delete,
 untrack, flag, unsettled, and exposure rows, `--rubric cultivate` rules on whether each conclusion
 follows from the evidence shown. It does *not* bind judgments made before anything is written
 (seed's worthiness) or judgments with no external arbiter (flourish's craft trial, whose outside
@@ -277,7 +277,7 @@ Category: `in_code_not_docs` · `in_docs_not_code` · `name_mismatch` · `releas
 Prose/comment rot lenses: `contradiction` ·
 `stale-reference` · `signature-mismatch` · `outdated-example` · `resolved-marker` · `orphaned-comment`.
 Rung (which ladder rung *proved* it, independent of category): `path · contract · snippet · prose`. Report the rung that actually proved the finding, never the cheapest-sounding one.
-`prose` is the only rung with no mechanical check behind it, so a run heavy
+`prose` is the only rung `light` mode leaves out, so a run heavy
 in `prose` findings is a fact about the semantic pass worth knowing.
 Each finding carries a severity, a rung, and a fix-or-flag call.
 
