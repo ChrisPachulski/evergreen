@@ -319,11 +319,12 @@ candidate set; it never suppresses a candidate, and it never settles the semanti
 
 For behavior that depends on helpers, pass the implementation with `--source` and add
 `--follow-calls` to the document judge. This opts into sending up to eight additional
-tracked files that declare functions called in the explicit sources. C++ calls can match
+tracked files that declare functions called in the explicit sources or in the document.
+Calls in the document take priority and can bring in a class constructor used by an example
+or a public header declaring a C function. C++ calls can match
 template definitions across source and header suffixes, including inline implementation files.
-Other languages use matching suffixes.
-The search follows one level. It ranks C++ helpers first by matches to calls with explicit
-template arguments, then ranks all helpers by the number of matching names. It examines
+Other languages use matching suffixes. The search follows one level. Ties on document
+matches favor explicit C++ template calls, then the total number of matching names. It examines
 up to 1,000 eligible paths and 8 MiB of source text. The usual file, byte, and sensitive-path
 limits still apply. A name match supplies context and can be ambiguous.
 

@@ -95,7 +95,11 @@ JUDGE_RUBRIC = (
     "call sites. State the supporting constraints. Avoid hypothetical broken installations, "
     "invented workarounds and undocumented special cases. Names and comments alone prove "
     "nothing. If the verdict genuinely depends on unseen behavior, name the exact open question "
-    "and its impact. An omitted implementation is not evidence of a missing feature. A log "
+    "and its impact. An omitted implementation is not evidence of a missing feature. For a "
+    "documented call, check the public declaration as well as the body. If the supplied "
+    "interface is complete for that call, compare the exact name and accepted arguments. "
+    "Account for aliases, re-exports, macros and conditional declarations. Cite the interface "
+    "and explain what closes the set of alternatives. An excerpt cannot establish absence. A log "
     "message alone does not establish a process exit status. Separate what causes a failure "
     "from what reaches the caller. Trace handlers, wrappers, and conversions all the way to "
     "the public boundary. A wrapper preserving a cause does not refute a claim about that cause. "
@@ -484,9 +488,10 @@ def _cpp_definitions(masked: bytes, wanted: set[str]) -> set[str]:
 
 def _called_sources(
     repo: Path, tracked: list[str], sources: list[tuple[str, str]], excluded: set[str],
-    warnings: list[str],
+    warnings: list[str], document: str = "",
 ) -> list[str]:
-    """Rank tracked files defining calls from explicit sources, without following further calls."""
+    """Find one hop of definitions for calls in the document and explicit sources."""
+    examples = {token.decode("ascii") for token in CALL_SITE.findall(document.encode())}
     calls: dict[str, set[str]] = {}
     templates: set[str] = set()
     for name, text in sources:
@@ -508,6 +513,9 @@ def _called_sources(
         else:
             names = {token.decode("ascii") for token in CALL_SITE.findall(masked)}
             names.difference_update(row[3] for row in _reachable_declarations(masked, suffix))
+        if suffix == ".c" and examples:
+            calls.setdefault(".h", set()).update(examples)
+        names.update(examples)
         if names:
             for target in CPP_EXTENSIONS if cpp else (suffix,):
                 calls.setdefault(target, set()).update(names)
@@ -542,12 +550,16 @@ def _called_sources(
         else:
             masked = _masked_literals(payload, suffix)
             matches = {row[3] for row in _reachable_declarations(masked, suffix)} & calls[suffix]
+        if suffix == ".h" and ".c" in calls:
+            header = _masked_literals(payload, ".h")
+            matches.update(row[3] for row in _reachable_declarations(header, ".h")
+                           if row[3] in examples)
         if matches:
             specialized = len(matches & templates) if suffix in CPP_EXTENSIONS else 0
-            ranked.append((-specialized, -len(matches), name))
+            ranked.append((-len(matches & examples), -specialized, -len(matches), name))
     if len(ranked) > MAX_HELPER_FILES:
         warnings.append("helper source search truncated at the file limit")
-    return [name for _, _, name in sorted(ranked)[:MAX_HELPER_FILES]]
+    return [row[-1] for row in sorted(ranked)[:MAX_HELPER_FILES]]
 
 
 def collect_referenced_files(
@@ -645,7 +657,9 @@ def collect_referenced_files(
         total += len(content.encode())
     if follow_calls:
         explicit = [(name, text) for name, text in collected if name in explicit_set]
-        helpers = _called_sources(repo, tracked, explicit, set(by_path) | {exclude_path or ""}, warnings)
+        helpers = _called_sources(
+            repo, tracked, explicit, set(by_path) | {exclude_path or ""}, warnings, text,
+        )
         denied = withheld_paths(repo, helpers, ())
         for name in helpers:
             if name in denied:

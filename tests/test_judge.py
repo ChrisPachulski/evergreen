@@ -986,6 +986,30 @@ class JudgePackingAndProviderTest(unittest.TestCase):
         self.assertEqual([name for name, _ in files], ["sample.cpp", "detail.h", "base.hpp"])
         self.assertEqual((warnings, held), ([], []))
 
+    def test_follow_calls_resolves_documented_entry_points(self: unittest.TestCase) -> None:
+        self.git("init", "-q")
+        for name, body in {
+            "output.py": "def print_line(value): print(value)",
+            "runner.py": "class CaptureRunner:\n    def run(self): return record()",
+            "record.py": "def record(): return 42",
+            "table.c": "int lookup(int key) { return key; }",
+            "table.h": "int lookup(int key);",
+            "other.h": "int unrelated(int key);",
+        }.items():
+            (self.repo / name).write_text(body)
+        self.git("add", ".")
+        for entry, claim, expected in [
+            ("output.py", "Use CaptureRunner().run()", "runner.py"),
+            ("table.c", "Call lookup(5)", "table.h"),
+        ]:
+            files, warnings, held = collect_referenced_files(
+                self.repo, claim, extra_sources=(entry,), follow_calls=True,
+            )
+            self.assertEqual([path for path, _ in files], [entry, expected])
+            self.assertEqual((warnings, held), ([], []))
+        files, _, _ = collect_referenced_files(self.repo, "CaptureRunner()", follow_calls=True)
+        self.assertEqual(files, [])
+
     def test_follow_calls_uses_only_explicit_one_hop_evidence(self: unittest.TestCase) -> None:
         self.git("init", "-q")
         for name, text in {

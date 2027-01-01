@@ -104,7 +104,7 @@ def parser():
     )
     judge.add_argument(
         "--follow-calls", action="store_true",
-        help="include tracked files defining functions called from explicit --source files",
+        help="include tracked declarations for calls in the document and explicit --source files",
     )
     judge.add_argument(
         "--allow-sensitive-path", action="append", default=[], metavar="PATH",
