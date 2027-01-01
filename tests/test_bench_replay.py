@@ -215,6 +215,24 @@ class ReplayTests(unittest.TestCase):
                 with self.subTest(reason=reason):
                     self.assert_refused(arguments, reason)
 
+    def test_cli_refuses_rows_of_the_wrong_shape(self):
+        labelled = {"id": "a", "label": "consistent", "category": None}
+        cases = [([1], (), "row 1 is not an object"), ([self.row(), None], (), "row 2 is not an object"),
+                 (["x"], (), "not an object"), ([[]], (), "not an object"),
+                 ([{"id": ["a"]}], (), "id that is not a scalar"),
+                 ([{"id": "a", "got": 1}], (), "got or stages"),
+                 ([{"id": "a", "got": {"stages": [1]}}], (), "got or stages"),
+                 ([{"id": "a"}], ("--compare-snap",), "no label and category"),
+                 ([{**labelled, "language": 3}], ("--compare-snap",), "language that is not text"),
+                 ([{**labelled, "got": {"stages": {"snap": 1}}}], ("--compare-snap",), "snap stage")]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "artifact.json"
+            for rows, flags, reason in cases:
+                for document in ({"schema_version": 1, "rows": rows}, rows):
+                    with self.subTest(document=document):
+                        path.write_text(json.dumps(document))
+                        self.assert_refused([path, "--resolver", "v1", *flags], reason)
+
     def test_cli_lets_a_bug_surface(self):
         from eval.bench import replay
 

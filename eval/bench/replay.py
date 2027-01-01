@@ -213,6 +213,29 @@ def _snap_cell(result):
     return f"{result['precision']:.3f}/{result['recall']:.3f}/{result['f1']:.3f}"
 
 
+def _require_shape(rows, compare_snap):
+    """Refuse rows that are not the objects replay reads: each a mapping, its got, its stages, and, for the
+    snap comparison, its snap stage and labels too."""
+    for number, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            raise ValueError(f"artifact row {number} is not an object")
+        if isinstance(row.get("id"), (dict, list)):
+            raise ValueError(f"artifact row {number} has an id that is not a scalar")
+        got = row.get("got") or {}
+        stages = got.get("stages") or {} if isinstance(got, dict) else {}
+        if not isinstance(got, dict) or not isinstance(stages, dict):
+            raise ValueError(f"artifact row {number} has a got or stages that is not an object")
+        if not compare_snap:
+            continue
+        snap = stages.get("snap") or {}
+        if not isinstance(snap, dict) or not isinstance(snap.get("value") or {}, dict):
+            raise ValueError(f"artifact row {number} has a snap stage that is not an object")
+        if not isinstance(row.get("language", "unknown"), str):
+            raise ValueError(f"artifact row {number} has a language that is not text")
+        if "label" not in row or "category" not in row:
+            raise ValueError(f"artifact row {number} has no label and category to compare against")
+
+
 def _require_replayable(rows):
     """Refuse a public projection, or pair ids repeated across one invocation's artifacts."""
     seen = set()
@@ -242,6 +265,7 @@ def _replay_main(argv):
         document, digest = artifact_snapshot(path)
         rows.extend(artifact_rows(document))
         hashes.append(digest)
+    _require_shape(rows, args.compare_snap)
     _require_replayable(rows)
     replayed = replay_rows(rows, args.resolver, expect_stored=args.expect_stored)
     completed = sum(row["got"]["final_status"] == "complete" for row in replayed)

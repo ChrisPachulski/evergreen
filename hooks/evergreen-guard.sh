@@ -226,7 +226,7 @@ fi
 # certify the wrong set of files, so a location the classifier cannot follow is refused, and so is
 # one it names that does not exist yet (created, copied, or moved earlier in the same command).
 refuse_unresolved() {
-  echo "evergreen guard: cannot tell which repository or index this commit or release tag uses (a cd or git -C to a computed path or one that does not exist yet, a shell directory that is outside any repository or was not reported, more than one relative cd, more directories than the guard inspects, GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR, --git-dir/--work-tree, or a substitution, heredoc delimiter, or arithmetic nested too deep or too ambiguous to read); run it with literal paths and the default index, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
+  echo "evergreen guard: cannot tell which repository or index this commit or release tag uses (a cd or git -C to a computed path or one that does not exist yet, a shell directory that is outside any repository or was not reported, more than one relative cd, a relative cd while CDPATH is set, a path longer than the system accepts, more directories than the guard inspects, GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE/GIT_COMMON_DIR, --git-dir/--work-tree, a git command that a filter, a computation, or a brace expansion builds, or a substitution, heredoc delimiter, or arithmetic nested too deep or too ambiguous to read); run it with literal paths and the default index, or set EVERGREEN_GUARD=off to bypass deliberately." >&2
   exit 2
 }
 [ "$intent" = "unresolved" ] && refuse_unresolved

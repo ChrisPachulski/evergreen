@@ -2,12 +2,14 @@
 """Classify decoded Bash tool input for the evergreen commit guard.
 
 The threat boundary is recognizable Git intent in shlex-tokenized subcommand position — the
-first non-option token after a `git` word — not arbitrary commands computed through variables,
-the output of substitutions, aliases, or shell evaluation. A command written literally inside a
+first non-option token after a `git` word — not arbitrary commands computed through the environment,
+the output of programs, or aliases. A command written literally inside a
 `$(...)` or backtick substitution runs, so its body is scanned like any other command, and so is
 the text a shell, `eval`, or `source` is handed when it is written in the call and only printed on
-the way (`bash -c "$(cat <<'EOF' ... EOF)"`, `eval "$(printf ...)"`, `bash <<< '...'`). Words
-inside quoted arguments (commit messages, pathspecs) are single tokens and never create intent.
+the way (`bash -c "$(cat <<'EOF' ... EOF)"`, `eval "$(printf ...)"`, `bash <<< '...'`,
+`echo '...' | bash`), or kept in a variable the call sets (`s='...'; eval "$s"`, `c='...'; $c`). The
+words a brace expansion builds are read when they may be git or its subcommand (`git {commit,-a}`).
+Words inside quoted arguments (commit messages, pathspecs) are single tokens and never create intent.
 Unparseable input (unbalanced quotes) degrades to coarse quote-stripped splitting, which may fail
 closed. Beyond add/commit, a `git tag` creation whose refname begins `evergreen--v` is
 classified for the release certification gate, and refused beside any other git invocation; tag
@@ -35,6 +37,7 @@ copied into a file — and never on a line that also reaches a shell, `eval`, or
 resolves toward scanning more text: recursion can only add detected intent, never hide it.
 """
 
+import bisect
 import functools
 import itertools
 import json
@@ -195,7 +198,31 @@ WRAPPER_VALUE_OPTIONS = {
 # Reserved words that may open a command position: the command they introduce is further right,
 # so `if GIT_DIR=x git commit` and `do cd x` are read past them.
 CONTROL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!"}
-ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# `x=1`, `x+=1`, and an array element's `x[0]=1`. A subscript holding spaces reaches `_command_word` as
+# several words, the last of which closes it.
+ASSIGNMENT_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)(\[.*?\])?\+?=", re.DOTALL)
+SUBSCRIPT_END_RE = re.compile(r"\]\+?=")
+# Commands, besides COMMAND_WRAPPERS, that run the words after their own options and operands.
+RUNNERS = {"sudo", "doas", "timeout", "gtimeout", "xargs", "setsid", "caffeinate", "watch"}
+# Commands that read a pipe as data, so a shell's name among their arguments is only a word.
+PIPE_READERS = STDIN_INTERPRETERS | STDIN_WRITERS | {
+    "grep", "egrep", "fgrep", "rg", "sort", "uniq", "head", "tail", "wc", "cut", "tr", "less", "more",
+    "echo", "printf", "read", "diff", "git",
+}
+# Each word that opens a compound command, with the word that closes it.
+BLOCKS = {"if": "fi", "while": "done", "until": "done", "for": "done", "select": "done", "case": "esac"}
+# Words that hand variables a value without an assignment.
+ASSIGNING_WORDS = {"for", "select", "read", "printf"}
+CDPATH_NAMES = {"CDPATH", "cdpath"}
+CDPATH_DEFAULT_RE = re.compile(r"\$\{CDPATH:?=")
+# Words that may stand before the one that opens or closes a compound command.
+OPENING_WORDS = CONTROL_KEYWORDS - BLOCKS.keys() | {"time"}
+# Words the shell keeps for itself where a command may start, bash's and zsh's.
+RESERVED_WORDS = CONTROL_KEYWORDS | BLOCKS.keys() | set(BLOCKS.values()) | {
+    "time", "function", "coproc", "in", "always", "repeat", "foreach", "end",
+}
+# An operand `cd` never looks up in CDPATH.
+DIRECT_PATH_RE = re.compile(r"/|\.\.?(?:/|\Z)")
 # Every scan of a nested body (eval/-c string, heredoc, substitution) is one level deeper. Past this
 # many levels, or this many bodies in all, the command is refused outright: an uncapped walk let
 # 1050 nested `$(` exhaust the Python stack, and the crash fell through to a fallback that allowed
@@ -232,6 +259,16 @@ FACT_SERIAL = itertools.count()
 # the hook an index read inside its timeout, and resolving every `-C` against every `cd` once let 1600
 # of each print 2.5 million lines.
 MAX_TARGETS = 32
+# The longest directory operand followed, and the longest chain of them. PATH_MAX is 4096 on Linux and 1024
+# on macOS, so no system call takes a longer one, and normalizing 700 KB of it took 8 s of CPU.
+MAX_PATH = 4096
+# Words one brace expansion may build, past which it is not read: `{1..9}{1..9}...` grows without end.
+MAX_BRACE_WORDS = 1000
+# Values kept for one variable, and combinations of them read for one command.
+MAX_VALUES = 16
+MAX_READINGS = 64
+# Stands in a variable's value for output this file cannot tell that may be a git command.
+UNREAD = "\x1e"
 # Shell operators, and the characters that make them up. shlex glues adjacent operator characters
 # into one token (`);`, `()`), which is split back into its operators before any is read.
 OPERATOR_CHARACTERS = ";&|(){}"
@@ -239,7 +276,37 @@ OPERATOR_RE = re.compile(r";;&|;;|;&|\|&|&&|\|\||[;&|(){}]")
 # shlex drops the quotes, after which a quoted `;` or `>` reads exactly like the operator. Each one
 # is swapped for a private-use character before tokenizing and swapped back once operators are read.
 MARK_QUOTED = {ord(sign): 0xE000 + place for place, sign in enumerate(OPERATOR_CHARACTERS + "<>")}
-UNMARK_QUOTED = {mark: sign for sign, mark in MARK_QUOTED.items()}
+# A `$` in double quotes expands to one word and one in single quotes not at all, so each has its own mark.
+DOUBLE_QUOTED_DOLLAR = chr(0xE010)
+LITERAL_DOLLAR = chr(0xE011)
+MARK_DOUBLE_QUOTED = {**MARK_QUOTED, ord("$"): DOUBLE_QUOTED_DOLLAR}
+MARK_LITERAL = {**MARK_QUOTED, ord("$"): LITERAL_DOLLAR}
+UNMARK_QUOTED = {
+    **{mark: sign for sign, mark in MARK_QUOTED.items()}, ord(DOUBLE_QUOTED_DOLLAR): "$", ord(LITERAL_DOLLAR): "$",
+}
+OPEN_BRACE, CLOSE_BRACE, OPEN_PAREN, CLOSE_PAREN = (f"{sign}{chr(MARK_QUOTED[ord(sign)])}" for sign in "{}()")
+# A variable's expansion in a marked word, zsh's `$=x` and `${(z)x}` included: (name, name, name, operator).
+VARIABLE_RE = re.compile(
+    rf"[${DOUBLE_QUOTED_DOLLAR}](?:([A-Za-z_][A-Za-z0-9_]*)|=([A-Za-z_][A-Za-z0-9_]*)"
+    rf"|[{OPEN_BRACE}](?:[{OPEN_PAREN}][^{CLOSE_PAREN}]{{0,9}}[{CLOSE_PAREN}])?[=~^!#]{{0,3}}"
+    rf"([A-Za-z_][A-Za-z0-9_]*)([^{CLOSE_BRACE}]{{0,200}})[{CLOSE_BRACE}])"
+)
+VARIABLE_NAME_RE = re.compile(r"\$(?:=|\{(?:\([^)]{0,9}\))?[=~^!#]{0,3})?([A-Za-z_][A-Za-z0-9_]*)")
+# The words of marked text, runs of operators, and redirections, for `_braces_expanded`.
+MARKED_WORD_RE = re.compile(
+    r"""((?:[^\s;&|()<>'"\\]+|'[^']*'|"[^"\\]*(?:\\.[^"\\]*)*"|\\.)+)|([;&|()]+)|([<>]+)""", re.DOTALL
+)
+BRACE_PIECE_RE = re.compile(r"""([{},])|[^{},'"\\]+|'[^']*'|"[^"\\]*(?:\\.[^"\\]*)*"|\\.""", re.DOTALL)
+BRACE_SEQUENCE_RE = re.compile(
+    r"(?:(-?\d{1,18})\.\.(-?\d{1,18})|([A-Za-z])\.\.([A-Za-z]))(?:\.\.(-?\d{1,18}))?"
+)
+NUMBERED_MARK_RE = re.compile(f"{COMPUTED}(\\d+){COMPUTED}")
+# A command that prints its words and runs none of them.
+ONLY_PRINTS_RE = re.compile(r"\s*(?:echo|printf)(?:\s[^;&|<>()`$\n]*)?")
+# An argument `eval` reads as the word it is.
+PLAIN_ARGUMENT_RE = re.compile(r"[A-Za-z0-9_./:=@%+,-]+")
+# A command that a newline surely ends, whatever text follows it.
+SELF_CONTAINED_RE = re.compile(r"""(?:[^'"\\({`<#]|'[^']*')*""")
 # `$'...'` is a quoted word whose backslash escapes the shell decodes; shlex knows neither the `$`
 # nor the escapes, so `$'evergreen--v9'` read as `$evergreen--v9` and created no intent.
 ANSI_C_RE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
@@ -433,8 +500,9 @@ def _command_word(
     (wrapper, letter or long name)."""
     wrapper = ""
     skip = False
+    closing = -1
     for index, token in enumerate(segment):
-        if skip:
+        if skip or index <= closing:
             skip = False
             continue
         if token.startswith("-") and (token != "-" or wrapper == "env"):
@@ -456,6 +524,10 @@ def _command_word(
             continue
         if token in CONTROL_KEYWORDS or ASSIGNMENT_RE.match(token):
             continue
+        if SUBSCRIPT_RE.match(token):
+            closing = next((at for at in range(index + 1, len(segment)) if SUBSCRIPT_END_RE.search(segment[at])), -1)
+            if closing > index:
+                continue
         if _basename(token) in COMMAND_WRAPPERS:
             wrapper = _basename(token)
             continue
@@ -1029,7 +1101,7 @@ def _lexed(command: str) -> list[str]:
         text = piece.group(kind)
         if kind > 2:
             if kind == 5 and "\\" in text:
-                text = re.sub(r'\\(["\\$`])', r"\1", text)
+                text = re.sub(rf'\\(["\\$`{LITERAL_DOLLAR}])', r"\1", text)
             pieces = [] if pieces is None else pieces
             pieces.append(text)
             continue
@@ -1050,7 +1122,8 @@ def shell_tokens(command: str) -> list[str]:
 
 def _marked_quotes(text: str) -> str:
     """text with every operator character that is quoted, escaped, or inside `${...}` swapped for its
-    private-use mark, and each redirection glued to the word before it (`HEAD>log`) set apart."""
+    private-use mark, each `$` that is quoted or escaped for its own, and each redirection glued to the
+    word before it (`HEAD>log`) set apart."""
     pieces = []
     quote = None
     braces = 0
@@ -1065,7 +1138,7 @@ def _marked_quotes(text: str) -> str:
             if end > index:
                 piece = text[index:end]
                 descriptor = descriptor and not piece.strip("0123456789")
-                pieces.append(piece.translate(MARK_QUOTED) if quote else piece)
+                pieces.append(piece.translate(MARK_LITERAL if quote == "'" else MARK_QUOTED) if quote else piece)
                 index = end
                 continue
         else:
@@ -1073,9 +1146,11 @@ def _marked_quotes(text: str) -> str:
         character = text[index]
         end = index + 1
         literal = quote is not None or braces > 0
+        marking = MARK_DOUBLE_QUOTED if quote == '"' else MARK_QUOTED
         if quote != "'" and character == "\\":
             end += 1
             literal = True
+            marking = MARK_LITERAL
         elif quote != "'" and text.startswith("${", index):
             end += 1
             braces += 1
@@ -1086,7 +1161,7 @@ def _marked_quotes(text: str) -> str:
             quote = None if quote else character
         piece = text[index:end]
         if literal:
-            piece = piece.translate(MARK_QUOTED)
+            piece = piece.translate(marking)
         elif character in "<>" and not descriptor and text[index - 1] not in "<>":
             piece = " " + piece
         ends_word = not literal and (character.isspace() or character in OPERATOR_CHARACTERS)
@@ -1096,15 +1171,180 @@ def _marked_quotes(text: str) -> str:
     return "".join(pieces)
 
 
-def _command_tokens(text: str) -> "tuple[list[str], bool]":
-    """(tokens, coarse) for prepared command text, with quoted operator characters still marked.
+def _brace_sequence(items: list) -> "list[str] | None":
+    """The words of a `{a..c}` or `{1..9..2}` whose inside is items, one more than are read when there are
+    too many, or None when it is no sequence and its braces are literal."""
+    text = "".join(items) if all(isinstance(item, str) for item in items) else ""
+    found = BRACE_SEQUENCE_RE.fullmatch(text)
+    if found is None:
+        return None
+    low, high, first, last, step = found.groups()
+    begin, stop = (int(low), int(high)) if low else (ord(first), ord(last))
+    stride = max(1, abs(int(step or 1)))
+    count = min(abs(stop - begin) // stride + 1, MAX_BRACE_WORDS + 1)
+    _spend(count)
+    values = [begin + (stride if stop >= begin else -stride) * place for place in range(count)]
+    width = max(len(low), len(high)) if low and re.search(r"(?:^|\.\.)-?0\d", text) else 0
+    return [str(value).zfill(width) if low else chr(value) for value in values]
+
+
+def _brace_parts(word: str) -> "list | None":
+    """word as the pieces it is built from, each a text or a tuple of alternatives made of such pieces, or
+    None when no brace expansion is in it. A brace nothing matches, or one around a single word, is text."""
+    found = False
+    frames: "list[list[list]]" = [[[]]]
+    for piece in BRACE_PIECE_RE.finditer(word):
+        _spend(1)
+        sign = piece.group(1)
+        if sign == "{":
+            frames.append([[]])
+        elif sign == "," and len(frames) > 1:
+            frames[-1].append([])
+        elif sign == "}" and len(frames) > 1:
+            branches = frames.pop()
+            sequence = _brace_sequence(branches[0]) if len(branches) == 1 else None
+            if sequence is not None:
+                branches = [[value] for value in sequence]
+            elif len(branches) == 1:
+                frames[-1][-1] += ["{", (branches[0],), "}"]
+                continue
+            found = True
+            frames[-1][-1].append(tuple(branches))
+        else:
+            frames[-1][-1].append(piece.group())
+    while len(frames) > 1:
+        branches = frames.pop()
+        for number, branch in enumerate(branches):
+            frames[-1][-1] += ["," if number else "{", (branch,)]
+    return frames[0][0] if found else None
+
+
+def _brace_words(parts: list) -> "list[str]":
+    """The words a brace expansion builds, in order. Past MAX_BRACE_WORDS it raises AmbiguousSubstitution."""
+    words = [""]
+    for literal, run in itertools.groupby(parts, key=lambda part: isinstance(part, str)):
+        for part in ["".join(run)] if literal else run:
+            options = [part] if literal else []
+            for branch in () if literal else part:
+                options += _brace_words(branch)
+                if len(options) > MAX_BRACE_WORDS:
+                    raise AmbiguousSubstitution
+            if len(words) * len(options) > MAX_BRACE_WORDS:
+                raise AmbiguousSubstitution
+            _spend(1 + (len(words) * sum(map(len, options)) + len(options) * sum(map(len, words))) // 16)
+            words = [word + option for word in words for option in options]
+    return words
+
+
+def _git_braces(text: str, start: int, braced: "list[tuple[int, int, list]]") -> "list[tuple[int, int, str]]":
+    """(begin, end, words) for each brace expansion of the command starting at start in marked text, when one
+    may build git or its subcommand; those that only build arguments are left for `_brace_expands` to judge.
+
+    One too long to read raises AmbiguousSubstitution where the command may be git."""
+    def read_words(text: str) -> "list[str]":
+        return [
+            NUMBERED_MARK_RE.sub("", word).translate(UNMARK_QUOTED)
+            for word in _without_redirections(_lexed(text)) if word.strip("{}")
+        ]
+
+    for number, (begin, end, _parts) in enumerate(braced):
+        words = read_words(text[start:begin])
+        head = _command_word(words)
+        wrapped = any(_basename(word) in COMMAND_WRAPPERS for word in words)
+        if head is None and not wrapped and ASSIGNMENT_RE.match(text[begin:begin + MAX_DELIMITER]):
+            continue  # no brace expands in an assignment
+        name = _basename(head[1]) if head else ""
+        computed = head is not None and ("$" in head[1] or not head[1])
+        calls = [place for place, word in enumerate(words) if _basename(word) == "git"]
+        if any(_subcommand_index(words, call) is not None for call in calls) or name in ("echo", "printf") or (
+            head and not calls and not computed and name not in RUNNERS
+        ):
+            return []
+        built: "list[tuple[int, int, str]]" = []
+        read = begin
+        try:
+            for opens, stop, parts in braced[number:]:
+                words += read_words(text[read:opens])
+                _spend(len(words) // 4)
+                if any(_basename(word) == "git" and _subcommand_index(words, at) for at, word in enumerate(words)):
+                    break  # what follows the subcommand is an argument
+                built.append((opens, stop, " ".join(_brace_words(parts))))
+                words += read_words(built[-1][2])
+                read = stop
+        except AmbiguousSubstitution:
+            # An array's elements (`a=({1..5000})`) are no command.
+            word = text[begin:end]
+            commands = head is None and text[max(start - 2, 0):start] != "=(" and re.search("[A-Za-z]", word)
+            if commands or name == "git" or (name in RUNNERS and (calls or _names_git(word))):
+                raise
+            return []
+        return built if name not in RUNNERS or any(_basename(word) == "git" for word in words) else []
+    return []
+
+
+def _braces_expanded(
+    text: str, marks: "dict[int, tuple[str, bool]]",
+) -> "tuple[str, dict[int, tuple[str, bool]]]":
+    """Marked text with each brace expansion that may build git or its subcommand (`git {commit,-a}`) replaced
+    by the words it builds, as bash and zsh do before anything else, and marks renumbered to match."""
+    if "{" not in text or not ("," in text or ".." in text):
+        return text, marks
+    _spend(len(text) // 16)
+    numbers = itertools.count()
+    numbered = re.sub(COMPUTED, lambda _mark: f"{COMPUTED}{next(numbers)}{COMPUTED}", text)
+    built: "list[tuple[int, int, str]]" = []
+    braced: "list[tuple[int, int, list]]" = []
+    target = False
+    start = 0
+    for piece in itertools.chain(MARKED_WORD_RE.finditer(numbered), [None]):
+        _spend(1)
+        word = piece.group(1) if piece else None
+        if word and word not in ("{", "}"):
+            parts = _brace_parts(word) if "{" in word and not target else None
+            if parts is not None:
+                braced.append((piece.start(), piece.end(), parts))
+            target = False
+        elif piece and piece.group(3):
+            target = True
+        else:
+            built += _git_braces(numbered, start, braced) if braced else []
+            braced = []
+            target = False
+            start = piece.end() if piece else 0
+    if not built:
+        return text, marks
+    pieces = []
+    last = 0
+    for begin, end, words in built:
+        pieces += [numbered[last:begin], words]
+        last = end
+    old: "list[int]" = []
+    joined = NUMBERED_MARK_RE.sub(
+        lambda mark: old.append(int(mark.group(1))) or COMPUTED, "".join(pieces) + numbered[last:]
+    )
+    return joined, {new: marks[number] for new, number in enumerate(old) if number in marks}
+
+
+def _command_tokens(
+    text: str, marks: "dict[int, tuple[str, bool]]",
+) -> "tuple[list[str], bool, dict[int, tuple[str, bool]]]":
+    """(tokens, coarse, marks) for prepared command text, with quoted operator characters still marked.
 
     Coarse means the quoting is unbalanced: the words come from a plain split, quoted text included,
     and which operators end a command is a guess."""
     try:
-        return _split_operators(_lexed(_marked_quotes(text))), False
+        marked = _marked_quotes(text)
+        words = _lexed(marked)
+        joined, renumbered = _braces_expanded(marked, marks)
+        return _split_operators(words if joined is marked else _lexed(joined)), False, renumbered
     except ValueError:
-        return _split_operators(shell_tokens(text)), True
+        words = shell_tokens(text)
+    try:
+        joined, marks = _braces_expanded(" ".join(words), marks)
+        words = joined.split()
+    except ValueError:
+        pass
+    return _split_operators(words), True, marks
 
 
 @functools.lru_cache(maxsize=512)
@@ -1115,7 +1355,7 @@ def _parsed(
     bodies, the body each mark stands for, the number of the first mark in each token)."""
     _spend(len(command) // 16)
     normalized, bodies, substitutions, marks = prepare(command, captured)
-    tokens, coarse = _command_tokens(normalized)
+    tokens, coarse, marks = _command_tokens(normalized, marks)
     _spend(2 * len(tokens))
     firsts = list(itertools.accumulate((token.count(COMPUTED) for token in tokens), initial=0))
     return normalized, tokens, coarse, bodies, substitutions, marks, firsts
@@ -1273,7 +1513,7 @@ def _brace_expands(tokens: "list[str]", start: int, end: int, coarse: bool) -> b
 def _literal_path(word: str) -> bool:
     """True when a shell word names one directory without expansion the hook would have to guess."""
     expanding = "$`*?[\n" + COMPUTED
-    return bool(word) and word != "-" and not any(character in word for character in expanding)
+    return 0 < len(word) <= MAX_PATH and word != "-" and not any(character in word for character in expanding)
 
 
 def _directory_change(arguments: "list[str]", word: str) -> "str | tuple[str, str, int, str]":
@@ -1324,7 +1564,7 @@ def _redefines_a_mover(
         return bool(MOVING_BUILTINS.intersection(segment[command_word[0] + 1:]))
     if word == "alias":
         return any(MOVER_ALIAS_RE.match(argument) for argument in segment[command_word[0] + 1:])
-    if MOVER_ENTRY_RE.match(word):
+    if any(MOVER_ENTRY_RE.match(entry) for entry in segment[:command_word[0] if command_word else None]):
         return True
     names = [name for name in segment if name not in CONTROL_KEYWORDS]
     if tokens[end:end + 2] != ["(", ")"] or not MOVING_BUILTINS.intersection(names):
@@ -1363,6 +1603,8 @@ def _git_location(options: "list[str]") -> set:
             if not _literal_path(path):
                 return {"unresolved-target"}
             chain = os.path.join(chain, os.path.expanduser(path))
+            if len(chain) > MAX_PATH:
+                return {"unresolved-target"}
         index += 2 if option in GIT_VALUE_GLOBALS and not equals else 1
     return {("C", chain)} if chain else set()
 
@@ -1377,10 +1619,27 @@ def _location_facts(segment: "list[str]") -> "tuple[bool, tuple[int, str] | None
     found = _command_word(segment, options)
     assigning = segment if found is None or found[1] in DECLARATION_WORDS else segment[:found[0]]
     unresolvable = ("env", "C") in options or ("env", "--chdir") in options or any(
-        ASSIGNMENT_RE.match(token) and token.split("=", 1)[0] in GIT_LOCATION_ENV
+        (assigned := ASSIGNMENT_RE.match(token)) and assigned.group(1) in GIT_LOCATION_ENV
         for token in assigning
     )
     return unresolvable, found
+
+
+def _sets_cdpath(segment: "list[str]", command_word: "tuple[int, str] | None") -> bool:
+    """True when segment may give CDPATH a value that sends a relative `cd` anywhere but where it says.
+
+    Bash tries CDPATH before the current directory and zsh usually after, so which directory a `cd` found
+    is not decided here. An empty entry and `.` are the current directory."""
+    word = command_word[1] if command_word else ""
+    if word in ASSIGNING_WORDS and CDPATH_NAMES.intersection(segment):
+        return True
+    for token in segment if not word or word in DECLARATION_WORDS else segment[:command_word[0]]:
+        assigned = ASSIGNMENT_RE.match(token)
+        if assigned and assigned.group(1) in CDPATH_NAMES and (
+            assigned.group(1) == "cdpath" or set(token[assigned.end():].split(":")) - {"", "."}
+        ):
+            return True
+    return any("CDPATH" in token and CDPATH_DEFAULT_RE.search(token) for token in segment)
 
 
 def _split_operators(tokens: "list[str]") -> "list[str]":
@@ -1453,16 +1712,49 @@ def _arguments(tokens: "list[str]", start: int, end: int) -> "tuple[list[int], l
     return words, strings
 
 
-def _spelled(parsed: tuple, place: int, offset: int, decode: bool) -> "tuple[str, list[str]]":
+def _valued(text: str, chosen: "dict[str, str]", blank: bool, defaults: bool) -> str:
+    """Marked text with each variable of chosen replaced by its value. An operator that would change the
+    value gives UNREAD when the value may be a git command. A variable that is not in chosen stays as
+    written, or is COMPUTED with `blank`; with `defaults` it is the text its `${x:-...}` falls back on."""
+    def value(variable: "re.Match[str]") -> str:
+        plain, split, braced, operator = variable.groups()
+        known = chosen.get(plain or split or braced)
+        fallback = re.match(r":?[-=]", operator or "")
+        if fallback and (known if operator[0] != ":" else known or None) is None:
+            if defaults and not set(operator).intersection(OPEN_BRACE + "$`"):
+                return operator[fallback.end():]
+            known = None
+        elif known is not None and operator and not fallback and operator not in ("[@]", "[*]"):
+            known = UNREAD if UNREAD in known or _mentions_git(known) else COMPUTED
+        return known if known is not None else COMPUTED if blank else variable.group()
+
+    if "$" not in text and DOUBLE_QUOTED_DOLLAR not in text:
+        return text
+    _spend(4 * (text.count("$") + text.count(DOUBLE_QUOTED_DOLLAR)))
+    return VARIABLE_RE.sub(value, text)
+
+
+def _spelled(
+    parsed: tuple, place: int, offset: int, decode: bool, chosen: "tuple[tuple[str, str], ...]" = (),
+    blank: bool = False, defaults: bool = False,
+) -> "tuple[str, list[str]]":
     """(the word at place in parsed's tokens, from offset on, with the mark of each substitution replaced
-    by what that prints; the bodies whose output is not known, which keep their mark)."""
-    head, *rest = parsed[1][place][offset:].translate(UNMARK_QUOTED).split(COMPUTED)
+    by what that prints, and each variable by its value in chosen (see `_valued`); the bodies whose output
+    is not known, which keep their mark)."""
+    values = dict(chosen)
+
+    def read(piece: str) -> str:
+        valued = _valued(piece, values, blank, defaults) if chosen or blank or defaults else piece
+        _spend(len(valued) // 16)
+        return valued.translate(UNMARK_QUOTED)
+
+    head, *rest = map(read, parsed[1][place][offset:].split(COMPUTED))
     pieces = [head]
     unknown = []
     for number, piece in enumerate(rest, start=parsed[6][place]):
         # A mark that stands for no body belongs to a `$'...'`, which is already decoded.
         body = parsed[5].get(number, ("", True))[0]
-        printed = _printed(body, decode) if number in parsed[5] else None
+        printed = _printed(body, decode, chosen) if number in parsed[5] else None
         if printed is None and number in parsed[5]:
             unknown.append(body)
         pieces += [COMPUTED if printed is None else printed.rstrip("\n"), piece]
@@ -1494,7 +1786,7 @@ def _formatted(arguments: "list[str]") -> "str | None":
     return "".join(PRINTF_RE.sub(filled, template) for _round in range(rounds))
 
 
-def _expanded(body: str, decode: bool) -> "str | None":
+def _expanded(body: str, decode: bool, chosen: "tuple[tuple[str, str], ...]") -> "str | None":
     """A heredoc body, and after it, when it holds substitutions, the body with each replaced by what it
     prints: which of the two the heredoc gives depends on its delimiter's quotes. None when that is not
     known and may be a git command."""
@@ -1502,7 +1794,7 @@ def _expanded(body: str, decode: bool) -> "str | None":
     if not marks:
         return body + "\n"
     pieces = re.split(f'"{COMPUTED}"', rest)
-    printed = [_printed(marks[number][0], decode) for number in sorted(marks)]
+    printed = [_printed(marks[number][0], decode, chosen) for number in sorted(marks)]
     if len(pieces) != len(printed) + 1 or any(
         text is None and _body_may_print_git(marks[number][0]) for number, text in zip(sorted(marks), printed)
     ):
@@ -1513,10 +1805,12 @@ def _expanded(body: str, decode: bool) -> "str | None":
 
 def _written(
     parsed: tuple, bodies: "list[str]", start: int, end: int, decode: bool,
+    chosen: "tuple[tuple[str, str], ...]" = (),
 ) -> "str | None":
     """What the commands at tokens[start:end] of parsed print when all they do is print text written in
-    the call: `cat` of a heredoc (one of bodies) or a here-string, `printf`, or `echo`. None when
-    anything else has a part in it. Shells differ on whether echo decodes a backslash; `decode` does."""
+    the call: `cat` of a heredoc (one of bodies) or a here-string, `printf`, or `echo`, with each
+    variable's value taken from chosen. None when anything else has a part in it. Shells differ on whether
+    echo decodes a backslash; `decode` does."""
     tokens = parsed[1]
     unread = bodies
     written = []
@@ -1531,8 +1825,8 @@ def _written(
         empty, start = start == stop, stop + 1
         if empty:
             continue
-        spelled = [_spelled(parsed, place, 0, decode) for place in words]
-        given = [_spelled(parsed, place, offset, decode) for place, offset in strings]
+        spelled = [_spelled(parsed, place, 0, decode, chosen) for place in words]
+        given = [_spelled(parsed, place, offset, decode, chosen) for place, offset in strings]
         found = _command_word([text for text, _unknown in spelled])
         if found is None or any(unknown for _text, unknown in spelled + given):
             return None
@@ -1547,7 +1841,7 @@ def _written(
             text = " ".join(itertools.dropwhile(re.compile(r"-[neE]+").fullmatch, arguments))
             written.append((_ansi_c_text(text) if decode else text) + "\n")
         elif name == "cat" and (given or unread) and all(word.startswith("-") for word in arguments):
-            expanded = [_expanded(body, decode) for body in unread]
+            expanded = [_expanded(body, decode, chosen) for body in unread]
             if None in expanded:
                 return None
             written += expanded + [text + "\n" for text, _unknown in given]
@@ -1558,10 +1852,15 @@ def _written(
 
 
 @functools.lru_cache(maxsize=512)
-def _printed(body: str, decode: bool) -> "str | None":
+def _printed(body: str, decode: bool, chosen: "tuple[tuple[str, str], ...]" = ()) -> "str | None":
     """What a substitution's body prints, or None when `_written` cannot tell."""
     parsed = _parsed(body, False)
-    return _written(parsed, parsed[3], 0, len(parsed[1]), decode)
+    return _written(parsed, parsed[3], 0, len(parsed[1]), decode, chosen)
+
+
+def _mentions_git(text: str) -> bool:
+    """True when text names git together with a commit, a tag, or a release tag's name."""
+    return bool(GUARDED_WORD_RE.search(normalize_shell_word_joins(text))) and _names_git(text)
 
 
 def _may_print_git(parsed: tuple, bodies: "list[str]", start: int, end: int) -> bool:
@@ -1570,15 +1869,21 @@ def _may_print_git(parsed: tuple, bodies: "list[str]", start: int, end: int) -> 
     no such text: it runs where it stands."""
     texts = list(bodies)
     begin = start
+    expanding = False
     for stop in range(start, end + 1):
         if stop < end and not _is_operator(parsed[1][stop]):
             continue
+        # A brace after a command's words opens an expansion (`echo git {commit,-a}`), not a group.
+        if stop < end and parsed[1][stop] == ("}" if expanding else "{") and stop > begin:
+            expanding = not expanding
+            continue
+        expanding = False
         words = [word.replace(COMPUTED, "").translate(UNMARK_QUOTED) for word in parsed[1][begin:stop]]
         found = _command_word(words)
         if found is None or _basename(found[1]) != "git":
             texts.append(" ".join(words))
         begin = stop + 1
-    if any(GUARDED_WORD_RE.search(normalize_shell_word_joins(text)) and _names_git(text) for text in texts):
+    if any(map(_mentions_git, texts)):
         return True
     numbers = range(parsed[6][start], parsed[6][end])
     return any(_body_may_print_git(parsed[5][number][0]) for number in numbers if number in parsed[5])
@@ -1607,27 +1912,419 @@ def _reaches_a_shell(tokens: "list[str]", start: int) -> bool:
     return False
 
 
+def _may_matter(text: str) -> bool:
+    """False when text can add no intent: it names nothing the guard looks for and expands nothing."""
+    _spend(1 + len(text) // 16)
+    return "$" in text or "`" in text or bool(
+        COMMENT_INTENT_RE.search(text) or COMMENT_INTENT_RE.search(normalize_shell_word_joins(text))
+    )
+
+
+def _kept_values(values: "list[str]") -> "tuple[str, ...]":
+    """values without repeats, and past MAX_VALUES only those that could run git; still too many are UNREAD
+    when one may be a git command, or else COMPUTED."""
+    distinct = tuple(dict.fromkeys(values))
+    if len(distinct) > MAX_VALUES:
+        distinct = tuple(value for value in distinct if value in (UNREAD, COMPUTED) or _may_matter(value))
+    if len(distinct) > MAX_VALUES:
+        return (UNREAD if any(value == UNREAD or _mentions_git(value) for value in distinct) else COMPUTED,)
+    return distinct
+
+
+def _values_at(known: tuple, name: str, place: int) -> "tuple[str, ...]":
+    """The values the variable name may have at place, none when the call does not say."""
+    history, loose, every = known
+    if name not in history:
+        return ()
+    places, series = history[name]
+    at = bisect.bisect_right(places, place)
+    return every[name] if loose[place] else series[at - 1] if at else ()
+
+
+def _readings(
+    parsed: tuple, places: "list[int]", known: tuple, at: int,
+) -> "list[tuple[tuple[str, str], ...]]":
+    """Each combination of the values that the variables named in the words at places may have at the place
+    at. Past MAX_READINGS the words are not read: they raise AmbiguousSubstitution when a value may be a git
+    command, and otherwise keep their variables."""
+    if not known[2]:
+        return [()]
+    names: "dict[str, None]" = {}
+    for place in places:
+        word = parsed[1][place]
+        texts = [word.translate(UNMARK_QUOTED)] if "$" in word or DOUBLE_QUOTED_DOLLAR in word else []
+        numbers = range(parsed[6][place], parsed[6][place + 1])
+        for text in texts + [parsed[5][number][0] for number in numbers if number in parsed[5]]:
+            _spend(1 + len(text) // 16)
+            names.update(dict.fromkeys(VARIABLE_NAME_RE.findall(text)))
+    options = {name: values for name in names if (values := _values_at(known, name, at))}
+    count = 1
+    for values in options.values():
+        count *= len(values)
+        if count > MAX_READINGS:
+            if any(UNREAD in value or _mentions_git(value) for values in options.values() for value in values):
+                raise AmbiguousSubstitution
+            return [()]
+    return [tuple(zip(options, values)) for values in itertools.product(*options.values())]
+
+
+def _given_values(
+    parsed: tuple, start: int, end: int, known: tuple,
+) -> "tuple[list[tuple[str, str, bool]], bool]":
+    """([(name, value, whether it adds to the value before)], lasting) for the variables the command at
+    tokens[start:end] of parsed sets to text written in the call. They are lasting when they outlive it."""
+    places, strings = _arguments(parsed[1], start, end)
+    words = [parsed[1][place].replace(COMPUTED, "").translate(UNMARK_QUOTED) for place in places]
+    found = _command_word(words)
+    word = found[1] if found else ""
+    given: "list[tuple[str, str, bool]]" = []
+    sources = []
+    if word in ("for", "select") and len(words) > found[0] + 3:
+        sources = [(words[found[0] + 1], place, 0, False) for place in places[found[0] + 3:]]
+    elif word == "read" and strings:
+        sources = [(name, *strings[-1], False) for name in words[found[0] + 1:] if name[:1] != "-"]
+    elif word == "printf" and words[found[0] + 1:found[0] + 2] == ["-v"] and len(words) > found[0] + 3:
+        for chosen in _readings(parsed, places, known, start):
+            spelled = [_spelled(parsed, place, 0, False, chosen, True)[0] for place in places[found[0] + 3:]]
+            given.append((words[found[0] + 2], _formatted(spelled) or COMPUTED, False))
+    last = len(places) if found is None or word in DECLARATION_WORDS else found[0]
+    for place in places[:last]:
+        assigned = ASSIGNMENT_RE.match(parsed[1][place])
+        if assigned:
+            adds = assigned.group().endswith("+=") or bool(assigned.group(2))
+            sources.append((assigned.group(1), place, assigned.end(), adds))
+    if parsed[1][end:end + 1] == ["("] and words and (assigned := ASSIGNMENT_RE.fullmatch(words[-1])):
+        # Each element of an array, any of which its name alone may stand for.
+        stop = next((at for at in range(end + 1, len(parsed[1])) if _is_operator(parsed[1][at])), len(parsed[1]))
+        sources += [(assigned.group(1), place, 0, False) for place in range(end + 1, stop)]
+    for name, place, offset, adds in sources:
+        for chosen in _readings(parsed, [place], known, start):
+            for decode in (False, True):
+                value, unknown = _spelled(parsed, place, offset, decode, chosen, True)
+                given.append((name, UNREAD if any(map(_body_may_print_git, unknown)) else value, adds))
+    return given, word not in ASSIGNING_WORDS and (found is None or word in DECLARATION_WORDS)
+
+
 @functools.lru_cache(maxsize=512)
-def _shell_scripts(command: str, captured: bool) -> "list[str]":
+def _variables(
+    command: str, captured: bool, inherited: "tuple[tuple[str, tuple[str, ...]], ...]",
+) -> "tuple[dict[str, tuple[list[int], list[tuple[str, ...]]]], bytearray, dict[str, tuple[str, ...]]]":
+    """(history, loose, every): the values command gives its variables. history holds, for each name, the
+    places in its tokens where its value may change and the values it may have from each on. loose marks the
+    places inside a function, a loop, or a branch, which may run at any time and so see every value.
+
+    A value replaces the one before only when nothing decides whether its assignment runs; otherwise both
+    count, as does COMPUTED for a variable that may have kept a value from outside the call."""
+    parsed = _parsed(command, captured)
+    tokens = parsed[1]
+    _spend(4 * len(inherited))
+    history = {name: ([-1], [values]) for name, values in inherited}
+    every = dict(inherited)
+    loose = bytearray(len(tokens) + 1)
+    lasting: "dict[str, tuple[str, ...]]" = {}
+    depth = 0
+    tangled = False
+    before = ";"
+    start = 0
+    if "$" not in command:
+        return history, loose, every
+    for end, token in enumerate(tokens + [";"]):
+        if not _is_operator(token):
+            continue
+        _spend(1 + (end - start) // 4)
+        head = next((word for word in tokens[start:end] if word not in OPENING_WORDS), "")
+        depth += (head in BLOCKS) - (head in BLOCKS.values())
+        tangled = tangled or depth < 0 or head == "case"
+        if depth or tangled:
+            loose[start:end] = b"\1" * (end - start)
+        if any("=" in word or word in ASSIGNING_WORDS for word in tokens[start:end]):
+            known = (history, loose, every)
+            given, outlives = _given_values(parsed, start, end, known)
+            straight = outlives and not depth and not tangled and before == ";" and token in (";", "&&", "||")
+            _spend(16 * len(given))
+            for name in dict.fromkeys(name for name, _value, _adds in given):
+                previous = _values_at(known, name, start) or (COMPUTED,)
+                values: "list[str]" = []
+                for given_name, value, adds in given:
+                    if given_name == name:
+                        values += [kept + value for kept in previous] if adds else [value]
+                        _spend(sum(map(len, values[-len(previous):])) // 16)
+                if not straight:
+                    lasting[name] = _kept_values([*lasting.get(name, ()), *values])
+                now = _kept_values([*(lasting.get(name, ()) if straight else previous), *values])
+                places, series = history.setdefault(name, ([], []))
+                places.append(start)
+                series.append(now)
+                every[name] = _kept_values([*every.get(name, ()), *now])
+        depth += (token in ("(", "{")) - (token in (")", "}"))
+        # A newline after `&&` or a pipe ends nothing.
+        before = token if start < end or before == ";" else before
+        start = end + 1
+    return history, loose, every
+
+
+def _still_read(text: str, chosen: tuple, readings: list) -> bool:
+    """True when a script is read with this choice of values too. With none it matters only when no value is
+    known, or when what stands around the variables does: a value the call did not give may be used."""
+    return bool(chosen) or readings == [()] or bool(COMMENT_INTENT_RE.search(VARIABLE_NAME_RE.sub("", text)))
+
+
+def _follows_expansion(tokens: "list[str]", begin: int) -> bool:
+    """True when the words at begin stand straight after a brace expansion among a command's words
+    (`gh pr create --label {a,b} --body "$(...)"`), whose arguments they then are. After a group's `}` only
+    a reserved word may stand, and after an assignment's (`x={a,b} $cmd`) the command itself."""
+    if not begin or tokens[begin - 1] != "}" or tokens[begin] in RESERVED_WORDS:
+        return False
+    opens = next((at for at in range(begin - 2, -1, -1) if tokens[at] == "{"), None)
+    if opens is None:
+        return False
+    first = next((at + 1 for at in range(opens - 1, -1, -1) if _is_operator(tokens[at])), 0)
+    _spend(begin - first)
+    words = [word.replace(COMPUTED, "").translate(UNMARK_QUOTED) for word in tokens[first:opens]]
+    return _command_word(words) is not None
+
+
+def _executed_words(parsed: tuple, known: tuple) -> "list[str]":
+    """The commands of parsed whose command word is computed (`$cmd`, `$(printf 'git commit')`), each with
+    what it stands for written out. One whose text is not known is left out, unless the text may be a git
+    command: then AmbiguousSubstitution is raised."""
+    tokens = parsed[1]
+    commands: "dict[str, None]" = {}
+    start = 0
+    for end, token in enumerate(tokens + [";"]):
+        if not _is_operator(token):
+            continue
+        begin, start = start, end + 1
+        if not any("$" in word or DOUBLE_QUOTED_DOLLAR in word or COMPUTED in word for word in tokens[begin:end]):
+            continue
+        if _follows_expansion(tokens, begin):
+            continue
+        places = _arguments(tokens, begin, end)[0]
+        _spend(16 + 2 * len(places))
+        words = [tokens[place].replace(COMPUTED, "").translate(UNMARK_QUOTED) for place in places]
+        found = _command_word(words)
+        if found is None or "eval" in words[:found[0]]:
+            continue
+        computed = [bool(VARIABLE_RE.search(tokens[place])) or any(
+            number in parsed[5] for number in range(parsed[6][place], parsed[6][place + 1])
+        ) for place in places]
+        first = found[0] if _basename(found[1]) not in RUNNERS else next(
+            (at for at in range(found[0] + 1, len(places)) if computed[at]), found[0]
+        )
+        if not computed[first]:
+            continue
+        calls_git = any(_basename(word) == "git" for word in words[first + 1:])
+        for chosen in _readings(parsed, places[first:], known, begin):
+            for decode in (False, True):
+                head, unknown = _spelled(parsed, places[first], 0, decode, chosen, defaults=True)
+                if UNREAD in head or any(map(_body_may_print_git, unknown)):
+                    raise AmbiguousSubstitution
+                last = _basename((head.split() or [""])[-1])
+                # A git command among the words is read where it stands.
+                if head == words[first] or unknown or (
+                    calls_git and last not in SHELL_INTERPRETERS and last != "eval" and not _names_git(head)
+                ):
+                    continue
+                rest: "list[str]" = []
+                for at in range(first + 1, len(places)):
+                    word = _spelled(parsed, places[at], 0, decode, chosen)[0].replace(UNREAD, COMPUTED)
+                    splits = "$" in tokens[places[at]] or any(
+                        not parsed[5].get(number, ("", True))[1]
+                        for number in range(parsed[6][places[at]], parsed[6][places[at] + 1])
+                    )
+                    rest += map(shlex.quote, word.split() if splits else [word])
+                # The shell splits a variable's value at its spaces and leaves the quotes in it alone.
+                apart = " ".join(map(shlex.quote, head.split()))
+                for spelling in (head, apart) if re.search(r"[\\'\"]", head) else (head,):
+                    text = " ".join([spelling, *rest])
+                    if _may_matter(text) and not ONLY_PRINTS_RE.fullmatch(text):
+                        commands[text] = None
+    # One scan reads them all, but for a text that could swallow the one after it.
+    alone = [text for text in commands if not SELF_CONTAINED_RE.fullmatch(text)]
+    together = [text for text in commands if SELF_CONTAINED_RE.fullmatch(text)]
+    return alone + (["\n".join(together)] if together else [])
+
+
+def _pipelines(tokens: "list[str]") -> "list[list[tuple[int, int]]]":
+    """The stages, as (start, end) places, of each pipeline in tokens. A group or a compound command is one
+    stage, and the pipelines inside it are listed too."""
+    pipelines = []
+    # [what closes it, where its current stage starts, the stages already ended] for each open command
+    frames: "list[list]" = [["", 0, []]]
+    start = 0
+
+    def ended(place: int) -> None:
+        _closer, begin, stages = frames[-1]
+        if stages:
+            pipelines.append([*stages, (begin, place)])
+
+    for place, token in enumerate(tokens + [";"]):
+        if not _is_operator(token):
+            continue
+        if token == ";" and place and tokens[place - 1] in ("|", "|&"):
+            start = place + 1  # a newline after a pipe ends nothing
+            continue
+        head = next((word for word in tokens[start:place] if word not in OPENING_WORDS), "")
+        if head in BLOCKS:
+            frames.append([BLOCKS[head], start, []])
+        elif head in BLOCKS.values() and any(frame[0] == head for frame in frames):
+            _spend(len(frames))
+            while frames[-1][0] != head:
+                ended(start)
+                frames.pop()
+            ended(start)
+            frames.pop()
+        if token in ("(", "{"):
+            frames.append([")" if token == "(" else "}", place + 1, []])
+        elif frames[-1][0] == token:
+            ended(place)
+            frames.pop()
+        elif token in ("|", "|&"):
+            frames[-1][2].append((frames[-1][1], place))
+            frames[-1][1] = place + 1
+        else:
+            ended(place)
+            frames[-1][1:] = [place + 1, []]
+        start = place + 1
+    while frames:
+        ended(len(tokens))
+        frames.pop()
+    return pipelines
+
+
+def _takes_script(words: "list[str]") -> bool:
+    """True unless a shell given words after its name runs a script file, and not its standard input."""
+    skip = 0
+    for word in words:
+        if skip:
+            skip -= 1
+        elif word.startswith("--"):
+            skip = int(word in ("--rcfile", "--init-file"))
+        elif word[:1] in ("-", "+") and word[1:]:
+            if set("cs").intersection(word):
+                return True
+            skip = word.lower().count("o")
+        else:
+            return word in ("", "-") or word.startswith(("/dev/", "/proc/")) or bool(
+                set("$`" + COMPUTED).intersection(word)
+            )
+    return True
+
+
+def _runs_its_input(parsed: tuple, start: int, end: int, known: tuple) -> bool:
+    """True when a command at tokens[start:end] of parsed, a stage of a pipeline, may run what it reads."""
+    tokens = parsed[1]
+    reads = False
+    _spend(end - start)
+    for stop in range(start, end + 1):
+        if stop < end and not _is_operator(tokens[stop]):
+            continue
+        places = _arguments(tokens, start, stop)[0]
+        begin, start = start, stop + 1
+        words = [tokens[place].translate(UNMARK_QUOTED) for place in places]
+        found = _command_word([word.replace(COMPUTED, "") for word in words])
+        if "eval" in words[:found[0] + 1 if found else None]:
+            return True
+        if found is None:
+            continue
+        name = _basename(found[1])
+        values = [name]
+        variable = VARIABLE_RE.search(tokens[places[found[0]]])
+        if variable:
+            named = next(filter(None, variable.groups()))
+            values = [_basename((value.split() or [""])[0]) for value in _values_at(known, named, begin)]
+            if reads and not values:
+                return True
+        reads = reads or name == "read"
+        rest = words[found[0] + 1:]
+        if SHELL_INTERPRETERS.intersection(values) and _takes_script(rest):
+            return True
+        if found[1] in SOURCE_WORDS and _takes_script(rest[:1]):
+            return True
+        if name not in PIPE_READERS and name not in SHELL_INTERPRETERS and (
+            any(_basename(word) in SHELL_INTERPRETERS for word in rest)
+        ):
+            return True
+    return False
+
+
+def _passes_on(parsed: tuple, start: int, end: int) -> bool:
+    """True when the command at tokens[start:end] of parsed is a `cat` or `tee` that prints what it reads."""
+    if any(map(_is_operator, parsed[1][start:end])):
+        return False
+    words = [parsed[1][place].translate(UNMARK_QUOTED) for place in _arguments(parsed[1], start, end)[0]]
+    found = _command_word(words)
+    name = _basename(found[1]) if found else ""
+    return name == "tee" or (name == "cat" and all(word.startswith("-") for word in words[found[0] + 1:]))
+
+
+def _piped_scripts(parsed: tuple, known: tuple) -> "list[str]":
+    """The text written in the call that a pipe hands to a shell there, as `_written` reads it. Text that a
+    command on the way may change is not known, so when it names a git commit or tag
+    AmbiguousSubstitution is raised."""
+    tokens = parsed[1]
+    scripts: "dict[str, None]" = {}
+    for stages in _pipelines(tokens) if "|" in tokens or "|&" in tokens else ():
+        last = next((at for at in range(len(stages) - 1, 0, -1) if _runs_its_input(parsed, *stages[at], known)), 0)
+        if not last:
+            continue
+        sources = stages[:last]
+        places = list(range(sources[0][0], sources[-1][1]))
+        _spend(len(places))
+        readings = _readings(parsed, places, known, stages[last][0])
+        for chosen, decode in itertools.product(dict.fromkeys([(), *readings]), (False, True)):
+            text = None
+            for start, end in sources:
+                if tokens[start:end][:1] + tokens[start:end][-1:] in (["(", ")"], ["{", "}"]):
+                    start, end = start + 1, end - 1
+                printed = _written(parsed, [], start, end, decode, chosen)
+                text = printed if printed is not None or not _passes_on(parsed, start, end) else text
+            if text is None or UNREAD in text:
+                changed = not all(_passes_on(parsed, *source) for source in sources)
+                heredoc = changed and any(
+                    REDIRECTION_RE.match(tokens[place]) and "<<" in tokens[place] for place in places
+                )
+                if any(UNREAD in value or _mentions_git(value) for _name, value in chosen) or _may_print_git(
+                    parsed, parsed[3] if heredoc else [], sources[0][0], sources[-1][1]
+                ):
+                    raise AmbiguousSubstitution
+            elif _still_read(text, chosen, readings) and not ONLY_PRINTS_RE.fullmatch(text.rstrip("\n")):
+                scripts[text.rstrip("\n")] = None
+    return list(scripts)
+
+
+@functools.lru_cache(maxsize=512)
+def _shell_scripts(
+    command: str, captured: bool, inherited: "tuple[tuple[str, tuple[str, ...]], ...]" = (),
+) -> "list[str]":
     """The text written in command that a shell, eval, or source there runs: a `-c` body, eval's
-    arguments, a here-string, and what a process substitution prints, each substitution in them
-    replaced by what it prints (see `_written`). A script may come in more than one spelling, where
-    shells differ or an unquoted substitution loses its line ends.
+    arguments joined by spaces, a here-string, what a process substitution or a pipe prints, and a command
+    whose first word is computed, each substitution in them replaced by what it prints (see `_written`) and
+    each variable by the text the call gave it (see `_variables`), those in `inherited` included. A script
+    may come in more than one spelling, where shells differ or an unquoted substitution loses its line ends.
 
     A script whose text depends on output this file cannot tell keeps the mark, as any computed word
     does, unless that output may be a git command written here: then AmbiguousSubstitution is raised."""
     parsed = _parsed(command, captured)
     tokens = [token.replace(COMPUTED, "") for token in parsed[1]]
     marks, firsts = parsed[5], parsed[6]
+    known = _variables(command, captured, inherited)
     handed: "list[list[tuple[int, int]]]" = []
     for index in sorted(_shell_body_indices(tokens)):
-        end = index + 1
-        while tokens[index - 1] == "eval" and end < len(tokens) and not _is_operator(tokens[end]):
-            end += 1
+        if tokens[index - 1] != "eval" or _is_operator(tokens[index]):
+            handed.append([(index, 0)])
+            continue
+        end = next((at for at in range(index, len(tokens)) if _is_operator(tokens[at])), len(tokens))
         _spend(end - index)
-        # eval joins its arguments; read apart, a substitution among them would lose its neighbours.
-        joined = end > index + 1 and any(number in marks for number in range(firsts[index], firsts[end]))
-        handed.append([(place, 0) for place in (_arguments(parsed[1], index, end)[0] if joined else [index])])
+        # eval joins its arguments and reads the result again, so quotes round one of them do not count.
+        places = _arguments(parsed[1], index, end)[0]
+        places = places[1:] if tokens[index] == "--" else places
+        words = [parsed[1][place].translate(UNMARK_QUOTED) for place in places]
+        if all(map(PLAIN_ARGUMENT_RE.fullmatch, words)) or (
+            len(words) > 1 and ONLY_PRINTS_RE.fullmatch(" ".join(words))
+        ):
+            places = places[:1]  # already read where they stand, or only printed
+        handed.append([(place, 0) for place in places or [index]])
     processes = []
     start = 0
     for end, token in enumerate(tokens + [";"]):
@@ -1645,11 +2342,14 @@ def _shell_scripts(command: str, captured: bool) -> "list[str]":
     scripts: "list[str]" = []
     for places in handed:
         spellings: "dict[str, None]" = {}
-        for decode in (False, True):
-            pieces = [_spelled(parsed, place, offset, decode) for place, offset in places]
-            if any(_body_may_print_git(body) for _text, unknown in pieces for body in unknown):
-                raise AmbiguousSubstitution
+        readings = _readings(parsed, [place for place, _offset in places], known, places[0][0])
+        for chosen, decode in itertools.product(dict.fromkeys([(), *readings]), (False, True)):
+            pieces = [_spelled(parsed, place, offset, decode, chosen) for place, offset in places]
             text = " ".join(text for text, _unknown in pieces)
+            if UNREAD in text or any(_body_may_print_git(body) for _text, unknown in pieces for body in unknown):
+                raise AmbiguousSubstitution
+            if not _still_read(text, chosen, readings):
+                continue
             spellings[text] = None
             numbers = (number for place, _offset in places for number in range(firsts[place], firsts[place + 1]))
             if any(not marks.get(number, ("", True))[1] for number in numbers):
@@ -1657,16 +2357,32 @@ def _shell_scripts(command: str, captured: bool) -> "list[str]":
         scripts += spellings
     for start, end in processes:
         _spend(end - start)
-        printed = [_written(parsed, [], start, end, decode) for decode in (False, True)]
-        if None in printed and _may_print_git(parsed, [], start, end):
-            raise AmbiguousSubstitution
-        scripts += dict.fromkeys(text for text in printed if text is not None)
-    return scripts
+        readings = _readings(parsed, list(range(start, end)), known, start)
+        for chosen in dict.fromkeys([(), *readings]):
+            printed = [_written(parsed, [], start, end, decode, chosen) for decode in (False, True)]
+            if any(text and UNREAD in text for text in printed) or (
+                None in printed and _may_print_git(parsed, [], start, end)
+            ):
+                raise AmbiguousSubstitution
+            scripts += dict.fromkeys(
+                text for text in printed if text is not None and _still_read(text, chosen, readings)
+            )
+    found = dict.fromkeys(_piped_scripts(parsed, known) + _executed_words(parsed, known))
+    return scripts + [script for script in found if script not in scripts]
+
+
+def _handed_down(
+    command: str, captured: bool, inherited: "tuple[tuple[str, tuple[str, ...]], ...]", text: str,
+) -> "tuple[tuple[str, tuple[str, ...]], ...]":
+    """The variables that text, a script or a body in command, may read, with every value each may have."""
+    every = _variables(command, captured, inherited)[2] if "$" in text else {}
+    _spend(4 * len(every))
+    return tuple(every.items())
 
 
 def collect_intents(
     command: str, depth: int = 0, captured: bool = False, scans: "list[int] | None" = None,
-    redefined: bool = False,
+    redefined: bool = False, variables: "tuple[tuple[str, tuple[str, ...]], ...]" = (),
 ) -> set:
     """add/commit intents found in git-subcommand position, recursing into eval, sh -c, heredoc,
     and substitution bodies, and text those print for a shell to run (see `_shell_scripts`). Location
@@ -1675,6 +2391,8 @@ def collect_intents(
     this text starts (see `_join`), ("git", serial) per git invocation, and "unresolved-target" for a
     directory the hook cannot follow. "redefines-mover" reports a function or alias named like a builtin
     a `cd` needs, and "follows-links" a setting that may make a plain `cd` physical.
+    "sets-cdpath" and "searched-cd" are a CDPATH that may lead elsewhere and a `cd` that would search it.
+    `variables` are those the text around this one gave a value (see `_variables`).
     Past MAX_NESTING levels or MAX_SCANS bodies the answer is "too-deep", which refuses the call.
 
     Directories are tracked in order. `places` holds every directory the text may be in by now,
@@ -1696,12 +2414,12 @@ def collect_intents(
     tokens = [token.replace(COMPUTED, "") for token in marked]
     names_release = any(RELEASE_TAG_PREFIX in token for token in tokens)
     nested = set()
-    for script in _shell_scripts(command, captured):
-        nested |= collect_intents(script, depth + 1, scans=scans, redefined=redefined)
-    for body in heredoc_bodies:
-        nested |= collect_intents(body, depth + 1, scans=scans, redefined=redefined)
-    for body, quoted in substitutions:
-        nested |= collect_intents(body, depth + 1, quoted, scans, redefined)
+    for script in _shell_scripts(command, captured, variables):
+        given = _handed_down(command, captured, variables, script)
+        nested |= collect_intents(script, depth + 1, False, scans, redefined, given)
+    for body, quoted in [(body, False) for body in heredoc_bodies] + substitutions:
+        given = _handed_down(command, captured, variables, body)
+        nested |= collect_intents(body, depth + 1, quoted, scans, redefined, given)
     places = {()} | {fact[1] for fact in nested if isinstance(fact, tuple) and fact[0] == "moved"}
     settled: "set[tuple[tuple[str, str], ...]]" = set()
     # Directories still relative to whichever place the text is in when they are used.
@@ -1729,6 +2447,8 @@ def collect_intents(
             intents.add("unresolved-target")
         if _follows_links(segment):
             intents.add("follows-links")
+        if _sets_cdpath(marked_segment, command_word):
+            intents.add("sets-cdpath")
         if _redefines_a_mover(segment, command_word, tokens, end, coarse):
             intents.add("redefines-mover")
             changer = None  # `cd ()` names a function and moves nothing
@@ -1778,6 +2498,8 @@ def collect_intents(
         if changer is not None:
             chained = None
             change = _directory_change(marked_segment[changer + 1:], segment[changer])
+            if change != "unresolved-target" and not DIRECT_PATH_RE.match(change[1]):
+                intents.add("searched-cd")
             if change == "unresolved-target":
                 intents.add(change)
             elif not overflow:
@@ -1879,6 +2601,7 @@ def _has_process_substitution(text: str) -> bool:
 
 def has_unsafe_commit_mode(
     command: str, depth: int = 0, captured: bool = False, scans: "list[int] | None" = None,
+    variables: "tuple[tuple[str, tuple[str, ...]], ...]" = (),
 ) -> bool:
     scans = [MAX_SCANS] if scans is None else scans
     scans[0] -= 1
@@ -1889,14 +2612,13 @@ def has_unsafe_commit_mode(
         return True
     _spend(2 * len(marked))
     tokens = [token.replace(COMPUTED, "") for token in marked]
-    for script in _shell_scripts(command, captured):
-        if has_unsafe_commit_mode(script.replace(COMPUTED, ""), depth + 1, scans=scans):
+    for script in _shell_scripts(command, captured, variables):
+        given = _handed_down(command, captured, variables, script)
+        if has_unsafe_commit_mode(script.replace(COMPUTED, ""), depth + 1, False, scans, given):
             return True
-    for body in heredoc_bodies:
-        if has_unsafe_commit_mode(body, depth + 1, scans=scans):
-            return True
-    for body, quoted in substitutions:
-        if has_unsafe_commit_mode(body, depth + 1, quoted, scans):
+    for body, quoted in [(body, False) for body in heredoc_bodies] + substitutions:
+        given = _handed_down(command, captured, variables, body)
+        if has_unsafe_commit_mode(body, depth + 1, quoted, scans, given):
             return True
     start = 0
     for end, token in enumerate(tokens + [";"]):
@@ -1940,6 +2662,8 @@ def _run_directories(
     have left outside the project root. Without one the hook's own directory stands in for it, but
     only when that is the root. An empty list is git run in the root itself.
     """
+    if any(sum(len(change) + 1 for change, _reading in target) > MAX_PATH for target in targets):
+        return None
     if "cwd" in payload:
         start = payload["cwd"]
         if not isinstance(start, str) or "\n" in start or not (
@@ -1997,7 +2721,7 @@ def main() -> int:
     targets = {fact[1] for fact in intents if isinstance(fact, tuple) and fact[0] == "at"}
     # Several directory changes resolve only when each is absolute: a skipped or failed relative cd
     # moves every later one, so `cd a || cd b` could run in a, b, or a/b, and is refused.
-    unresolved = "unresolved-target" in intents or (
+    unresolved = "unresolved-target" in intents or {"sets-cdpath", "searched-cd"} <= intents or (
         len(changes) > 1 and not all(os.path.isabs(path) for path in changes)
     )
     # A `cd` that is not the builtin may resolve its path either way.
