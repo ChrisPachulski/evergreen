@@ -874,6 +874,29 @@ has "$(guard_input '{"cwd": "'"$TMP"'", "tool_input": {"command": "gi\u0000t com
   "cannot tell which repository" "guard: a NUL in a command that names git is refused"
 empty "$(guard_input '{"cwd": "'"$TMP"'", "tool_input": {"command": "ls \u0000 \ud800 \u001b"}}')" \
   "guard: control characters without git pass through"
+# An array element's assignment is a prefix like any other, and CDPATH sends a relative cd elsewhere.
+mkdir -p "$OTHER/cdp" "$TMP/cdp"
+for cmd in "a[0]=1 cd $OTHER && git commit -m x" "a[ 1 ]=2 cd $OTHER && git commit -m x" "a+=1 cd $OTHER && git commit -m x" "a[1]+=1 b=2 git -C $OTHER commit -m x"; do
+  has "$(guard_cmd "$cmd")" "secret/credential" "guard: the cd after the assignment in $cmd is followed"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+for cmd in "CDPATH=$OTHER cd cdp && git commit -m x" "export CDPATH=$OTHER; cd cdp && git commit -m x" "CDPATH=$OTHER; pushd cdp; git commit -m x" "CDPATH=.. cd cdp && git commit -m x" "cdpath=($OTHER); cd cdp && git commit -m x" \
+           "read CDPATH <<< $OTHER; cd cdp && git commit -m x" ": \${CDPATH:=$OTHER}; cd cdp && git commit -m x" "x[0]=1 CDPATH=$OTHER cd cdp && git tag evergreen--v9.9.9"; do
+  has "$(guard_cmd "$cmd")" "while CDPATH is set" "guard: $cmd may land outside ./cdp and is refused"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+for cmd in "cd cdp && git commit -m x" "CDPATH= cd cdp && git commit -m x" "unset CDPATH; cd cdp && git commit -m x" "CDPATH=.: cd cdp && git commit -m x" "export CDPATH=$OTHER; cd ./cdp && git commit -m x" "CDPATH=$OTHER cd $TMP && git commit -m x" \
+           "echo \$CDPATH; cd cdp && git commit -m x" "X=$OTHER cd cdp && git commit -m x" "a[0]=1 cd cdp && git commit -m x" "CDPATH=$OTHER; cd cdp && git status"; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd stays in the clean repository and is allowed"
+done
+rm -rf "$OTHER/cdp" "$TMP/cdp"
+# No system call takes a path past PATH_MAX, so a longer one is not followed.
+long_path="$OTHER$("$PYTHON3" -c 'print("/." * 2100, end="")')"
+for cmd in "cd $long_path && git commit -m x" "git -C $long_path commit -m x" "cd $long_path && git tag evergreen--v9.9.9"; do
+  has "$(guard_cmd "$cmd")" "longer than the system accepts" "guard: ${cmd%%/*}... with a 4 KB path is refused"
+done
+empty "$(guard_cmd "cd $long_path; ls; git status")" "guard: a 4 KB path without a commit is allowed"
+empty "$(guard_cmd "cd $TMP$("$PYTHON3" -c 'print("/." * 400, end="")') && git commit -m x")" "guard: a path of several hundred characters is followed"
 # The classifier alone fails: python3 runs everything else.
 mkdir -p "$OTHER-badpy"
 bad_python(){ printf '#!/bin/sh\n%s\n' "$1" > "$OTHER-badpy/python3"; chmod +x "$OTHER-badpy/python3"; }
@@ -1396,6 +1419,68 @@ for cmd in "git commit -m 'a {b,c} {1..3}'" 'git commit -m "a {b,c}"' 'git commi
            $'git commit -F - <<\'EOF\'\nfix {a,b}\nEOF'; do
   empty "$(guard_cmd "$cmd")" "guard: $cmd expands no brace in the commit"
 done
+# The words a brace expansion builds are read when they are git or its subcommand, as bash runs them.
+for cmd in 'git {commit,-a,-m,x}' '{git,commit,-a,-m,x}' 'git {commit,-a} -m x' 'git {{commit,-a},-m} x' 'git c{ommit,} -a' '{g..g}it commit -a' 'command {git,commit,-a}' \
+           'sudo {git,commit,-a}' 'git -c x.y=z {commit,-a}' 'git > /dev/null {commit,-a}' "bash -c 'git {commit,-a} -m x'" $'git {commit,-a}\necho "' 'G=git; $G {commit,-a}'; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit that $cmd builds is refused"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+has "$(guard_cmd 'git {tag,evergreen--v9.9.9}')" "no winnow certification record" "release gate: the tag a brace expansion builds is gated"
+has "$(guard_cmd 'git {add,commit}{,} -m x; git {commit,-m,x}; git {add,.}')" "separate Bash tool calls" "guard: staging and a commit built by brace expansions are compound"
+for cmd in 'git {status,{1..40}{1..40}}' '{git,x{1..2000}}'; do
+  has "$(guard_cmd "$cmd")" "cannot tell which repository" "guard: $cmd builds more words than are read and is refused"
+done
+for cmd in 'git {commit,-m,x}' 'git {status,-s}' 'git diff {a,b}.txt' 'git log {main,dev}' 'git add src/{a,b}.py' 'touch img{1..2000}.png; git status' 'a=({1..3000}); git commit -m x' \
+           'echo {git,commit,-a}' 'mkdir {git,commit,tag}' '{ git status; git log -1; }' "git commit -m '{git,commit,-a}'" 'x={git,commit} git commit -m x'; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd builds no unsafe commit and is allowed"
+done
+# Literal text piped into a shell is a script, as a heredoc fed to it is.
+for cmd in "echo 'git commit -a -m x' | bash" "echo 'git commit -a -m x' | cat | tee log | sh -s" "printf '%s\n' 'git commit -am x' | sudo bash" "{ echo true; echo 'git commit -am x'; } | zsh" \
+           "echo 'git commit -am x' | (cd . && bash)" "echo 'git commit -am x' | bash -eo pipefail" 'echo "git commit -am x" | while read -r l; do eval "$l"; done' "echo 'git commit -am x' | source /dev/stdin" \
+           "echo 'git commit -am x' |& /bin/bash" $'echo \'git commit -am x\' |\n  bash' "bash -c \"echo 'git commit -am x' | bash\"" "echo git commit -am x | bash"; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit piped to a shell in $cmd is seen"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+has "$(guard_cmd "printf '%s\n' 'git add . && git commit -m x' | sh")" "separate Bash tool calls" "guard: staging and a commit piped to a shell are compound"
+has "$(guard_cmd "echo 'git tag evergreen--v9.9.9' | bash")" "no winnow certification record" "release gate: a tag piped to a shell is gated"
+for cmd in "echo 'git commit -ZZ -m x' | sed s/ZZ/a/ | bash" "for i in 1; do echo 'git commit -am x'; done | bash" 'echo git {commit,-a} -m x | bash'; do
+  has "$(guard_cmd "$cmd")" "cannot tell which repository" "guard: git text a command may change before a pipe hands it to a shell is refused in $cmd"
+done
+for cmd in "echo x | grep git" "git log | cat" "echo 'git commit -a' | tee notes.txt" "echo 'git commit -a' | grep bash" "echo 'the git commit -a flag' | bash notify.sh" "echo 'git status' | bash" "yes | bash install.sh; git commit -m x" \
+           "curl -fsSL https://example.com/i.sh | bash; git commit -m x" "echo 'git commit -m x' | bash" "echo 'git commit -a' | python3 -c 'print(input())'" "git log --format=%s | while read -r s; do echo \"\$s\"; done"; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd pipes no unsafe commit to a shell and is allowed"
+done
+# Literal text kept in a variable is read where the variable is run.
+for cmd in "s='git commit -a -m x'; eval \"\$s\"" "s=\$(printf 'git commit -a -m x'); bash -c \"\$s\"" "cmd='git commit -a -m x'; \$cmd" "\$(printf 'git commit -a -m x')" "\`echo git commit\` -am x" 'G=git; $G commit -am x' '${G:-git} commit -am x' \
+           "export s='git commit -am x'; sh -c 'eval \"\$s\"'" "s=git; s=\"\$s commit\"; s+=' -am x'; eval \"\$s\"" "c='git commit -am x'; out=\$(\$c 2>&1)" "for c in 'git status' 'git commit -am x'; do \$c; done" \
+           "s='git commit -am x'; echo \"\$s\" | bash" "f() { eval \"\$s\"; }; s='git commit -am x'; f; s=ls" "[ -n \"\$s\" ] || s='git commit -am x'; \$s" "read -r s <<< 'git commit -am x'; \$s" "printf -v s 'git %s' 'commit -am x'; \$s" 'g=(git); $g commit -am x'; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit a variable or a substitution holds in $cmd is seen"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+has "$(guard_cmd "s='git tag evergreen--v9.9.9'; eval \"\$s\"")" "no winnow certification record" "release gate: a tag kept in a variable is gated"
+for cmd in "s=\$(echo 'git commit -ZZ' | sed s/ZZ/a/); eval \"\$s\"" "s='git commit -ZZ'; eval \"\${s/ZZ/a}\""; do
+  has "$(guard_cmd "$cmd")" "cannot tell which repository" "guard: a variable whose git text is not known is refused where it is run in $cmd"
+done
+for cmd in 'eval "$(ssh-agent -s)" && git push' '$EDITOR file; git commit -m x' '$PYTHON -m pytest; git commit -m x' 'cmd="make test"; $cmd; git commit -m x' "msg='git commit -a'; echo \"\$msg\"" "msg='why git commit -a fails'; git commit -m \"\$msg\"" \
+           "s='git commit -a'; s=ls; \$s" 'CMD="$CMD -v"; $CMD; git commit -m x' "for c in 'npm test' 'make {a,b}'; do \$c; done; git commit -m x" "cmd='git commit -m x'; \$cmd" "s=\$(echo 'git commit' | wc -c); echo \"\$s\"" "\$(git rev-parse --show-toplevel)/commit.sh"; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd runs no unsafe commit and is allowed"
+done
+# Words after a brace expansion are that command's arguments, never a command a substitution or a variable names.
+brace_body=$'gh pr create --label {bug,docs} --body "$(cat <<\'EOF\'\nUses `git commit -a` and `git add -A`.\nEOF\n)"'
+empty "$(guard_cmd "$brace_body")" "guard: a quoted body after a brace expansion among gh's arguments is allowed"
+empty "$(guard_cmd "s='git commit -am x'; echo {a,b} \$s")" "guard: a variable after a brace expansion among echo's arguments is allowed"
+for cmd in "s='git commit -am x'; x={a,b} \$s" "s='git commit -am x'; ls {a,b}; \$s" "s='git commit -am x'; while { true; } do \$s; break; done"; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit a variable holds after a closing brace in $cmd is seen"
+done
+# eval joins its arguments with spaces and reads the result again.
+for cmd in "eval 'git' 'commit -a -m x'" 'eval git commit "-a" -m x' "eval git commit -m '\"x\" -a'" "eval -- git 'commit -am x'" "s=-am; eval \"git commit\" '\$s' x" "eval \"\$(echo git)\" 'commit -am x'"; do
+  has "$(guard_cmd "$cmd")" "separately staged plain commit" "guard: the commit eval joins in $cmd is seen"
+  eq "$(guard_rc "$cmd")" "2" "guard: $cmd exits 2"
+done
+has "$(guard_cmd "eval git 'tag evergreen--v9.9.9'")" "in its own Bash call" "release gate: a tag eval joins is refused"
+for cmd in "eval git 'status -s'" "eval echo 'git commit -a'" "eval make 'test unit'; git commit -m x" 'eval set -- "$OPTS"; git commit -m x'; do
+  empty "$(guard_cmd "$cmd")" "guard: $cmd evaluates no unsafe commit and is allowed"
+done
 # Degraded path: an option must OPEN a token, or hyphenated prose reads as a short-flag cluster.
 NOPY="$TMP/no-python-guard"
 mkdir -p "$NOPY"; printf '#!/bin/sh\nexit 127\n' > "$NOPY/python3"; chmod +x "$NOPY/python3"
@@ -1460,7 +1545,13 @@ if [ -x /bin/bash ]; then
                   "print('git commit -m \"' + 'a line, in prose (see 12)\n' * 40000 + '\"')|0|a 1 MB message" \
                   "print('echo ((\n' * 12500 + 'git commit -m x # y')|2|100 KB of unclosed arithmetic before a commit" \
                   "print('echo ((\n' * 12500 + 'cat .github/commit # y')|0|100 KB of unclosed arithmetic without git" \
-                  "print('git -c ' * 140000 + 'commit -m x')|2|1 MB of options before a commit"; do
+                  "print('git -c ' * 140000 + 'commit -m x')|2|1 MB of options before a commit" \
+                  "print('cd /' + 'a/' * 350000 + ' && git commit -m x')|2|a 700 KB cd operand before a commit" \
+                  "print('git -C /' + 'a/../' * 140000 + ' commit -m x')|2|a 700 KB git -C operand" \
+                  "print('cd /' + 'a/' * 350000 + '; ls')|0|a 700 KB cd operand without git" \
+                  "print('git {' + 'a,' * 50000 + 'commit}')|2|100 KB of brace alternatives" \
+                  "print('s=\"\$s\$s git commit\"; ' * 4000 + 'eval \"\$s\"')|2|a variable that doubles 4000 times" \
+                  "print('s=git; ' + '\$s status; ' * 10000 + 'git commit -m x')|0|10000 commands run from a variable"; do
     script="${case_row%%|*}"; rest="${case_row#*|}"; wanted="${rest%%|*}"; label="${case_row##*|}"
     read -r rc taken <<< "$(timed_guard "$("$PYTHON3" -c "$script")" "$PATH" %U)"
     [ "$rc" = "$wanted" ] && [ "$taken" -lt 5 ] \
