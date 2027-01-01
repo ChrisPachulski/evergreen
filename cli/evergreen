@@ -100,8 +100,7 @@ def parser():
     )
     judge.add_argument(
         "--cross-check", action="store_true",
-        help="when doc claims remain unresolved without drift, allow up to two extra judge "
-             "calls to look for a corroborated contradiction",
+        help="allow up to two extra judge calls to challenge drift or unresolved doc claims",
     )
     judge.add_argument(
         "--follow-calls", action="store_true",

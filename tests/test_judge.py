@@ -218,8 +218,18 @@ class JudgePromptTest(unittest.TestCase):
 
         unknown = reply(document, "unknown branch", "unverified")
         conflict = reply("first example", "helper.c:1 returns 8")
-        self.assertEqual(review(conflict), conflict)
         certified = reply(document, "helper.c:1", "certified")
+        self.assertEqual(review(conflict, conflict), {**conflict, "attempts": 2})
+        partial = reply("first example", "helper.c:1", "certified")
+        self.assertEqual(review(conflict, partial), {**conflict, "attempts": 2})
+        self.assertEqual(review(conflict, certified, unknown), {**conflict, "attempts": 3})
+        disputed = review(conflict, certified, certified)
+        self.assertEqual(disputed["attempts"], 3)
+        retained, = disputed["value"]["findings"]
+        self.assertEqual(retained["verdict"], "unverified")
+        self.assertEqual(retained["claim"], "first example")
+        self.assertIn("returns 8", retained["evidence"])
+        self.assertEqual(retained["evidence"].count("Countertrace:"), 2)
         self.assertEqual(review(certified), certified)
         for call in [
             reply("first example", "other/helper.c:1"), reply("first example", "helper.c:2"),

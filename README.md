@@ -327,12 +327,14 @@ template arguments, then ranks all helpers by the number of matching names. It e
 up to 1,000 eligible paths and 8 MiB of source text. The usual file, byte, and sensitive-path
 limits still apply. A name match supplies context and can be ambiguous.
 
-For a second look at an unresolved document, add `--cross-check` to `judge --doc`.
-When the first pass leaves claims unverified with no drift, packed sources are available,
-and packing raised no warnings or withheld files, the same provider reviews the contract
-in a separate session. A proposed contradiction with a direct quote and source citation
-triggers one independent check. One quotation must contain the other. Both must cite existing
-source lines for the judge to add a finding. The original findings stay in the report.
+For a second look at a document with drift or unverified claims, add `--cross-check`
+to `judge --doc`. With packed sources and no packing warnings or withheld files, the same
+provider reviews the contract in isolated sessions. If two reviews contradict overlapping
+quotations (one must contain the other) and cite existing source lines, the judge can add
+a drift finding to an unresolved document. If the first pass flagged drift, two cited reviews
+must independently support and quote the entire document to demote the disputed findings
+to unverified. The report keeps their original evidence alongside the counterarguments.
+The cross-check cannot certify an unresolved claim.
 This option can add up to two provider calls, each with its own timeout and retry budget.
 A provider abstention stops the run. See [the judge](evergreen/judge.py).
 

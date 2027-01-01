@@ -101,7 +101,11 @@ JUDGE_RUBRIC = (
     "Keep signs, widths, operation order and intermediate values. For decisive integer divisions "
     "record the actual decimal operands and result in evidence as idiv(a,b)=q for truncation "
     "toward zero or floor_div(a,b)=q for floor division. Check the remainder and reconstruct "
-    "the dividend to catch boundary errors. Then write one summary line.\n"
+    "the dividend to catch boundary errors. For a boundary condition, separate the mathematical "
+    "value from its representability and the API's response. Before submission compare each "
+    "finding's own evidence to its claim. If your trace reaches the documented result, discard "
+    "that accusation. Reconcile incompatible intermediate values across findings, and mark the "
+    "affected claims unverified if the conflict persists. Then write one summary line.\n"
     + UNTRUSTED_DATA_NOTE
 )
 INVENTORY_RUBRIC = (
@@ -1242,14 +1246,16 @@ COUNTEREXAMPLE_REVIEW = (
 )
 
 
-def _cited_contradiction(review: dict, text: str, files: list[tuple[str, str]]) -> "dict | None":
+def _cited_review(
+    review: dict, text: str, files: list[tuple[str, str]], required: str,
+) -> "dict | None":
     """Require one actual quotation and a reference into a supplied file."""
     findings = review["value"]["findings"]
-    if len(findings) != 1 or findings[0]["verdict"] != "drift":
+    if len(findings) != 1 or findings[0]["verdict"] != required:
         return None
     finding = findings[0]
     quote = finding["claim"].strip()
-    if not quote or quote not in text:
+    if not quote or quote not in text or (required == "certified" and quote != text.strip()):
         return None
     for path, source in files:
         lines = source.count("\n") + int(not source.endswith("\n"))
@@ -1264,26 +1270,47 @@ def cross_check(
     result: dict, document: str, text: str, files: list[tuple[str, str]],
     repo_files: tuple[list[str], bool], timeout: int, provider: str,
 ) -> dict:
-    """Add a corroborated contradiction to an unresolved review. Never upgrade to certified."""
+    """Check disputed behavior from scratch. Never upgrade a claim to certified."""
     if result["status"] != "ok":
         return result
     findings = result["value"]["findings"]
     verdicts = {row["verdict"] for row in findings}
-    if "drift" in verdicts or "unverified" not in verdicts:
+    if not verdicts.intersection({"drift", "unverified"}):
         return result
 
+    disputed = "drift" in verdicts
+    required = "certified" if disputed else "drift"
     attempts = result["attempts"]
     supported = []
     for rubric in (CONTRACT_REVIEW, COUNTEREXAMPLE_REVIEW):
+        if disputed:
+            rubric += (
+                "\nFor certification, copy the entire document verbatim into claim. In evidence "
+                "cite file:line and demonstrate every assertion. If any subclaim is false or "
+                "cannot be established, do not certify. Check that every verdict agrees with "
+                "the result your own trace actually derives."
+            )
         prompt = judge_prompt(document, text, files, rubric, repo_files=repo_files)
         review = judge_json(prompt, timeout=timeout, provider=provider)
         attempts += review["attempts"]
         if review["status"] != "ok":
             return {**review, "attempts": attempts}
-        finding = _cited_contradiction(review, text, files)
+        finding = _cited_review(review, text, files, required)
         if finding is None:
             return {**result, "attempts": attempts}
         supported.append(finding)
+
+    if disputed:
+        # Conflicting evidence cannot certify a claim. Preserve both sides for manual review.
+        rebuttal = "\n".join("Countertrace: " + row["evidence"] for row in supported)
+        reconciled = [
+            unverified_finding(row["claim"], "Disputed drift: " + row["evidence"] + "\n" + rebuttal)
+            if row["verdict"] == "drift" else row for row in findings
+        ]
+        return {"status": "ok", "attempts": attempts, "value": {
+            "findings": reconciled,
+            "summary": "Both rechecks supported the entire document. Review the disputed findings.",
+        }}
 
     first, second = sorted(supported, key=lambda row: len(row["claim"].strip()))
     if first["claim"].strip() not in second["claim"]:
