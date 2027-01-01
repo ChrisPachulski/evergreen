@@ -96,6 +96,18 @@ These are the recorded dataset-base-rate matrices, not a detector-quality baseli
 still proves provenance, coverage, and offline rescoring for this frozen run; label-proxy exposure
 prevents using its precision, recall, or F1 as performance evidence.
 
+## Upstream source context
+
+For a change with regression tests, call `revision_sources(repo, revision, implementations, helpers)`
+in [language_cases.py](language_cases.py) on both revisions with the same ordered paths.
+Supply the full commit ID and name any additional files that implement the behavior, including
+inherited methods, default settings and delegated operations. The reader uses committed
+file contents and rejects missing paths, links, sensitive basenames and over-budget bundles.
+Pass the result to `judge_case(row, provider, sources=bundle)` to use those files in an isolated
+fixture. Without that argument the runner uses the supplied code as a single source.
+Give every detector the same text. Keep expected labels, test
+changes and revision metadata outside the model input.
+
 ## How a verdict happens
 
 Under the current protocol, the judge is a general-purpose model reading cold — never fine-tuned,

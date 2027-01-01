@@ -14,7 +14,9 @@ import unittest
 from unittest import mock
 
 from evergreen.impact import _public_declarations
-from eval.bench.language_cases import EXTENSIONS, case_verdict, evaluate, judge_case, load_cases
+from eval.bench.language_cases import (
+    EXTENSIONS, case_verdict, evaluate, judge_case, load_cases, revision_sources,
+)
 from eval.bench import artifact, metrics, runner, trial
 
 
@@ -23,6 +25,33 @@ def ok(value):
 
 
 class ModuleBoundaryTests(unittest.TestCase):
+    def test_revision_sources_keep_complete_units_and_pinned_helpers(self: unittest.TestCase) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = Path(scratch)
+            git = ["git", "-C", scratch, "-c", f"core.hooksPath={os.devnull}",
+                   "-c", "user.name=Fixture", "-c", "user.email=fixture@example.org"]
+            subprocess.run([*git, "init", "-q"], check=True)
+            body = "def start():\n    return finish()\n" + "\n" * 650 + "def finish(): return 3\n"
+            (repo / "entry.py").write_text(body, encoding="utf-8")
+            (repo / "helper.py").write_text("answer = 3\n")
+            (repo / "alias.py").symlink_to("helper.py")
+            subprocess.run([*git, "add", "."], check=True)
+            subprocess.run([*git, "commit", "-qm", "fixture"], check=True)
+            revision = subprocess.check_output([*git, "rev-parse", "HEAD"]).decode().strip()
+            (repo / "helper.py").write_text("answer = 9\n")
+            self.assertEqual(
+                revision_sources(repo, revision, ["entry.py"], ["entry.py", "helper.py"]),
+                [("entry.py", body), ("helper.py", "answer = 3\n")],
+            )
+            for bad in ["missing.py", "alias.py", ".env", "../helper.py", "*.py"]:
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    revision_sources(repo, revision, ["entry.py"], [bad])
+            with self.assertRaises(ValueError):
+                revision_sources(repo, "HEAD", ["entry.py"], [])
+            with mock.patch("eval.bench.language_cases.MAX_JUDGE_BYTES", len(body.encode())):
+                with self.assertRaisesRegex(ValueError, "byte limit"):
+                    revision_sources(repo, revision, ["entry.py"], ["helper.py"])
+
     def test_description_verdict_accounts_for_every_finding(self: unittest.TestCase) -> None:
         for findings, warnings, expected in [
             ([], [], "unverified"),
@@ -94,6 +123,17 @@ class ModuleBoundaryTests(unittest.TestCase):
                     self.assertIn(row["doc"], prompt)
                     self.assertNotIn(row["id"], prompt)
                     self.assertNotIn("direct-mismatch", prompt)
+                context = [("src/work.f90", "call total()"), ("src/lib.f90", "subroutine total()")]
+                self.assertEqual(judge_case(row, "codex", sources=context), "unverified")
+                packed = (root / "prompt").read_text()
+                for name, text in context:
+                    self.assertIn(name, packed)
+                    self.assertIn(text, packed)
+                self.assertNotIn("Sample.f90", packed)
+                self.assertNotIn(row["id"], packed)
+                for bad in ["../outside", "README.md", ".env", "--json"]:
+                    with self.assertRaises(ValueError):
+                        judge_case(row, "codex", sources=[(bad, "bad")])
 
     def test_benchmark_responsibilities_have_importable_modules(self):
         for name in ("trial", "metrics", "runner"):
